@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.20.0 (2026-12-19)
+
+The keyring in the bag window. Reload UI is enough.
+
+- **Keyring**: your keys have their own section in the bag window, after Quest items, and their own row in the
+  sidebar. The keyring's slots show there (in One grid, under their own Keyring title), and its empty slots don't count
+  as free bag slots. Keys you keep in the bank go in the same section there.
+
 ## 1.19.0 (2026-12-19)
 
 Two minimap changes from your screenshot. Reload UI is enough.

@@ -820,6 +820,13 @@ rows.all.scripts.OnClick(rows.all); local back = 0; for b in pairs(w.used) do ba
 return all, gear, table.concat(heads, ' | '), n, on, grid, w.content.points[1][4] == B.PAD + B.SIDE, back > n""", ns20)
 check("the sidebar: counts per section, Gear alone shows only gear (no free slots), the view switch lives there, All items brings everything back",
       r == ("6", "3", "-  GEAR  (3)", 3, True, "grid", True, True), r)
+r = lua(L20, """local B = NS.bags; local w = B.win.bags; __bagSlots[-2] = 4; __bagItems[-2] = {[1] = __bagItems[0][1]}
+B.draw(w); local heads = {}; for _, h in ipairs(w.heads) do if h:IsShown() then heads[#heads+1] = h.t:GetText() end end
+local rows = {}; for _, r in ipairs(w.sideRows) do rows[r.key] = r end; local n = rows.key.n:GetText(); local free = w.free:GetText()
+local list = table.concat(B.withKeys(), ','); __bagSlots[-2] = nil; __bagItems[-2] = nil; B.draw(w)
+return table.concat(heads, " | "):match("KEYRING  %(%d+%)"), n, free, list""", ns20)
+check("the keyring (bag -2) is its own section and sidebar row, after your bags; its empty slots aren't free bag slots",
+      r == ("KEYRING  (1)", "1", "5 of 16 free", "0,1,2,3,4,-2"), r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}
