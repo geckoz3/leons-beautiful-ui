@@ -13,7 +13,7 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
-  chat = 6, bags = 8, skins = 25}
+  chat = 6, bags = 9, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -259,22 +259,26 @@ opt({mod = "reminders", key = "when", kind = "choice", default = "always", card 
 opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Buff reminders", label = "Size", choices = SIZES,
   tip = "Small, medium or large icons. Move-frames mode places the row."})
 
--- ---------------------------------------------------------------- Bags (1.7)
+-- ---------------------------------------------------------------- Bags (1.7, our own window from 1.12)
 opt({mod = "bags", key = "enabled", kind = "toggle", default = true, card = "Bags", label = "Bags", reload = true,
-  tip = "The game's bags in Beautiful UI's look. The item buttons stay the game's: using, moving and selling items work as before."})
-opt({mod = "bags", key = "oneBag", kind = "toggle", default = true, card = "Bags", label = "One bag",
-  tip = "All your bags in one window (the game's own one-bag setting). Off: a window for each bag."})
-opt({mod = "bags", key = "place", kind = "choice", default = "spot", card = "Bags", label = "Where",
-  tip = "The one-bag window at its own spot, bottom right (move-frames mode moves it), or where the game puts it.",
-  choices = {{"spot", "Its own spot"}, {"game", "The game's place"}}})
-opt({mod = "bags", key = "free", kind = "toggle", default = true, card = "Bags", label = "Free slots",
-  tip = "A strip under your bags with how many slots are free, beside the Sort button."})
+  tip = "Beautiful UI's own bag window in place of the game's. The item buttons are the game's own: clicking, using, moving and selling items work as before."})
+opt({mod = "bags", key = "view", kind = "choice", default = "sections", card = "Bags", label = "View",
+  tip = "Your items in sections (new items, gear, consumables, trade goods, quest items, junk, other), or every slot in one big grid. The switch in the bag window's header does the same.",
+  choices = {{"sections", "Sections"}, {"grid", "One grid"}}})
+opt({mod = "bags", key = "columns", kind = "slider", default = 12, lo = 10, hi = 20, step = 1, card = "Bags", label = "Slots across",
+  tip = "How many slots wide the bag and bank windows are."})
+opt({mod = "bags", key = "bank", kind = "toggle", default = true, card = "Bags", label = "Bank",
+  tip = "The bank in a window of the same kind, beside your bags. Off: the game's own bank window."})
+opt({mod = "bags", key = "counts", kind = "toggle", default = true, card = "Bags", label = "Counts in tooltips",
+  tip = "Item tooltips say how many each of your characters has, in their bags and bank."})
+opt({mod = "bags", key = "ilvl", kind = "toggle", default = true, card = "Slots", label = "Item level",
+  tip = "The item level in the corner of gear, in its quality colour."})
+opt({mod = "bags", key = "upgrade", kind = "toggle", default = true, card = "Slots", label = "Upgrade arrows",
+  tip = "A green arrow on gear with a higher item level than what you wear in that place, when you can wear it. Where Leon's Academy marks an item, its mark shows instead."})
 opt({mod = "bags", key = "quality", kind = "toggle", default = true, card = "Slots", label = "Quality edges",
   tip = "Each slot edged in its item's quality colour, from green up."})
 opt({mod = "bags", key = "junk", kind = "toggle", default = true, card = "Slots", label = "Fade junk",
   tip = "Grey items show faded and colourless, so what's left to sell stands out."})
-opt({mod = "bags", key = "bank", kind = "toggle", default = true, card = "Slots", label = "Bank",
-  tip = "The bank in the same look, with its own Sort button."})
 
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",

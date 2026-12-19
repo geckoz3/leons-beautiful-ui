@@ -239,15 +239,28 @@ end)
 add("bags", "Bags", function()
   need(NS.bags and NS.bags.on, "bags are off")
   local B = NS.bags
-  local n = 0
-  for _ in pairs(B.slots) do n = n + 1 end
-  local wins = {}
-  for _, f in ipairs(B.windows()) do table.insert(wins, (f.GetName and f:GetName()) or "?") end
-  if #wins == 0 then return "fail", "no bag windows found (ContainerFrameCombinedBags, ContainerFrame1...)" end
   local free, total = B.freeSlots()
-  return "pass", string.format("windows: %s; one-bag setting: %s; slots dressed so far: %d (open your bags first); filled by: %s; free: %d of %d; sort call: %s; bank sort: %s",
-    table.concat(wins, ", "), tostring(B.combined), n, tostring(B.how), free, total,
-    (NS.api("Container", "SortBags") or rawget(_G, "SortBags")) and "yes" or "no", (NS.api("Container", "SortBankBags") or rawget(_G, "SortBankBags")) and "yes" or "no")
+  local yes = function(v) return v and "yes" or "no" end
+  local sorts = string.format("sort call: %s; bank sort: %s; sell junk: %s", yes(B.fn("Container", "SortBags")), yes(B.fn("Container", "SortBankBags")),
+    NS.api("MerchantFrame", "SellAllJunkItems") and "the game's call" or (B.fn("Container", "UseContainerItem") and "one by one" or "no"))
+  local nchars = 0
+  for _ in pairs(B.inv()) do nchars = nchars + 1 end
+  if B.mode == "restyle" then
+    local n = 0
+    for _ in pairs(B.slots) do n = n + 1 end
+    return "warn", string.format("this client couldn't make the game's item buttons, so the game's one-bag window is restyled (the 1.7 way); one-bag setting: %s; slots dressed: %d; filled by: %s; free: %d of %d; %s",
+      tostring(B.combined), n, tostring(B.how), free, total, sorts)
+  end
+  local hidden = {}
+  for _, f in ipairs(B.windows()) do local name = f.GetName and f:GetName(); if name and NS.taken[name] then table.insert(hidden, name) end end
+  if #hidden == 0 then return "fail", "no game bag window was found to take over (ContainerFrameCombinedBags, ContainerFrame1...)" end
+  local made = B.made or {}
+  local btn = B.btns[0] and B.btns[0][1]
+  local bagOf = btn and NS.V(function() return btn.GetBagID and btn:GetBagID() end)
+  if btn and bagOf ~= 0 then return "fail", "the backpack's first item button doesn't know its bag (GetBagID says " .. tostring(bagOf) .. ")" end
+  return "pass", string.format("our window; item buttons: %s (bank: %s); the game's windows hidden: %s; follows: %s; new items: %s; tooltips: %s; characters remembered: %d; free: %d of %d; %s",
+    tostring(made.bags), tostring(made.bank or "not made yet (visit a banker)"), table.concat(hidden, ", "), tostring(B.how),
+    NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total, sorts)
 end)
 add("questtracker", "Quest tracker", function()
   need(NS.quests and NS.quests.on, "the quest tracker is off")

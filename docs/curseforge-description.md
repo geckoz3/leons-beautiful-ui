@@ -23,8 +23,11 @@ settings, good defaults, and every frame placed by dragging it.
   fight (tank or damage colours, picked from your spec), with health text, cast bars, your debuffs and raid markers.
 - **Game windows**: the character window, spellbook, talents, mail, merchant and the game menu on a Soft Slate card,
   each turned on or off on its own. They work exactly as before.
-- **Bags**: all your bags in one window on a Soft Slate card, each slot edged in its item's quality colour, junk
-  faded, your free slots and a Sort button under it; the bank in the same look. The item buttons stay the game's.
+- **Bags**: a bag window of its own, with your items in sections (new items, gear, consumables, trade goods, quest
+  items, junk, other; each folds) or one big grid, item level on gear, an arrow on upgrades and slots edged by
+  quality. Search, Sort, your bags, free slots, gold and Sell junk at a merchant are in the window. The bank opens in
+  a window of the same kind, any of your characters' bags and bank can be looked at from any other, and item tooltips
+  count what each character has. The item buttons are the game's own, so everything works as before.
 - **Quest tracker**: the quests you follow on a Soft Slate card at a spot of their own, faint (or hidden) in a fight.
 - **Buff reminders**: a short row of icons for what's missing from you (your class's buffs, a weapon poison or imbue,
   Well Fed in dungeons), out of a fight, at a spot you choose.

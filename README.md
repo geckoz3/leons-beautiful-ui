@@ -21,7 +21,7 @@ moved by dragging it.
 | Chat | A card behind each chat window, flat tabs, three text sizes, clickable web links to copy, a copy button |
 | Nameplates | Slim plates over the game's nameplates: health in friend-or-foe, class or threat colours, health text, cast bars, your debuffs, raid markers, your target edged in your theme |
 | Game windows | Character, spellbook, talents, mail, merchant and the game menu on a Soft Slate card with their frame art faded, each on or off at once |
-| Bags | The game's one-bag window on a card at its own spot, slots edged by quality, junk faded, free slots and a Sort button; the bank in the same look |
+| Bags | Our own bag window: sections (new items, gear, consumables, trade goods, quest items, junk, other) or one grid, item level and upgrade arrows, quality edges, search, Sort, bag bar, free slots, gold, Sell junk; the bank in the same kind of window; every character's bags and bank, and item counts in tooltips |
 | Quest tracker | The game's quest tracker on a card at its own spot under the minimap, faint or hidden in a fight |
 | Buff reminders | Icons in the middle of the screen for your class's missing buffs, a weapon poison or imbue, and Well Fed in dungeons, out of a fight |
 | Move frames | Each frame shows a preview of itself (sample unit frames, filled bars, a cast, a tooltip, quests and bags at their real size); drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
