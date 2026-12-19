@@ -686,6 +686,7 @@ T.GUIDE = {
     {"Which", "Character, spellbook, talents, mail, merchant and the game menu (Escape)."},
     {"Look", "A Soft Slate card behind each window, edged in your theme, with a thin theme-coloured line under the title. The window's own frame art fades out."},
     {"Nothing moves", "Every button, tab, item slot and list stays the game's, where the game put it, so the windows work as before."},
+    {"Character window", "Its portrait, the model's backdrop and the slots' gold frames fade too: each slot is a slate square, and the tabs under the window are slate, so it sits beside Leon's Academy's panel as one."},
     {"One at a time", "Each window turns on or off on its own, at once: off gives it the game's look back."},
     {"Later windows", "The spellbook and talents can load only when first opened: they get the look then."},
   }},

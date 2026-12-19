@@ -1129,6 +1129,19 @@ return hidden, back, open, shut, card.points[1][5], CH.tabs[1].buiLine ~= nil, N
 check("(1.25) the chat's side buttons hide (Side buttons gives them back); one card holds the tabs, the lines and the typing box while it's open",
       r == (True, True, True, True, 30, True, None), r)
 
+# ---------------------------------------------------------------- 35. 1.26: the character window, all the way
+L35, ns35 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterHeadSlot = CreateFrame('Button', 'CharacterHeadSlot', CharacterFrame)
+CharacterHeadSlot.icon = CharacterHeadSlot:CreateTexture(); CharacterHeadSlotFrame = CharacterFrame:CreateTexture()
+CharacterModelFrameBackgroundTopLeft = CharacterFrame:CreateTexture(); CharacterFramePortrait = CharacterFrame:CreateTexture()
+CharacterFrameTab1 = CreateFrame('Button', 'CharacterFrameTab1', CharacterFrame); CharacterFrameTab1.Left = CharacterFrameTab1:CreateTexture()""")
+r = lua(L35, """local d = NS.skins.done.CharacterFrame
+local a = {CharacterHeadSlotFrame:GetAlpha(), CharacterModelFrameBackgroundTopLeft:GetAlpha(), CharacterFramePortrait:GetAlpha(), CharacterFrameTab1.Left:GetAlpha(),
+  rawget(CharacterHeadSlot, 'buiBack') ~= nil, rawget(CharacterFrameTab1, 'buiCard') ~= nil}
+NS.set('skins', 'character', false)
+return a[1], a[2], a[3], a[4], a[5], a[6], CharacterHeadSlotFrame:GetAlpha(), CharacterHeadSlot.buiBack.shown, NS.lastError""", ns35)
+check("(1.26) the character window: the slots' gold frames, the model's backdrop, the portrait and the tabs' art fade; slots and tabs get slate; off gives it all back",
+      r == (0, 0, 0, 0, True, True, 1, False, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
