@@ -374,6 +374,94 @@ function AB.hideGame()
   end
 end
 
+-- ---------------------------------------------------------------- (1.24) the menu and bag bars
+-- The game's micro menu and bag buttons, each moved into a slate card of ours that move-frames mode places. The
+-- buttons stay the game's (their clicks, alerts and tooltips); the bag buttons are dressed like our action buttons.
+-- The game may put a bar back where its own layout says: a hook moves it into our card again (out of combat).
+AB.MENUS = {{id = "micro", label = "Game menu", game = {"MicroMenuContainer", "MicroMenu"}},
+  {id = "bagbar", label = "Bag buttons", game = {"BagsBar"}}}
+AB.BAG_BUTTONS = {"MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
+  "CharacterReagentBag0Slot"}
+AB.menus = {}
+NS.posFor.micro = function() return {"BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8} end
+NS.posFor.bagbar = function()
+  local m = AB.menus.micro
+  local h = m and m.holder and m.holder:GetHeight() or 40
+  return {"BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 + scaled(h) + 6}
+end
+function AB.menuFit(m)
+  local w, h = m.game:GetWidth() or 0, m.game:GetHeight() or 0
+  if w < 10 or h < 10 then w, h = 200, 36 end
+  m.holder:SetSize(w + 12, h + 12)
+end
+function AB.menuSeat(m)
+  NS.LK.safe("ab menu " .. m.id, function()
+    m.seating = true
+    if m.game:GetParent() ~= m.holder then m.game:SetParent(m.holder) end
+    m.game:ClearAllPoints()
+    m.game:SetPoint("CENTER", m.holder, "CENTER", 0, 0)
+    m.seating = false
+  end)
+end
+-- a bag button dressed like our action buttons: the icon cropped in a slate frame, the game's gold frame faded
+function AB.dressBag(b, name)
+  local icon = rawget(b, "icon") or rawget(_G, name .. "IconTexture")
+  if icon and icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  local nt = b.GetNormalTexture and b:GetNormalTexture()
+  if type(nt) == "table" then NS.hideBit(nt, "abbag:" .. name .. ":n") end
+  for _, k in ipairs({"IconBorder", "SlotHighlightTexture", "CircleMask"}) do
+    local t = rawget(b, k)
+    if type(t) == "table" and k ~= "SlotHighlightTexture" then NS.hideBit(t, "abbag:" .. name .. ":" .. k) end
+  end
+  if not rawget(b, "buiBack") then
+    local bg = CreateFrame("Frame", nil, b)
+    bg:SetAllPoints()
+    bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+    NS.kit.dress(bg, NS.kit.C.card, 0.92, NS.kit.C.edge, 4)
+    rawset(b, "buiBack", bg)
+  end
+end
+function AB.buildMenus()
+  if not NS.get("actionbars", "menus") then return end
+  local K = NS.kit
+  for _, def in ipairs(AB.MENUS) do
+    local g
+    for _, n in ipairs(def.game) do g = g or rawget(_G, n) end
+    if type(g) == "table" and g.SetParent and not AB.menus[def.id] then
+      local h = CreateFrame("Frame", "BeautifulUI_" .. def.id, UIParent)
+      h:SetFrameStrata("LOW")
+      K.dress(h, K.C.card, 0.9, K.C.edge, 8)
+      NS.skin.lift(h, 8)
+      local m = {id = def.id, game = g, holder = h, parent = g:GetParent(), points = {}, seating = false}
+      for i = 1, (g.GetNumPoints and g:GetNumPoints() or 0) do m.points[i] = {g:GetPoint(i)} end
+      AB.menus[def.id] = m
+      AB.menuFit(m)
+      AB.menuSeat(m)
+      if g.HookScript then g:HookScript("OnSizeChanged", function() if AB.menus[def.id] then AB.menuFit(m) end end) end
+      hooksecurefunc(g, "SetPoint", function() if AB.menus[def.id] and not m.seating then AB.menuSeat(m) end end)
+      NS.fader.add(h, function() return NS.get("actionbars", "show") end)
+      NS.scaleFrame(h)
+      NS.mover.add(h, def.id, L[def.label], "actionbars")
+    end
+  end
+  for _, n in ipairs(AB.BAG_BUTTONS) do
+    local b = rawget(_G, n)
+    if type(b) == "table" and b.CreateTexture then AB.dressBag(b, n) end
+  end
+end
+function AB.giveMenus()
+  for id, m in pairs(AB.menus) do
+    AB.menus[id] = nil
+    NS.LK.safe("ab menu back " .. id, function()
+      m.game:SetParent(m.parent or UIParent)
+      m.game:ClearAllPoints()
+      for _, p in ipairs(m.points) do m.game:SetPoint(unpack(p)) end
+      m.holder:Hide()
+    end)
+  end
+  NS.showBits("abbag:")
+end
+
 NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
   enable = function()
     for _, d in ipairs(AB.DEF) do
@@ -386,6 +474,7 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
     end
     AB.hideGame()
     AB.on = true
+    AB.buildMenus()
     AB.layoutAll()
     NS.on("UPDATE_BINDINGS", function() NS.later(0, function() AB.restyleAll() end) end)
   end,
@@ -402,13 +491,15 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
     for _, p in ipairs(AB.PAGERS) do NS.giveBack(p) end
     NS.showBits("abart:")
     NS.showBits("ab:")
+    AB.giveMenus()
   end,
 })
 NS.on("BUI_SET", function(mod, key)
   if not AB.on then return end
   if mod == "quick" and key == "scale" then NS.mover.placeAll(); return end
   if mod ~= "actionbars" then return end
-  if key == "keybinds" then AB.restyleAll()
+  if key == "menus" then if NS.get("actionbars", "menus") then AB.buildMenus(); NS.mover.placeAll() else AB.giveMenus() end
+  elseif key == "keybinds" then AB.restyleAll()
   elseif key == "macros" then AB.restyleAll("macro")
   elseif key == "size" or key == "rows" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll() end
 end)
