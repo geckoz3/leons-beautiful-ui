@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.30.3 (2026-12-19)
+
+- **Fixed:** the character window's restyle (1.30.1) could fade whole parts of a pane, not just its borders, and it
+  also reached into the Character tab's stats. `S.pane` (Skins.lua) now fades only pictures and borders, and leaves the
+  Character tab's own panes (stats included) to the 1.26 restyle.
+
 ## 1.30.2 (2026-12-19)
 
 - **Fixed:** the chat tab names were still dark and hard to read. The tabs sat in a lower drawing layer than the chat's

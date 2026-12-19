@@ -91,8 +91,9 @@ function S.character(d, f)
   end
   S.tabState(d)
 end
-S.CHAR_PANES = {"PaperDollFrame", "PetPaperDollFrame", "ReputationFrame", "SkillFrame", "HonorFrame", "PVPFrame",
-  "TokenFrame", "CharacterStatsPane", "ReputationListScrollFrame", "SkillListScrollFrame", "SkillDetailScrollFrame"}
+-- (1.30.3) the Character tab's own panes are left alone (1.26 already dresses them): fading there could take its stats
+S.CHAR_PANES = {"ReputationFrame", "SkillFrame", "HonorFrame", "PVPFrame", "TokenFrame", "ReputationListScrollFrame",
+  "SkillListScrollFrame", "SkillDetailScrollFrame"}
 S.CHAR_SIDE = {"ReputationDetailFrame", "TokenFramePopup"}
 S.ICON_KEYS = {"Icon", "icon", "TabIcon"}
 -- is this texture a tab's icon? named so, or drawn in the ARTWORK layer
@@ -162,13 +163,20 @@ function S.tabState(d)
     end
   end
 end
--- a pane inside the window: its frame art fades so the window's card shows through
+-- a pane inside the window: its frame art fades so the window's card shows through. (1.30.3) Only pictures and
+-- NineSlice borders fade: a frame faded by its field name (Header, Border...) fades everything in it too.
+function S.paneArt(d, obj, key)
+  for _, k in ipairs(S.ART) do
+    local x = rawget(obj, k)
+    if type(x) == "table" and (k == "NineSlice" or (x.GetObjectType and x:GetObjectType() == "Texture")) then S.fade(d, x, key .. k) end
+  end
+end
 function S.pane(d, p, n)
   local key = d.key .. n .. ":"
-  S.art(d, p, key)
+  S.paneArt(d, p, key)
   for _, ik in ipairs(S.INSETS) do
     local inset = rawget(p, ik) or rawget(_G, n .. ik)
-    if type(inset) == "table" then S.art(d, inset, key .. ik) end
+    if type(inset) == "table" then S.paneArt(d, inset, key .. ik) end
   end
   if p.GetRegions then
     local i = 0
@@ -181,7 +189,7 @@ function S.pane(d, p, n)
   end
   if p.GetChildren then
     for _, ch in ipairs({p:GetChildren()}) do
-      if type(ch) == "table" and not (ch.GetObjectType and ch:GetObjectType() == "StatusBar") then S.art(d, ch, key .. tostring(ch) .. ":") end
+      if type(ch) == "table" and not (ch.GetObjectType and ch:GetObjectType() == "StatusBar") then S.paneArt(d, ch, key .. tostring(ch) .. ":") end
     end
   end
 end
