@@ -153,8 +153,8 @@ add("menus", "Menu and bag bars", function()
   for _, def in ipairs(NS.bars.MENUS) do
     local m = NS.bars.menus[def.id]
     if not m then table.insert(out, def.id .. ": not on this client (" .. table.concat(def.game, " or ") .. ")")
-    elseif m.game:GetParent() ~= m.holder then table.insert(bad, def.id .. " left our card")
-    else table.insert(out, def.id .. string.format(" %dx%d", m.game:GetWidth() or 0, m.game:GetHeight() or 0)) end
+    elseif #m.buttons == 0 then table.insert(bad, def.id .. ": none of the game's buttons were found")
+    else table.insert(out, def.id .. string.format(": %d buttons", #m.buttons)) end
   end
   if #bad > 0 then return "fail", table.concat(bad, "; ") end
   return "pass", table.concat(out, ", ")
