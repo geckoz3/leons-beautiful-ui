@@ -293,9 +293,17 @@ add("actionbars", "Action bars", function()
   if #empty > 0 then return "fail", "no buttons found for the main bar (ActionButton1 to 12)" end
   local wrong = 0
   for b, d in pairs(AB.mine) do if b:GetParent() ~= d.holder then wrong = wrong + 1 end end
-  return "pass", string.format("buttons: %s; game bits hidden: %s; client: %s; keybind hook: %s; moved back by the game: %d",
+  local shownByGame = {}
+  for _, d in ipairs(AB.DEF) do if d.extra and AB.gameShown[d.id] then table.insert(shownByGame, d.id) end end
+  local info = string.format("buttons: %s; game bits hidden: %s; extra bars the game showed: %s; client: %s; keybind hook: %s; " ..
+    "buttons outside our bars: %d; taken back from the game: %d buttons, %d bars",
     table.concat(parts, ", "), #(AB.hidden or {}) > 0 and table.concat(AB.hidden, ", ") or "none",
-    AB.modern() and "micro menu in its own frame" or "micro menu on the main bar", tostring(AB.hookedBy or "none"), wrong)
+    #shownByGame > 0 and table.concat(shownByGame, ", ") or "none",
+    AB.modern() and "micro menu in its own frame" or "micro menu on the main bar", tostring(AB.hookedBy or "none"), wrong,
+    AB.movedBack or 0, AB.reHidden or 0)
+  local still = AB.stillShown()
+  if #still > 0 then return "fail", "the game's action bars still on screen: " .. table.concat(still, ", ") .. "; " .. info end
+  return "pass", info
 end)
 add("minimap", "Minimap", function()
   need(NS.minimap and NS.minimap.on, "the minimap is off")

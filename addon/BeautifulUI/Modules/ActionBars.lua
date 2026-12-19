@@ -3,14 +3,16 @@
 -- main bar's paging (stances, forms, stealth) and every click stay the game's own. We only place the buttons, size them
 -- and dress them in the Soft Slate look: a slate square behind each, the picture cropped, the keybind text shortened.
 -- Bars: the main bar and up to two more stacked at the bottom (Bottom bars), the two right-hand bars standing up at the
--- right edge (Side bars), and the stance and pet bars above the bottom bars. Each bar moves on its own in move-frames
--- mode; until you move one, its place follows the layout, the button size and how many bars stack (NS.posFor).
+-- right edge (Side bars), the game's bars 6, 7 and 8 stacked above the bottom bars (Extra bars: those the game showed),
+-- and the stance and pet bars above them. Each bar moves on its own in move-frames mode; until you move one, its place
+-- follows the layout, the button size and how many bars stack (NS.posFor). Every game action bar is taken over: one the
+-- game shows or moves back again is put back under the hidden frame, and a button it takes back goes back into ours.
 -- Everything that moves, sizes, shows or hides a button waits for the end of combat (LeonKit's combat queue); Show
 -- fades the bars (NS.fader), which works in combat.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
-local AB = {bars = {}, byId = {}, mine = {}, taken = {}, on = false, hooked = false}
+local AB = {bars = {}, byId = {}, mine = {}, taken = {}, gameShown = {}, on = false, hooked = false}
 NS.bars = AB
 AB.SIZE = {S = 30, M = 36, L = 42}
 AB.GAP = 4
@@ -22,6 +24,9 @@ AB.DEF = {
   {id = "bar3", label = "Bottom right bar", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
   {id = "bar4", label = "Right bar", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
   {id = "bar5", label = "Second right bar", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
+  {id = "bar6", label = "Extra bar 1", prefix = "MultiBar5Button", n = 12, game = {"MultiBar5"}, extra = true},
+  {id = "bar7", label = "Extra bar 2", prefix = "MultiBar6Button", n = 12, game = {"MultiBar6"}, extra = true},
+  {id = "bar8", label = "Extra bar 3", prefix = "MultiBar7Button", n = 12, game = {"MultiBar7"}, extra = true},
   {id = "stancebar", label = "Stance bar", prefix = "StanceButton", n = 10, game = {"StanceBar", "StanceBarFrame"}, small = true},
   {id = "petbar", label = "Pet bar", prefix = "PetActionButton", n = 10, game = {"PetActionBar", "PetActionBarFrame"}, small = true,
     driver = "[pet] show; hide"},
@@ -51,6 +56,7 @@ function AB.wanted(d)
   if d.id == "bar2" then return AB.rows() >= 2 end
   if d.id == "bar3" then return AB.rows() >= 3 end
   if d.side then return NS.get("actionbars", "side") and true or false end
+  if d.extra then return (NS.get("actionbars", "extra") and AB.gameShown[d.id] and #(d.buttons or {}) > 0) and true or false end
   return NS.get("actionbars", "petStance") and true or false
 end
 function AB.size(d)
@@ -73,10 +79,17 @@ end
 -- where the game's micro menu and bags still sit along the bottom.
 function AB.base() return AB.modern() and 18 or 48 end
 local function scaled(v) return v * (NS.get("quick", "scale") or 1) end
--- the top of the bottom bars, in screen units from the bottom of the screen
+-- the extra bars that show, in order: they stack above the bottom bars
+function AB.extras()
+  local out = {}
+  for _, d in ipairs(AB.DEF) do if d.extra and AB.wanted(d) then table.insert(out, d.id) end end
+  return out
+end
+function AB.stacked() return AB.rows() + #AB.extras() end
+-- the top of the bottom bars (and the extra bars above them), in screen units from the bottom of the screen
 function AB.top()
   local s = AB.size()
-  return AB.base() + scaled(AB.rows() * (s + AB.GAP) - AB.GAP)
+  return AB.base() + scaled(AB.stacked() * (s + AB.GAP) - AB.GAP)
 end
 function AB.width(d)
   local s = AB.size(d)
@@ -87,6 +100,13 @@ NS.posFor.bar2 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(AB
 NS.posFor.bar3 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(2 * (AB.size() + AB.GAP))} end
 NS.posFor.bar4 = function() return {"RIGHT", "RIGHT", -8, 0} end
 NS.posFor.bar5 = function() return {"RIGHT", "RIGHT", -8 - scaled(AB.size() + AB.GAP), 0} end
+for _, id in ipairs({"bar6", "bar7", "bar8"}) do
+  NS.posFor[id] = function()
+    local row = AB.rows()
+    for i, e in ipairs(AB.extras()) do if e == id then row = AB.rows() + i - 1 end end
+    return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(row * (AB.size() + AB.GAP))}
+  end
+end
 NS.posFor.stancebar = function() return {"BOTTOMLEFT", "BOTTOM", -scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
 NS.posFor.petbar = function() return {"BOTTOMRIGHT", "BOTTOM", scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
 -- your cast bar sits above the bars while they're on (the layout's own place otherwise)
@@ -179,6 +199,25 @@ function AB.take(b, holder)
     AB.taken[b] = {parent = b:GetParent(), points = pts}
   end
   if b:GetParent() ~= holder then b:SetParent(holder) end
+  -- the game may take a button back (its own bar code, after a layout change): it goes back into ours
+  if not rawget(b, "buiTakeHook") and type(b.SetParent) == "function" then
+    rawset(b, "buiTakeHook", true)
+    hooksecurefunc(b, "SetParent", function(self, p)
+      local d = AB.on and AB.mine[self]
+      if d and d.holder and p ~= d.holder then
+        AB.movedBack = (AB.movedBack or 0) + 1
+        AB.layout(d)
+      end
+    end)
+    -- or anchors it to its own bar again (it may skip the layout function we hook): back into place in ours
+    hooksecurefunc(b, "SetPoint", function(self, _, rel)
+      local d = not AB.placing and AB.on and AB.mine[self]
+      if d and d.holder and rel ~= d.holder then
+        AB.movedBack = (AB.movedBack or 0) + 1
+        AB.layout(d)
+      end
+    end)
+  end
 end
 
 -- ---------------------------------------------------------------- one bar
@@ -202,6 +241,7 @@ function AB.layout(d)
   NS.LK.safe("ab layout " .. d.id, function()
     local s = AB.size(d)
     local up = d.side
+    AB.placing = true
     for i, b in ipairs(d.buttons) do
       AB.take(b, d.holder)
       b:SetSize(s, s)
@@ -209,6 +249,7 @@ function AB.layout(d)
       if up then b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", 0, -(i - 1) * (s + AB.GAP))
       else b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", (i - 1) * (s + AB.GAP), 0) end
     end
+    AB.placing = false
     local len = math.max(1, d.n * (s + AB.GAP) - AB.GAP)
     if up then d.holder:SetSize(s, len) else d.holder:SetSize(len, s) end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
@@ -240,6 +281,38 @@ function AB.restyleAll(what)
 end
 
 -- ---------------------------------------------------------------- the game's bars: emptied, then hidden
+-- a game bar the game moves out from under the hidden frame again goes straight back (out of combat)
+function AB.keepHidden(g, f)
+  if rawget(f, "buiKeepHook") or type(f.SetParent) ~= "function" then return end
+  rawset(f, "buiKeepHook", true)
+  hooksecurefunc(f, "SetParent", function(self, p)
+    if AB.on and NS.taken[g] and p ~= NS.hidden then
+      AB.reHidden = (AB.reHidden or 0) + 1
+      NS.LK.safe("ab rehide " .. g, function() self:SetParent(NS.hidden) end)
+    end
+  end)
+end
+-- the game's action bars still on screen (for the self-check): any we know by name, and any other MultiBar<n> frame
+function AB.stillShown()
+  local out, known = {}, {}
+  for _, d in ipairs(AB.DEF) do
+    for _, g in ipairs(d.game) do
+      known[g] = true
+      local f = rawget(_G, g)
+      local inGame = not (d.id == "bar1" and not AB.modern())
+      if inGame and type(f) == "table" and f.IsVisible and f:IsVisible() then table.insert(out, g) end
+    end
+  end
+  for i = 1, 12 do
+    local g = "MultiBar" .. i
+    local f = rawget(_G, g)
+    if not known[g] and type(f) == "table" and f.IsVisible and f:IsVisible() then table.insert(out, g .. " (not taken over)") end
+  end
+  for b, d in pairs(AB.mine) do
+    if b.IsVisible and b:IsVisible() and b:GetParent() ~= d.holder then table.insert(out, (b:GetName() or "a button") .. " (outside our bar)") end
+  end
+  return out
+end
 function AB.hideGame()
   AB.hidden = {}
   for _, d in ipairs(AB.DEF) do
@@ -249,7 +322,9 @@ function AB.hideGame()
       for _, p in ipairs(AB.PAGERS) do if NS.hideGame(p) then table.insert(AB.hidden, p) end end
     else
       for _, g in ipairs(d.game) do
-        if NS.hideGame(g) then table.insert(AB.hidden, g) end
+        local gf = rawget(_G, g)
+        if d.extra and type(gf) == "table" and gf.IsShown then AB.gameShown[d.id] = gf:IsShown() and true or false end
+        if NS.hideGame(g) then table.insert(AB.hidden, g); AB.keepHidden(g, gf) end
         -- a modern client may lay its bars' buttons out again (after its own layout changes): put ours back
         local f = rawget(_G, g)
         if type(f) == "table" and type(f.UpdateGridLayout) == "function" and not rawget(f, "buiHooked") then
@@ -277,6 +352,7 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
     NS.on("UPDATE_BINDINGS", function() NS.later(0, function() AB.restyleAll() end) end)
   end,
   disable = function()
+    AB.on = false
     NS.LK.safe("ab give back", function()
       for b, t in pairs(AB.taken) do
         b:SetParent(t.parent or UIParent)
@@ -296,5 +372,5 @@ NS.on("BUI_SET", function(mod, key)
   if mod ~= "actionbars" then return end
   if key == "keybinds" then AB.restyleAll()
   elseif key == "macros" then AB.restyleAll("macro")
-  elseif key == "size" or key == "rows" or key == "side" or key == "petStance" then AB.layoutAll() end
+  elseif key == "size" or key == "rows" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll() end
 end)

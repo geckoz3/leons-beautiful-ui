@@ -3,6 +3,22 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.10.0 (2026-12-19)
+
+Every one of the game's action bars is now taken over. After installing, Reload UI is enough.
+
+- **Extra bars** (on by default, a new setting on the Action bars card): the game's bars 6, 7 and 8 used to stay in the
+  middle of the screen in the game's own look. They're now Beautiful UI bars like the others: the ones the game
+  showed stack above the bottom bars (your pet, stance and cast bars move up above them), each moves on its own in
+  move-frames mode, and their buttons, keybinds and cooldowns stay the game's own. Turn them off to hide them.
+- **No game bar comes back**: the game's right-hand bars could show again at the right edge, beside your own. A game
+  bar the game shows or moves again goes straight back under Beautiful UI's hidden frame, and a button it takes back
+  or lays out on its own bar goes back into yours (after the fight, if you're in one).
+- **Self-check**: the Action bars check now fails if any of the game's action bars is still on screen, naming it
+  (including any bar it doesn't know yet), and lists which extra bars the game showed and how often the game tried to
+  take a bar or button back.
+- **Guide**: a new Extra bars line under Action bars.
+
 ## 1.9.1 (2026-12-19)
 
 The settings window keeps every card and every line of text inside it. Reload UI is enough after installing.
