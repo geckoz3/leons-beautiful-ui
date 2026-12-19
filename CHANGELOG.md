@@ -3,6 +3,22 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.28.0 (2026-12-19)
+
+From your 11:24 screenshots of the settings window. Reload UI is enough.
+
+- **Quick > Setup**: each answer now sets your layout the moment you click it (there was a Set up my layout button to
+  press, so the answers looked like they did nothing), and your answers stay in your profile after a reload. Your
+  role also sets the nameplates' threat colours: Tank for a tank, Damage for a healer or damage. Undo takes a click
+  back.
+- **Profile button** (new, in the settings window's header): shows the profile in use; click it for a list of your
+  profiles and switch in one click.
+- **Fixed:** "Damage or healer" ran over the buttons beside it under Nameplates > Threat colours. The choice is now
+  called Damage (its tip says it's for healers too), and any choice wider than its button now steps its text down a
+  size (`K.seg` in LeonKit's Widgets.lua).
+- **Fixed:** the chat tabs could still fade out of sight: the game fades them a step at a time, and each step is now
+  undone while Tabs always shown is on (`CH.dress` in Chat.lua).
+
 ## 1.27.1 (2026-12-19)
 
 - **Move-frames mode**: the bags no longer show there (their preview covered the middle of the screen). The bag window

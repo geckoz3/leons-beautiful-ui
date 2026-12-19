@@ -16,14 +16,34 @@ local UI = NS.LK.window(NS, {frameName = "BeautifulUIFrame", W = 960, H = 680, S
     {"Move frames", "Drag, nudge and click your frames to place them (/bui move).", function() NS.mover.unlock() end, true, w = 120},
     {"Reload UI", "Some changes (theme, edges, font, modules on or off) apply after a reload.", function() if ReloadUI then ReloadUI() end end, false, w = 100},
     {"Undo", "Take back your last change: a setting, a layout, a frame move (/bui undo).", function() NS.undo.undo(); O.syncControls() end, false, w = 80},
+    -- (1.28) switch profile in one click: a menu of your profiles under the button
+    {"Profile", "Switch this character to another profile. Profiles makes, copies and shares them.", function() O.profileMenu() end, false, w = 150},
   },
   status = function()
     O.syncUndo()
+    O.syncProfileBtn()
     if NS.undo.msg then return string.format(L["Undone: %s"], NS.undo.msg) .. (NS.reloadWanted and (NS.C.gold .. "  " .. L["Some changes apply after Reload UI."] .. "|r") or "") end
     if NS.reloadWanted then return NS.C.gold .. L["Some changes apply after Reload UI."] .. "|r" end
     return string.format(L["Profile: %s"], NS.profileName())
   end,
 })
+function O.syncProfileBtn()
+  local b = UI.headBtns and UI.headBtns[4]
+  if b then b:SetLabel(NS.profileName() .. "  v") end
+end
+function O.profileMenu()
+  local b = UI.headBtns and UI.headBtns[4]
+  if not b then return end
+  local opts = {}
+  for _, name in ipairs(NS.profiles.names()) do table.insert(opts, {name, name}) end
+  NS.kit.menu(b, opts, NS.profileName(), function(name)
+    if name ~= NS.profileName() then
+      NS.profiles.use(name)
+      NS.say(string.format(L["Profile: %s"], name))
+    end
+    O.syncAll()
+  end)
+end
 -- the header's Undo: usable while there's something to undo, and its tip names the step
 function O.syncUndo()
   local b = UI.headBtns and UI.headBtns[3]
@@ -242,6 +262,14 @@ O.SETUP = {
   {key = "role", label = "Your role", choices = {{"tank", "Tank"}, {"healer", "Healer"}, {"damage", "Damage"}}},
 }
 O.answers = {look = "middle", room = "roomy", role = "damage"}
+-- (1.28) the answers are kept in the profile, and each click applies them at once (there was a button to press)
+function O.saved()
+  local p = NS.profile()
+  if type(p.setup) ~= "table" then p.setup = {} end
+  for k, v in pairs(O.answers) do if p.setup[k] == nil then p.setup[k] = v end end
+  return p.setup
+end
+O.ROLE_THREAT = {tank = "tank", healer = "dps", damage = "dps"}
 function O.setupLayout(a)
   if a.room == "tight" then return "compact" end
   return a.look == "corner" and "classic" or "centred"
@@ -253,6 +281,8 @@ function O.applySetup(a)
   local layout = O.setupLayout(a)
   NS.undo.begin(L["Setup"])
   NS.applyPreset(layout)
+  -- the role picks the nameplates' threat colours too
+  if O.ROLE_THREAT[a.role] and NS.SETTING["nameplates.threat"] then NS.set("nameplates", "threat", O.ROLE_THREAT[a.role]) end
   if a.role == "healer" then
     NS.undo.push({kind = "pos", id = "party", old = NS.profile().pos.party})
     NS.profile().pos.party = NS.LK.copy(O.HEALER_PARTY[layout])
@@ -270,20 +300,20 @@ UI.addPage("quick", L["Quick"], function(pf, K)
         local lab = K2.label(c, L[q.label]); lab:SetPoint("TOPLEFT", 14, y); y = y - 16
         local opts = {}
         for _, o in ipairs(q.choices) do table.insert(opts, {o[1], L[o[2]]}) end
-        local seg = K2.seg(c, opts, function() return O.answers[q.key] end, function(v) O.answers[q.key] = v; O.syncControls() end, 92)
+        local seg = K2.seg(c, opts, function() return O.saved()[q.key] end, function(v)
+          local a = O.saved()
+          a[q.key] = v
+          local layout = O.applySetup(a)
+          O.setupNote:SetText(string.format(L["Done: the %s layout. Move frames to fine-tune it, or Undo."], L[NS.PRESETS[layout].name]))
+          O.syncAll()
+        end, 92)
         seg:SetPoint("TOPLEFT", 14, y)
         table.insert(O.live, seg)
         y = y - 32
       end
-      local go = K2.button(c, L["Set up my layout"], 150, 26, true)
-      go:SetPoint("TOPLEFT", 14, y)
-      go:SetScript("OnClick", function()
-        local layout = O.applySetup()
-        O.setupNote:SetText(string.format(L["Done: the %s layout. Move frames to fine-tune it, or Undo."], L[NS.PRESETS[layout].name]))
-        O.syncAll()
-      end)
-      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 34); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
-      return y - 34 - 2 * math.ceil(11 * 1.25)
+      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 2); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
+      O.setupNote:SetText(L["Each answer sets your layout at once. Undo takes it back."])
+      return y - 2 - 2 * math.ceil(11 * 1.25)
     end},
     {"Layout", defsOf("quick")},
     {"Modules", nil, build = function(c, K2, y, w)

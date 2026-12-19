@@ -176,6 +176,10 @@ local T = {
   ["Health colour"] = "Health colour",
   ["Click for the settings (/bui)."] = "Click for the settings (/bui).",
   ["Right-click to move frames."] = "Right-click to move frames.",
+  ["Damage or healer: orange when you're close to pulling it, red when it's on you."] = "Damage or healer: orange when you're close to pulling it, red when it's on you.",
+  ["Profile"] = "Profile",
+  ["Switch this character to another profile. Profiles makes, copies and shares them."] = "Switch this character to another profile. Profiles makes, copies and shares them.",
+  ["Each answer sets your layout at once. Undo takes it back."] = "Each answer sets your layout at once. Undo takes it back.",
   ["Cards"] = "Cards",
   ["Your frames' fill: Glass, darker with a faint sheen so text reads on any ground (Leon's Academy's look), or the lighter Slate."] = "Your frames' fill: Glass, darker with a faint sheen so text reads on any ground (Leon's Academy's look), or the lighter Slate.",
   ["Glass"] = "Glass",
@@ -576,7 +580,7 @@ NS.L = setmetatable(T, {__index = function(_, k) return k end})
 T.GUIDE = {
   {"Getting started", "Five steps to a UI that's yours.", {
     {"1. Open the settings", "Type /bui, or pick Leon's Beautiful UI in the game's addon menu by the minimap."},
-    {"2. Answer three questions", "Quick > Setup: where you look in a fight, how much on screen and your role pick a layout (Centred, Classic or Compact). A fresh install opens here by itself; /bui setup opens it again."},
+    {"2. Answer three questions", "Quick > Setup: where you look in a fight, how much on screen and your role pick a layout (Centred, Classic or Compact) the moment you click, and stay in your profile. Your role also sets the nameplates' threat colours. A fresh install opens here by itself; /bui setup opens it again."},
     {"3. Move your frames", "Click Move frames (top of the settings window), right-click the gem by the minimap or type /bui move. Drag a frame, then click Done."},
     {"4. Choose a look", "Look: a theme (your class by default), rounded or square edges, a font, Bars (Smooth, Gloss or Flat) Depth (shadows, a light top edge, shaded bars and soft glows: Soft, Deep or Flat) and Cards (Glass, darker with a sheen like Leon's Academy, or Slate). Click Reload UI to see them."},
     {"5. One for each character", "Profiles: every character shares one layout until you make a new profile for one of them."},
@@ -588,6 +592,7 @@ T.GUIDE = {
     {"Reset", "A card's Reset puts its choices back to their defaults."},
     {"Reload UI", "Some changes (theme, edges, font, bars, turning a part on or off) show after a reload; the line under the header says when one is waiting."},
     {"Move it", "Drag the header. /bui reset puts the window back in the middle."},
+    {"Profile", "The profile button in the header shows the one in use; click it for a list of your profiles and switch in one click."},
     {"Undo", "Undo in the header takes back your last change: a setting, a card's Reset, a layout, a frame move or Reset this profile. Click again to go further back."},
   }},
   {"Move frames", "Our own move mode: /bui move, or Move frames in the settings window.", {
