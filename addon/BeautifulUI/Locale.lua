@@ -420,6 +420,14 @@ local T = {
   ["Tidy your bags: the game sorts them by kind and quality."] = "Tidy your bags: the game sorts them by kind and quality.",
   ["Tidy your bank: the game sorts it by kind and quality."] = "Tidy your bank: the game sorts it by kind and quality.",
   ["Your bags in one window, in Beautiful UI's look. The item buttons stay the game's."] = "Your bags in one window, in Beautiful UI's look. The item buttons stay the game's.",
+  ["A slate card behind the tracker. Off: the quests float on the screen as the game draws them."] = "A slate card behind the tracker. Off: the quests float on the screen as the game draws them.",
+  ["At its own spot under the minimap (move-frames mode moves it), or where the game puts it (from the game's next layout change, or after Reload UI)."] = "At its own spot under the minimap (move-frames mode moves it), or where the game puts it (from the game's next layout change, or after Reload UI).",
+  ["Card behind it"] = "Card behind it",
+  ["Fade"] = "Fade",
+  ["The game's quest tracker on a card in Beautiful UI's look, at a spot of its own. Its quests, clicks and collapse button stay the game's."] = "The game's quest tracker on a card in Beautiful UI's look, at a spot of its own. Its quests, clicks and collapse button stay the game's.",
+  ["The list of quests you follow, on a card at a spot of its own."] = "The list of quests you follow, on a card at a spot of its own.",
+  ["The tracker as usual in a fight, faint until it ends, or hidden until it ends."] = "The tracker as usual in a fight, faint until it ends, or hidden until it ends.",
+  ["Windows and quests"] = "Windows and quests",
 }
 NS.L = setmetatable(T, {__index = function(_, k) return k end})
 
@@ -535,12 +543,18 @@ T.GUIDE = {
     {"Raid markers", "A unit's raid marker beside its plate."},
     {"Friendly plates", "Get the look too, unless you turn them off. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
   }},
-  {"Game windows", "Six of the game's windows in Beautiful UI's look (Game windows page, /bui windows).", {
+  {"Game windows", "Six of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant and the game menu (Escape)."},
     {"Look", "A Soft Slate card behind each window, edged in your theme, with a thin theme-coloured line under the title. The window's own frame art fades out."},
     {"Nothing moves", "Every button, tab, item slot and list stays the game's, where the game put it, so the windows work as before."},
     {"One at a time", "Each window turns on or off on its own, at once: off gives it the game's look back."},
     {"Later windows", "The spellbook and talents can load only when first opened: they get the look then."},
+  }},
+  {"Quest tracker", "The game's list of quests you follow, in Beautiful UI's look (Windows and quests page, /bui quests).", {
+    {"Look", "A slate card behind the tracker; its own background fades. Card behind it turns the card off."},
+    {"Where", "At its own spot under the minimap, which moves in move-frames mode, or where the game puts it."},
+    {"In a fight", "Fade (the default) makes it faint until the fight ends; Hide hides it; Show leaves it."},
+    {"The game's tracker", "Its quests, objectives, clicks and collapse button work as before."},
   }},
   {"Bags", "Your bags in one window, in Beautiful UI's look (Bags page, /bui bags).", {
     {"One bag", "All your bags in one window: the game's own one-bag setting, turned on for you. Off: a window for each bag."},
@@ -567,20 +581,19 @@ T.GUIDE = {
     {"Talent specs", "Pick a profile for each of this character's specs: changing spec switches to it, and so does logging in. Don't switch leaves the profile alone."},
   }},
   {"Beside another UI addon", "While you build your UI, Beautiful UI runs beside another full UI addon.", {
-    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat, nameplates, game windows, bags) is loaded."},
+    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat, nameplates, game windows, bags, quest tracker) is loaded."},
     {"Switching over", "Turn that part off in the other addon, then Reload UI: Beautiful UI's part starts."},
     {"Quick page", "Modules shows what's on, what's off, and what waits for the other addon."},
   }},
   {"Coming next", "One new part in each release.", {
-    {"1.8", "The quest tracker."},
-    {"1.9", "Buff reminders."},
+    {"1.9", "Buff reminders: what's missing from you, shown while it matters."},
   }},
   {"Commands and self-check", "Typed in chat.", {
     {"/bui", "Open or close the settings. /bui help lists everything."},
     {"/bui move", "Move frames."},
     {"/bui preset centred", "Put every frame where a layout has it (centred, classic or compact)."},
     {"/bui undo", "Take back your last change."},
-    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page, /bui plates the nameplates page, /bui windows the game windows page, /bui bags the bags page; /bui export copies this profile as text."},
+    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page, /bui plates the nameplates page, /bui windows (or /bui quests) the windows and quests page, /bui bags the bags page; /bui export copies this profile as text."},
     {"/bui selftest", "Checks Beautiful UI in the game. Reload UI afterwards to save the results for tools/read_selfcheck.py."},
   }},
 }
