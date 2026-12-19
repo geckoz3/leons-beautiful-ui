@@ -344,6 +344,15 @@ add("questtracker", "Quest tracker", function()
   return "pass", string.format("%s; tracker: %s; art faded: %s; at our spot: %s; card: %s", mode,
     tostring(Q.name), NS.hiddenBits["quest:NineSlice"] and "border" or "no border found", tostring(rel == Q.spot), Q.card and "yes" or "no")
 end)
+-- (1.32) incoming heals, shields and boss frames: which of the game's calls this client has
+add("heals", "Incoming heals and boss frames", function()
+  need(NS.uf and NS.uf.on and NS.uf.bossFrames, "the unit frames are off")
+  local inc, abs = rawget(_G, "UnitGetIncomingHeals") ~= nil, rawget(_G, "UnitGetTotalAbsorbs") ~= nil
+  local f = NS.uf.frames.player
+  local w = f and f.heal and f.heal.GetWidth and f.heal:GetWidth()
+  return (inc or abs) and "pass" or "warn", string.format("incoming heals call: %s; shields call: %s; heal band width: %s; boss frames: %d (%s)",
+    inc and "yes" or "no", abs and "yes" or "no", tostring(w), #NS.uf.bossFrames, NS.get("unitframes", "bosses") and "on" or "off")
+end)
 add("reminders", "Buff reminders", function()
   need(NS.reminders and NS.reminders.on, "buff reminders are off")
   local R = NS.reminders

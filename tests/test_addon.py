@@ -1292,6 +1292,39 @@ r = lua(L22, "return NS.quests.mode, NS.quests.src", ns22)
 check("(1.31) a client without a quest log to read keeps the game's tracker", r == ("game", False), r)
 check("no errors from the quest tracker by zone", ns45.lastError is None and ns45b.lastError is None, (ns45.lastError, ns45b.lastError))
 
+# ---------------------------------------------------------------- 46. 1.32: incoming heals, shields and boss frames
+L46, ns46 = boot(saved="{schema = 2, setupDone = true}", before="""__inc = {player = 1200, party1 = 800}; __abs = {player = 500}
+function UnitGetIncomingHeals(u) return __inc[u] end
+function UnitGetTotalAbsorbs(u) return __abs[u] end
+function UnitClassification(u) return __units[u] and __units[u].classification or 'normal' end""")
+r = lua(L46, """local f = NS.uf.frames.player; __fire('UNIT_HEAL_PREDICTION', 'player')
+local h, s = f.heal, f.shield
+return rawget(h, '_val'), rawget(h, '_max'), rawget(s, '_val'), h.points[1][2] == f.health:GetStatusBarTexture(), s.points[1][2] == h:GetStatusBarTexture(), h:IsShown(), NS.lastError""", ns46)
+check("(1.32) incoming heals and shields on the player's bar: right after the health, then after the heal, at the bar's own scale", r == (1200, 5000, 500, True, True, True, None), r)
+r = lua(L46, """local p = NS.party.frames.party1; UF = NS.uf; NS.uf.predict(p); local a = rawget(p.heal, '_val'); local t = NS.uf.frames.target; NS.uf.predict(t)
+return a, rawget(p.shield, '_val'), rawget(t.heal, '_val')""", ns46)
+check("(1.32) party frames show them too; nothing incoming draws nothing", r == (800, 0, 0), r)
+r = lua(L46, """__inc.player = __secret(900); local f = NS.uf.frames.player; __fire('UNIT_HEAL_PREDICTION', 'player'); local v = rawget(f.heal, '_val')
+return issecretvalue(v), NS.lastError""", ns46)
+check("(1.32) a heal amount the game hides in a fight still goes straight to the bar", r == (True, None), r)
+r = lua(L46, """NS.set('unitframes', 'heals', false); local f = NS.uf.frames.player; local a, b = f.heal:IsShown(), f.shield:IsShown(); NS.set('unitframes', 'heals', true)
+return a, b, f.heal:IsShown()""", ns46)
+check("(1.32) Incoming heals and shields off hides both bands", r == (False, False, True), r)
+r = lua(L46, """local U = NS.uf; local n = 0; for _ in ipairs(U.bossFrames) do n = n + 1 end
+local f = U.bossFrames[1]; local p2 = U.bossFrames[2].points[1]
+return n, NS.mover.byId.bosses ~= nil, __watched[f] == true, f.bcast ~= nil, p2[2] == U.bossHolder, p2[5] < -36, U.bossHolder.points ~= nil""", ns46)
+check("(1.32) five boss frames in one block that moves as one, shown by the game's unit watch, each with a cast bar", r == (5, True, True, True, True, True, True), r)
+r = lua(L46, """__units.boss1 = {name = 'Bandalar, Summit Guardian', level = -1, hp = 630000, hpMax = 1000000, pp = 0, ppMax = 0, reaction = 2, classification = 'worldboss'}
+__fire('INSTANCE_ENCOUNTER_ENGAGE_UNIT'); local f = NS.uf.bossFrames[1]; return f.name:GetText(), f.info:GetText(), rawget(f.health, '_val'), f.power:IsShown()""", ns46)
+check("(1.32) a boss in an encounter: its name, Boss and its health on the first frame", r == ("Bandalar, Summit Guardian", "Boss", 630000, False), r)
+r = lua(L46, """local U = NS.uf; local w = U.bossFrames[1]:GetWidth(); NS.set('unitframes', 'bossSize', 'L'); local w2 = U.bossFrames[1]:GetWidth()
+NS.set('unitframes', 'bosses', false); local off = __watched[U.bossFrames[1]]; NS.set('unitframes', 'bosses', true)
+return w, w2, off ~= true, __watched[U.bossFrames[1]] == true, NS.lastError""", ns46)
+check("(1.32) Size makes them bigger; Boss frames off stops them showing", r == (210, 240, True, True, None), r)
+r = lua(L46, "local out = {}; for k, p in pairs(NS.PRESETS) do table.insert(out, p.pos.bosses and 'y' or 'n') end return table.concat(out)", ns46)
+check("(1.32) every layout has a place for the boss frames", r == "yyy", r)
+check("no errors from heals, shields and boss frames", ns46.lastError is None, ns46.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
