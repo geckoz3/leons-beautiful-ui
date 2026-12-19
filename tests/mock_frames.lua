@@ -57,6 +57,13 @@ function Obj:SetFrameLevel(v) rawset(self, "_lvl", v) end
 function Obj:SetFont(f, size, flags) rawset(self, "_font", f); return true end
 function Obj:GetFont() return rawget(self, "_font"), 12, "" end
 function Obj:GetFrameLevel() return rawget(self, "_lvl") or 1 end
+-- layers (strata): set, or the parent's, or MEDIUM
+function Obj:SetFrameStrata(v) rawset(self, "_strata", v) end
+function Obj:GetFrameStrata()
+  local s = rawget(self, "_strata"); if s then return s end
+  local p = rawget(self, "_p"); if type(p) == "table" and p ~= self then return Obj.GetFrameStrata(p) end
+  return "MEDIUM"
+end
 function Obj:SetScale(v) self.scale = v end
 function Obj:GetScale() return self.scale or 1 end
 function Obj:GetPoint(i)

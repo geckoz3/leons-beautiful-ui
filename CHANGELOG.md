@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.30.2 (2026-12-19)
+
+- **Fixed:** the chat tab names were still dark and hard to read. The tabs sat in a lower drawing layer than the chat's
+  card, so raising them inside their layer did nothing. `CH.tabLook` (Chat.lua) now moves them into the card's layer
+  first.
+- **Fixed:** the self-check's "Fonts and corner pictures" could fail on fonts that load fine. It now fails only when the
+  game really didn't take the font, and names which font file it couldn't find.
+
 ## 1.30.1 (2026-12-19)
 
 - **Game windows > Character**: the tab buttons beside the window are now slate squares with their icons cropped, the

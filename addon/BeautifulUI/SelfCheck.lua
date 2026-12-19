@@ -30,7 +30,11 @@ add("files", "Fonts and corner pictures (new files need a full game restart)", f
     end
   end
   probe:Hide()
-  if SK.fontMissing then table.insert(missing, "fonts") end
+  if SK.fontMissing then
+    local names = {}
+    if type(SK.fontMissing) == "table" then for f in pairs(SK.fontMissing) do table.insert(names, f) end; table.sort(names) end
+    table.insert(missing, #names > 0 and table.concat(names, ", ") or "fonts")
+  end
   if #missing > 0 then return "fail", "not found: " .. table.concat(missing, ", ") .. ". Restart the game (not just Reload UI) after installing." end
   return "pass", "Inter, Great Vibes and the six corner pictures load"
 end)
