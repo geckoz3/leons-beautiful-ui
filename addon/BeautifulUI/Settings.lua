@@ -192,6 +192,28 @@ opt({mod = "chat", key = "copy", kind = "toggle", default = true, card = "Chat",
 opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",
   tip = "Lines fade out of the window after a while, as the game does. Off: they stay until they scroll away."})
 
+-- ---------------------------------------------------------------- Nameplates (1.5)
+opt({mod = "nameplates", key = "enabled", kind = "toggle", default = true, card = "Nameplates", label = "Nameplates", reload = true,
+  tip = "Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks."})
+opt({mod = "nameplates", key = "size", kind = "choice", default = "M", card = "Nameplates", label = "Size", choices = SIZES,
+  tip = "Small, medium or large plates."})
+opt({mod = "nameplates", key = "healthText", kind = "choice", default = "percent", card = "Nameplates", label = "Health text",
+  tip = "What a plate's health bar says. Small plates leave it out.",
+  choices = {{"percent", "Percent"}, {"value", "Health"}, {"both", "Both"}, {"none", "None"}}})
+opt({mod = "nameplates", key = "friendly", kind = "toggle", default = true, card = "Nameplates", label = "Friendly plates",
+  tip = "Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself."})
+opt({mod = "nameplates", key = "fade", kind = "toggle", default = true, card = "Nameplates", label = "Fade the others", more = true,
+  tip = "While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour."})
+opt({mod = "nameplates", key = "threat", kind = "choice", default = "auto", card = "Threat and casts", label = "Threat colours",
+  tip = "In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you.",
+  choices = {{"auto", "By your spec", "Tank colours on a tank spec, otherwise damage or healer."}, {"tank", "Tank"}, {"dps", "Damage or healer"}, {"off", "Off"}}})
+opt({mod = "nameplates", key = "classColours", kind = "toggle", default = true, card = "Threat and casts", label = "Class colours",
+  tip = "Players' plates in their class colour. Off: friend-or-foe colours for everyone."})
+opt({mod = "nameplates", key = "cast", kind = "toggle", default = true, card = "Threat and casts", label = "Cast bars",
+  tip = "A thin bar under a plate while that unit casts, with the spell's name."})
+opt({mod = "nameplates", key = "debuffs", kind = "toggle", default = true, card = "Threat and casts", label = "Your debuffs",
+  tip = "Up to four of your own debuffs above an enemy's plate, with their timers."})
+
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
   tip = "Frames snap to this grid as you drag them. Off: no snapping.",

@@ -363,6 +363,27 @@ local T = {
   ["Web links"] = "Web links",
   ["With Shift"] = "With Shift",
   ["You"] = "You",
+  ["A thin bar under a plate while that unit casts, with the spell's name."] = "A thin bar under a plate while that unit casts, with the spell's name.",
+  ["By your spec"] = "By your spec",
+  ["Cast bars"] = "Cast bars",
+  ["Class colours"] = "Class colours",
+  ["Damage or healer"] = "Damage or healer",
+  ["Fade the others"] = "Fade the others",
+  ["Friendly plates"] = "Friendly plates",
+  ["Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself."] = "Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself.",
+  ["In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you."] = "In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you.",
+  ["Players' plates in their class colour. Off: friend-or-foe colours for everyone."] = "Players' plates in their class colour. Off: friend-or-foe colours for everyone.",
+  ["Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks."] = "Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks.",
+  ["Slim plates over the game's nameplates, in your look."] = "Slim plates over the game's nameplates, in your look.",
+  ["Small, medium or large plates."] = "Small, medium or large plates.",
+  ["Tank colours on a tank spec, otherwise damage or healer."] = "Tank colours on a tank spec, otherwise damage or healer.",
+  ["Threat and casts"] = "Threat and casts",
+  ["Threat colours"] = "Threat colours",
+  ["Up to four of your own debuffs above an enemy's plate, with their timers."] = "Up to four of your own debuffs above an enemy's plate, with their timers.",
+  ["What a plate shows in a fight."] = "What a plate shows in a fight.",
+  ["What a plate's health bar says. Small plates leave it out."] = "What a plate's health bar says. Small plates leave it out.",
+  ["While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour."] = "While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour.",
+  ["Your debuffs"] = "Your debuffs",
 }
 NS.L = setmetatable(T, {__index = function(_, k) return k end})
 
@@ -469,6 +490,15 @@ T.GUIDE = {
     {"Copy", "The faint button at a window's top right puts its last 300 lines in a box to copy from, as plain text."},
     {"Fade old lines", "Lines fade out after a while, as the game does; turn it off to keep them."},
   }},
+  {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks.", {
+    {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},
+    {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, red when it's on someone else; as damage or a healer, orange when you're close to pulling it and red when it's on you. By your spec picks for you."},
+    {"Your target", "Its plate is edged in your theme's colour; the others fade a little (Fade the others, under More)."},
+    {"Cast bars", "A thin bar under a plate while that unit casts."},
+    {"Your debuffs", "Up to four of your own debuffs above an enemy's plate, with their timers."},
+    {"Raid markers", "A unit's raid marker beside its plate."},
+    {"Friendly plates", "Get the look too, unless you turn them off. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
+  }},
   {"Look", "Shared by every part of Beautiful UI.", {
     {"Theme", "The colour through every frame. Your class (the default) follows the class you log in on."},
     {"Picture", "A loading screen from the game behind the settings window, and how strongly it shows."},
@@ -486,12 +516,12 @@ T.GUIDE = {
     {"Talent specs", "Pick a profile for each of this character's specs: changing spec switches to it, and so does logging in. Don't switch leaves the profile alone."},
   }},
   {"Beside another UI addon", "While you build your UI, Beautiful UI runs beside another full UI addon.", {
-    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat) is loaded."},
+    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat, nameplates) is loaded."},
     {"Switching over", "Turn that part off in the other addon, then Reload UI: Beautiful UI's part starts."},
     {"Quick page", "Modules shows what's on, what's off, and what waits for the other addon."},
   }},
   {"Coming next", "One new part in each release.", {
-    {"1.5 and 1.6", "Nameplates, then the game's windows restyled."},
+    {"1.6", "The game's windows restyled: character, spellbook, talents, mail, merchant and the game menu."},
     {"1.7 to 1.9", "Bags, the quest tracker, and buff reminders."},
   }},
   {"Commands and self-check", "Typed in chat.", {
@@ -499,7 +529,7 @@ T.GUIDE = {
     {"/bui move", "Move frames."},
     {"/bui preset centred", "Put every frame where a layout has it (centred, classic or compact)."},
     {"/bui undo", "Take back your last change."},
-    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page; /bui export copies this profile as text."},
+    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page, /bui plates the nameplates page; /bui export copies this profile as text."},
     {"/bui selftest", "Checks Beautiful UI in the game. Reload UI afterwards to save the results for tools/read_selfcheck.py."},
   }},
 }

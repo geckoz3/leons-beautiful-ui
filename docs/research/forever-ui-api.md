@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-to 1.4 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+to 1.5 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -40,5 +40,8 @@ that settles one.
 | 31 | Tooltip contents: `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item/Unit, fn)` (modern), else `OnTooltipSetItem` / `OnTooltipSetUnit`; `GameTooltip:GetItem()`, `GetUnit()`; `GameTooltip_SetDefaultAnchor` can be post-hooked to move the tooltip | Tooltips | Unknown: check `tooltips` says which way it reads them |
 | 32 | Chat windows are `ChatFrame1`-`NUM_CHAT_WINDOWS` with art named `ChatFrame1Background` and so on, tabs `ChatFrame1Tab` (`Left`, `Middle`, `Right`, ...), typing boxes `ChatFrame1EditBox` (`ChatFrame1EditBoxLeft`, ...); `SetFading`, `SetFont`, `GetNumMessages`, `GetMessageInfo` | Chat (1.4) | Assumed (check `chat` counts the art faded and the lines it can read) |
 | 33 | `ChatFrame_AddMessageEventFilter` can rewrite a line; a link `\|Haddon:BeautifulUI:url:...\|h` reaches us through `EventRegistry`'s `SetItemRef` callback (modern) or a post-hook of `SetItemRef` without the game erroring on it | Chat links | **Unknown**: check `chat` says how clicks are heard; click a link in game |
+| 34 | `C_NamePlate.GetNamePlateForUnit(unit)` gives the plate for `nameplateN` (nil for the plates the game keeps to itself, friendly ones in dungeons), `GetNamePlates()` the ones on screen; `NAME_PLATE_UNIT_ADDED` / `_REMOVED` fire as they come and go; the game's look is the plate's `UnitFrame` child, which can be faded with `SetAlpha(0)` and keeps taking clicks | Nameplates (1.5) | Assumed (check `nameplates` counts the plates made and the game looks faded) |
+| 35 | `UnitThreatSituation("player", unit)` gives 0-3 (3 tanking securely, 2 tanking but losing it, 1 higher threat without tanking); `GetSpecializationRole(spec)` gives `TANK` for a tank spec | Nameplates: threat colours | **Unknown** on a classic-content client: check `nameplates` says which calls exist; without the role call, By your spec means damage colours |
+| 36 | Unit events (`UNIT_HEALTH`, `UNIT_AURA`, `UNIT_SPELLCAST_*`, `UNIT_THREAT_SITUATION_UPDATE`) fire for `nameplateN` units when registered without a unit | Nameplates | Assumed |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

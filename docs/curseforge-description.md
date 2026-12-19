@@ -3,7 +3,7 @@
 A clean, modern UI for **WoW: Forever**, in the Soft Slate look of Leon's Academy and Leon's Loot Goblin. Fewer
 settings, good defaults, and every frame placed by dragging it.
 
-## In 1.4
+## In 1.5
 
 - **Unit frames**: player, target, target of target, focus and pet, with power bars, your cast bar and thin cast bars
   under the target and the focus. Class and friend-or-foe colours, or your theme's.
@@ -19,6 +19,8 @@ settings, good defaults, and every frame placed by dragging it.
 - **Tooltips**: the game's tooltips in the same look, edged by item quality or class colour, at their own spot or
   the mouse, with a health bar and who they're targeting. Other addons' tooltip lines stay.
 - **Chat**: a slim, carded chat with three text sizes, web links you can click to copy, and a copy button.
+- **Nameplates**: slim plates over the game's nameplates, coloured by friend or foe, class, or your threat in a
+  fight (tank or damage colours, picked from your spec), with health text, cast bars, your debuffs and raid markers.
 - **Move frames** (`/bui move`): drag any frame, snap to a grid, nudge with the arrow keys, click it for its settings.
 - **Layouts**: Centred, Classic or Compact in one click, or three setup questions that pick one. **Profiles**: one
   layout for every character, or one each (or one per talent spec), shared with friends as a line of text.
@@ -28,7 +30,7 @@ settings, good defaults, and every frame placed by dragging it.
 
 Runs beside another full UI addon while you move over: each part stays off while the other addon handles it.
 
-More parts follow, one a release: nameplates, the game's
+More parts follow, one a release: the game's
 windows, bags, the quest tracker and buff reminders.
 
 `/bui` opens the settings. `/bui help` lists the commands.

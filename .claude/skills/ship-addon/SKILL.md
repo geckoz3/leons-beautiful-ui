@@ -68,8 +68,10 @@ Only for a bug fix (otherwise "None"): what went wrong, the cause with file and 
 
 Title: the version first, then what changed for the player ("1.1.0: Party frames").
 Then: `python tools/ship.py pr --branch <short-kebab-name> --title "<title>" --body /tmp/pr.md`.
-It appends Checks, Files and In game (Reload UI or full restart), opens the PR, squash-merges it, deletes the branch
-and leaves you on an up-to-date main. `--open-only` stops after opening (the player merges); `--message <file>` sets
+It appends Checks, Files and In game (Reload UI or full restart), opens the PR, waits for its checks (the Tests
+workflow; a failing check stops it before the merge: fix, then run the same command again and it updates that PR),
+squash-merges it, deletes the branch and leaves you on an up-to-date main (in a second worktree, main's tip detached).
+Without the GitHub CLI (the player's PC) it uses the GitHub REST API with git's own github.com token. `--open-only` stops after opening (the player merges); `--message <file>` sets
 the commit message.
 
 ## 3. Install in the player's AddOns folder
