@@ -7,7 +7,7 @@ moved by dragging it.
 
 `/bui` opens the settings; `/bui move` moves frames; `/bui help` lists the commands.
 
-## In 1.5
+## In 1.6
 
 | Part | What it does |
 |---|---|
@@ -20,6 +20,7 @@ moved by dragging it.
 | Tooltips | The game's tooltips in the Soft Slate look, edged by item quality or unit colour, at their own spot or the mouse, with a health bar and a target line |
 | Chat | A card behind each chat window, flat tabs, three text sizes, clickable web links to copy, a copy button |
 | Nameplates | Slim plates over the game's nameplates: health in friend-or-foe, class or threat colours, health text, cast bars, your debuffs, raid markers, your target edged in your theme |
+| Game windows | Character, spellbook, talents, mail, merchant and the game menu on a Soft Slate card with their frame art faded, each on or off at once |
 | Move frames | Drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
 | Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
 | Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
@@ -27,7 +28,7 @@ moved by dragging it.
 | Undo | Takes back your last change: a setting, a layout, a frame move, a card's Reset or a profile reset |
 | Look | Your class's theme by default (or any of 20), rounded or square edges, Inter or the game's font |
 
-The game's windows, bags, the quest tracker and buff reminders
+Bags, the quest tracker and buff reminders
 follow, one part a release (see the Guide page in game).
 
 While you build your UI, Beautiful UI runs beside another full UI addon: each part stays off while the other addon's

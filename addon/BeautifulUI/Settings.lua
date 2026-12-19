@@ -214,6 +214,22 @@ opt({mod = "nameplates", key = "cast", kind = "toggle", default = true, card = "
 opt({mod = "nameplates", key = "debuffs", kind = "toggle", default = true, card = "Threat and casts", label = "Your debuffs",
   tip = "Up to four of your own debuffs above an enemy's plate, with their timers."})
 
+-- ---------------------------------------------------------------- Game windows (1.6): each window on or off at once
+opt({mod = "skins", key = "enabled", kind = "toggle", default = true, card = "Game windows", label = "Game windows", reload = true,
+  tip = "Six of the game's windows in Beautiful UI's look: a card behind each, its frame art faded. The windows work as before."})
+opt({mod = "skins", key = "character", kind = "toggle", default = true, card = "Game windows", label = "Character",
+  tip = "Your character window, with its reputation and skills tabs."})
+opt({mod = "skins", key = "spellbook", kind = "toggle", default = true, card = "Game windows", label = "Spellbook",
+  tip = "The spellbook and its tabs."})
+opt({mod = "skins", key = "talents", kind = "toggle", default = true, card = "Game windows", label = "Talents",
+  tip = "The talent window."})
+opt({mod = "skins", key = "mail", kind = "toggle", default = true, card = "Game windows", label = "Mail",
+  tip = "The mailbox, the letter you open and the send page."})
+opt({mod = "skins", key = "merchant", kind = "toggle", default = true, card = "Game windows", label = "Merchant",
+  tip = "A vendor's window, and its buyback page."})
+opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game windows", label = "Game menu",
+  tip = "The menu Escape opens."})
+
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
   tip = "Frames snap to this grid as you drag them. Off: no snapping.",
