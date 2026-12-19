@@ -1,1 +1,1 @@
-A clean, modern UI for WoW: Forever: unit frames, minimap and info bar in the Soft Slate look, with drag-to-move frames, layouts and profiles.
+A clean, modern UI for WoW: Forever: unit frames, party frames, minimap and info bar in the Soft Slate look, with drag-to-move frames, layouts and profiles.

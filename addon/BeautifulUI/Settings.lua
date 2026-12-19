@@ -54,13 +54,17 @@ opt({mod = "look", key = "bars", kind = "choice", default = "smooth", card = "Lo
 
 -- ---------------------------------------------------------------- Unit frames
 opt({mod = "unitframes", key = "enabled", kind = "toggle", default = true, card = "Frames", label = "Player and target frames", reload = true,
-  tip = "Beautiful UI's player, target and target-of-target frames in place of the game's."})
+  tip = "Beautiful UI's player, target, target-of-target, focus and pet frames in place of the game's."})
 opt({mod = "unitframes", key = "playerSize", kind = "choice", default = "M", card = "Frames", label = "Player size", choices = SIZES,
   tip = "Small, medium or large. Move-frames mode places it."})
 opt({mod = "unitframes", key = "targetSize", kind = "choice", default = "M", card = "Frames", label = "Target size", choices = SIZES,
   tip = "Small, medium or large."})
 opt({mod = "unitframes", key = "tot", kind = "toggle", default = true, card = "Frames", label = "Target of target",
   tip = "A small frame for whoever your target is targeting."})
+opt({mod = "unitframes", key = "focus", kind = "toggle", default = true, card = "Frames", label = "Focus frame",
+  tip = "A frame for your focus, with a thin bar under it while it casts. Off: the game's own focus frame."})
+opt({mod = "unitframes", key = "pet", kind = "toggle", default = true, card = "Frames", label = "Pet frame",
+  tip = "A small frame for your pet, with its power bar. Off: the game's own pet frame."})
 opt({mod = "unitframes", key = "healthText", kind = "choice", default = "both", card = "Bars", label = "Health text",
   tip = "What the health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
 opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
@@ -70,10 +74,28 @@ opt({mod = "unitframes", key = "power", kind = "toggle", default = true, card = 
   tip = "Mana, rage or energy under the health bar."})
 opt({mod = "unitframes", key = "cast", kind = "toggle", default = true, card = "Bars", label = "Cast bar",
   tip = "Your casts on a bar of their own; move-frames mode places it."})
-opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, card = "Bars", label = "Target's casts", more = true,
-  tip = "A thin bar under the target frame while it casts."})
+opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, card = "Bars", label = "Target and focus casts", more = true,
+  tip = "A thin bar under the target and focus frames while they cast."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
   tip = "The level beside the name."})
+
+-- ---------------------------------------------------------------- Party frames
+opt({mod = "party", key = "enabled", kind = "toggle", default = true, card = "Party", label = "Party frames", reload = true,
+  tip = "Beautiful UI's party frames in place of the game's: one block you move as one in move-frames mode."})
+opt({mod = "party", key = "size", kind = "choice", default = "M", card = "Party", label = "Size", choices = SIZES,
+  tip = "Small, medium or large, for every member."})
+opt({mod = "party", key = "grow", kind = "choice", default = "down", card = "Party", label = "Direction",
+  tip = "Members one under another, or side by side.", choices = {{"down", "Down"}, {"across", "Across"}}})
+opt({mod = "party", key = "player", kind = "toggle", default = false, card = "Party", label = "Include yourself",
+  tip = "Your own frame first in the block, while you're in a group."})
+opt({mod = "party", key = "hideInRaid", kind = "toggle", default = true, card = "Party", label = "Hide in a raid", more = true,
+  tip = "The party block hides while you're in a raid. Off: it shows your own raid group."})
+opt({mod = "party", key = "healthText", kind = "choice", default = "percent", card = "Health and range", label = "Health text",
+  tip = "What each member's health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
+opt({mod = "party", key = "power", kind = "toggle", default = true, card = "Health and range", label = "Power bars",
+  tip = "A thin mana, rage or energy bar under each member's health."})
+opt({mod = "party", key = "range", kind = "toggle", default = true, card = "Health and range", label = "Fade out of range",
+  tip = "Members too far away for your spells fade."})
 
 -- ---------------------------------------------------------------- Minimap and info bar
 opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
@@ -127,9 +149,14 @@ function NS.get(mod, key)
   if v == nil and d then return d.default end
   return v
 end
--- set a setting; tells the module (BUI_SET) so it can apply it at once, unless it applies after Reload UI
+-- set a setting; tells the module (BUI_SET) so it can apply it at once, unless it applies after Reload UI. Each
+-- change can be undone (NS.undo, below).
 function NS.set(mod, key, v)
   local d = NS.SETTING[mod .. "." .. key]
+  if d then
+    local old = NS.get(mod, key)
+    if old ~= v then NS.undo.push({kind = "set", mod = mod, key = key, old = old, label = L[d.label], merge = d.kind == "slider" and d.id or nil}) end
+  end
   if d and d.account then NS.DB()[key] = v
   elseif mod == "look" then NS.look()[key] = v
   else
@@ -139,13 +166,16 @@ function NS.set(mod, key, v)
   if d and d.reload then NS.reloadWanted = true end
   NS.emit("BUI_SET", mod, key, NS.get(mod, key))
 end
--- put a card's settings back to their defaults
+-- put a card's settings back to their defaults (one step to undo)
 function NS.resetCard(mod, card)
+  NS.undo.begin(string.format(L["%s reset"], L[card]))
   for _, d in ipairs(NS.SETTINGS) do
     if d.card == card and (d.mod == mod or NS.groupOf(d.mod) == NS.groupOf(mod)) and not d.account then
-      if d.kind == "picture" then NS.look().artPick = {} else NS.set(d.mod, d.key, d.default) end
+      if d.kind == "picture" then NS.undo.lookChanged("artPick", NS.look().artPick, L[d.label]); NS.look().artPick = {}
+      else NS.set(d.mod, d.key, d.default) end
     end
   end
+  NS.undo.finish()
 end
 -- settings of a group, in order
 function NS.settingsOf(group)
@@ -163,28 +193,36 @@ end
 -- Each layout places every frame (point, relative point, x, y in the screen's own units at scale 100%) and picks the
 -- sizes. Picking one in Quick > Layout (or /bui preset) moves everything there; your own moves are saved per profile.
 NS.PRESETS = {
-  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M"}, pos = {
+  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M"}, pos = {
     player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
+    focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80},
     castbar = {"CENTER", "CENTER", 0, -270}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M"}, pos = {
+  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
+    focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140},
     castbar = {"BOTTOM", "BOTTOM", 0, 190}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S"}, pos = {
+  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
+    focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40},
     castbar = {"CENTER", "CENTER", 0, -222}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 function NS.presetPos(id)
   local p = NS.PRESETS[NS.get("quick", "preset")] or NS.PRESETS.centred
   return p.pos[id]
 end
+-- one step to undo: the layout, the sizes and every frame's place come back together
 function NS.applyPreset(key)
   local p = NS.PRESETS[key]
   if not p then return false end
+  NS.undo.begin(L["Layout"])
   NS.set("quick", "preset", key)
+  NS.undo.push({kind = "allpos", old = NS.LK.copy(NS.profile().pos)})
   NS.profile().pos = {}
   NS.set("unitframes", "playerSize", p.sizes.playerSize)
   NS.set("unitframes", "targetSize", p.sizes.targetSize)
   NS.set("minimap", "size", p.sizes.minimap)
+  NS.set("party", "size", p.sizes.party)
+  NS.undo.finish()
   if NS.mover then NS.mover.placeAll() end
   NS.emit("BUI_PRESET", key)
   return true
@@ -192,3 +230,94 @@ end
 NS.on("BUI_SET", function(mod, key)
   if mod == "quick" and key == "scale" then NS.applyScale() end
 end)
+
+-- ---------------------------------------------------------------- undo
+-- Undo (in the settings window's header, move-frames mode's bar, or /bui undo) steps back through this session's
+-- changes, newest first: settings, a card's Reset, a layout, frame moves and Reset this profile. A step is a list of
+-- changes (ops) put back together, newest first:
+--   {kind = "set", mod, key, old}: a setting (NS.set again, so the module applies it)
+--   {kind = "look", key, old}: the theme or the picture, written by the theme and picture menus
+--   {kind = "pos", id, old} / {kind = "allpos", old}: one frame's place / every frame's places in the profile
+--   {kind = "profile", mods, pos}: the whole profile, before Reset this profile
+-- Steps belong to the profile they were made in: switching, making or deleting a profile clears them. Nothing is
+-- saved: the steps end with the session (Reload UI).
+local U = {stack = {}, batch = false, applying = false, msg = false}
+NS.undo = U
+U.MAX = 30
+local function now() return (GetTime and GetTime()) or 0 end
+-- add one change: to the open batch, or as a step of its own. Slider drags and arrow-key nudges of the same thing in a
+-- row (a few seconds apart at most) join the step before, so one undo takes back the whole drag or every nudge.
+function U.push(op)
+  if U.applying then return end
+  U.msg = false
+  if U.batch then table.insert(U.batch.ops, op); return end
+  local top = U.stack[#U.stack]
+  if op.merge and top and top.merge == op.merge and #top.ops == 1 and now() - (top.t or 0) < 3 then top.t = now(); return end
+  table.insert(U.stack, {label = op.label, ops = {op}, merge = op.merge, profile = NS.profileName(), t = now()})
+  while #U.stack > U.MAX do table.remove(U.stack, 1) end
+  NS.emit("BUI_UNDO")
+end
+-- several changes as one step (batches can nest: the outermost names the step)
+function U.begin(label)
+  if U.applying then return end
+  if U.batch then U.batch.depth = U.batch.depth + 1; return end
+  U.batch = {label = label, ops = {}, depth = 1}
+end
+function U.finish()
+  local b = U.batch
+  if not b or U.applying then return end
+  b.depth = b.depth - 1
+  if b.depth > 0 then return end
+  U.batch = false
+  if #b.ops == 0 then return end
+  table.insert(U.stack, {label = b.label, ops = b.ops, profile = NS.profileName(), t = now()})
+  while #U.stack > U.MAX do table.remove(U.stack, 1) end
+  NS.emit("BUI_UNDO")
+end
+-- the theme and picture menus write the look themselves: they report what was there before
+function U.lookChanged(key, old, label)
+  U.push({kind = "look", key = key, old = type(old) == "table" and NS.LK.copy(old) or old, label = label})
+end
+function U.clear()
+  U.stack, U.batch, U.msg = {}, false, false
+  NS.emit("BUI_UNDO")
+end
+function U.top() return U.stack[#U.stack] end
+function U.can() return #U.stack > 0 end
+local function apply(op)
+  if op.kind == "set" then NS.set(op.mod, op.key, op.old)
+  elseif op.kind == "look" then
+    NS.look()[op.key] = op.old
+    local d = NS.SETTING["look." .. op.key]
+    if d and d.reload then NS.reloadWanted = true end
+    NS.emit("BUI_SET", "look", op.key, op.old)
+  elseif op.kind == "pos" then
+    NS.profile().pos[op.id] = op.old
+    if NS.mover then NS.mover.place(op.id); if NS.mover.on then NS.mover.syncBoxes() end end
+  elseif op.kind == "allpos" then
+    NS.profile().pos = op.old
+    if NS.mover then NS.mover.placeAll() end
+  elseif op.kind == "profile" then
+    local p = NS.profile()
+    p.mods, p.pos = op.mods, op.pos
+    NS.reloadWanted = true
+    if NS.mover then NS.mover.placeAll() end
+    NS.applyScale()
+    NS.emit("BUI_PROFILE", NS.profileName())
+  end
+end
+-- take back the newest step; returns its name, or nil when there's nothing to undo
+function U.undo()
+  local step = table.remove(U.stack)
+  if not step then return nil end
+  if step.profile ~= NS.profileName() then U.clear(); return nil end
+  U.applying = true
+  for i = #step.ops, 1, -1 do
+    local ok, err = pcall(apply, step.ops[i])
+    if not ok then NS.lastError = tostring(err) end
+  end
+  U.applying = false
+  U.msg = step.label
+  NS.emit("BUI_UNDO")
+  return step.label
+end

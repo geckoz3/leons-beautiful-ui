@@ -39,16 +39,23 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - `addon/BeautifulUI/` load order (TOC): `LeonKit\*` (copied, never edited here), `Locale.lua` (`NS.L`), `Core.lua`
   (saved data and profiles, modules, `NS.hideGame`/`NS.giveBack`, scale, login, `/bui`, `BeautifulUI.API.v1`),
   `Settings.lua` (every setting, budgets, layouts), `Profiles.lua`, `Mover.lua` (move-frames mode), `Modules\*`
-  (UnitFrames, Minimap, InfoBar, then the placeholders of later releases), `Options.lua` (the settings window's pages,
+  (UnitFrames, Minimap, InfoBar, Party, then the placeholders of later releases), `Options.lua` (the settings window's pages,
   built from the settings list), `SelfCheck.lua`.
 - Saved data: `BeautifulUIDB` = `{schema, profiles = {[name] = {mods = {[module] = {[key] = value}}, pos = {[frame] =
   {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win}`. Only changed settings are stored
   (`NS.set` drops a default), so new defaults reach everyone. A schema change adds `NS.MIGRATIONS[n]`.
+- **Undo** (`NS.undo`, end of Settings.lua): `NS.set` records each change; anything else that changes the profile
+  (positions, the theme and picture menus, Reset this profile) pushes its own step. Several changes made by one click
+  go between `NS.undo.begin(label)` and `NS.undo.finish()`. Steps live for the session only and are cleared when the
+  profile changes.
 - **Settings are declared once** (`NS.opt` in Settings.lua) and the pages, the click-to-edit cards and the tests read
   that list. A card shows at most 8 before More. Each group has a budget (`NS.BUDGET`); a test fails over it.
 - **Modules** register with `NS.module(key, {name, order, enable, disable, other, since})`. A module with `since` is a
   placeholder for a later release. Turning one on or off applies after Reload UI: an off module builds nothing and never
   touches the game's frame. Each frame a module draws calls `NS.scaleFrame` and `NS.mover.add`.
+- **Unit buttons** are built once (`NS.uf.button` in UnitFrames.lua) and read their size, power bar, level and health
+  text through their own functions (`f.dims`, `f.showPower`, `f.showLevel`, `f.hmode`), so party frames (and raid
+  frames later) reuse them with their own settings.
 
 ## Rules that bite
 

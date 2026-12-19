@@ -3,6 +3,30 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.1.0 (2026-12-19)
+
+Party frames, focus and pet frames, and Undo. After installing, Reload UI is enough (no full restart): every file was
+already in the addon from 1.0.0.
+
+- **Party frames** (new page in the settings window): your group's frames in place of the game's, in one block you
+  move as one in move-frames mode. Click a member to target them; right-click for their menu. **Size** (small, medium
+  or large), **Direction** (down or across), **Include yourself** (your own frame first), **Health text** (percent by
+  default), **Power bars** and **Fade out of range** (members too far for your spells fade). The group leader gets a
+  small crown, and an offline member says so. The block shows in a group; under **More**, **Hide in a raid** (on by
+  default) hides it in a raid until raid frames arrive.
+- **Focus frame**: your focus, with a thin bar under it while it casts. **Pet frame**: a small frame for your pet, with
+  its power bar. Each has a switch on the Unit frames page; turned off, the game's own frame comes back.
+- **Target and focus casts** (was Target's casts, under the Bars card's More) now covers the bar under the focus too.
+- **Undo**, in the settings window's header, on move-frames mode's bar, or `/bui undo`: takes back your last change,
+  and again to go further back (up to 30 steps this session). A setting, a slider drag, a card's **Reset**, a
+  **Layout**, a frame you dragged, a frame's arrow-key nudges in a row, and **Reset this profile** are one step each.
+  Its tip names the step, and the line under the header says what it undid. Switching or making a profile starts
+  Undo afresh.
+- **Layouts** place the focus, pet and party frames too; **Compact** makes the party small.
+- **Guide**: new Party frames area; Undo under Settings window, Move frames and Profiles; Focus and pet under Unit
+  frames; `/bui undo` under Commands; 1.1 taken off Coming next.
+- **Self-check**: checks the focus, pet and party frames, and lists which of the game's party frames this client has.
+
 ## 1.0.0 (2026-12-19)
 
 The first release: Beautiful UI's settings window, move-frames mode, layouts, profiles, the minimap, the info bar and

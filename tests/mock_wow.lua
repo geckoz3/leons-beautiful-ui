@@ -1,5 +1,5 @@
--- The game world for Leon's Beautiful UI's tests: a paladin with a target, the game's own unit frames, cast bar and
--- minimap (with another addon's minimap button), gear that wears, a launcher library and the addon list.
+-- The game world for Leon's Beautiful UI's tests: a paladin with a target, a focus, a pet and a party of two, the game's
+-- own unit frames, party frames, cast bar and minimap (with another addon's minimap button), gear that wears, a launcher library and the addon list.
 -- Loads after mock_frames.lua. Events fire at once (__fire), as the game answers; timers wait for __runTimers().
 local Obj = getmetatable(CreateFrame("Frame"))
 function Obj:CreateTexture() local t = setmetatable({kind = "Texture"}, Obj); rawset(t, "_p", self); return t end
@@ -105,7 +105,18 @@ __units = {
   player = {name = "Leon", class = {"Paladin", "PALADIN"}, level = 60, hp = 4200, hpMax = 5000, pp = 1800, ppMax = 3000, player = true},
   target = {name = "Hogger", level = 11, hp = 300, hpMax = 600, pp = 0, ppMax = 0, reaction = 2},
   targettarget = {name = "Leon", class = {"Paladin", "PALADIN"}, level = 60, hp = 4200, hpMax = 5000, pp = 0, ppMax = 0, player = true},
+  focus = {name = "Defias Mage", level = 14, hp = 450, hpMax = 500, pp = 200, ppMax = 400, reaction = 2},
+  pet = {name = "Wolf", level = 58, hp = 900, hpMax = 1200, pp = 50, ppMax = 100},
+  party1 = {name = "Mira", class = {"Paladin", "PALADIN"}, level = 60, hp = 3000, hpMax = 4000, pp = 900, ppMax = 1000, player = true},
+  party2 = {name = "Tobin", class = {"Paladin", "PALADIN"}, level = 59, hp = 2500, hpMax = 5000, pp = 0, ppMax = 100, player = true},
 }
+-- the group: party1 leads; party2 is out of range
+__leader = "party1"
+__range = {party1 = true, party2 = false}
+function UnitIsGroupLeader(u) return u == __leader end
+function UnitInRange(u) if __range[u] == nil then return false, false end return __range[u], true end
+__drivers = {}
+function RegisterStateDriver(f, state, cond) __drivers[f] = cond end
 local function U(u) return __units[u] end
 function UnitExists(u) return U(u) ~= nil end
 function UnitName(u) return U(u) and U(u).name end
@@ -123,7 +134,7 @@ function UnitReaction(u) return U(u) and U(u).reaction or 5 end
 function UnitIsTapDenied() return false end
 function UnitIsDeadOrGhost(u) return U(u) and U(u).dead or false end
 function UnitIsGhost() return false end
-function UnitIsConnected() return true end
+function UnitIsConnected(u) return not (U(u) and U(u).offline) end
 function UnitFactionGroup() return "Alliance" end
 RAID_CLASS_COLORS = {PALADIN = {r = 0.96, g = 0.55, b = 0.73}}
 FACTION_BAR_COLORS = {[2] = {r = 0.85, g = 0.2, b = 0.2}, [5] = {r = 0.2, g = 0.8, b = 0.3}}
@@ -134,7 +145,8 @@ function UnregisterUnitWatch(f) __watched[f] = nil end
 function GetTime() return 1000 end
 -- casting: {name, text, texture, startMS, endMS}
 __cast = nil
-function UnitCastingInfo(u) if u == "player" and __cast then return __cast[1], __cast[2], __cast[3], __cast[4], __cast[5] end end
+__castUnit = "player"
+function UnitCastingInfo(u) if u == __castUnit and __cast then return __cast[1], __cast[2], __cast[3], __cast[4], __cast[5] end end
 function UnitChannelInfo() return nil end
 GameTooltip_SetDefaultAnchor = function(tt, owner) tt:SetOwner(owner) end
 
@@ -142,6 +154,9 @@ GameTooltip_SetDefaultAnchor = function(tt, owner) tt:SetOwner(owner) end
 PlayerFrame = CreateFrame("Frame", "PlayerFrame", UIParent)
 TargetFrame = CreateFrame("Frame", "TargetFrame", UIParent)
 PlayerCastingBarFrame = CreateFrame("StatusBar", "PlayerCastingBarFrame", UIParent)
+FocusFrame = CreateFrame("Frame", "FocusFrame", UIParent)
+PetFrame = CreateFrame("Frame", "PetFrame", UIParent)
+PartyFrame = CreateFrame("Frame", "PartyFrame", UIParent)
 MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
 MinimapCluster.BorderTop = CreateFrame("Frame", nil, MinimapCluster)
 Minimap = CreateFrame("Frame", "Minimap", MinimapCluster)

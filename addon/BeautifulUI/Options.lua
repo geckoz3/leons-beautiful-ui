@@ -1,5 +1,5 @@
 -- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (layout, scale, which modules are on), Look, Unit frames,
--- Minimap and info bar, Profiles, Guide. Every control comes from the settings list (Settings.lua): each page shows a
+-- Party frames, Minimap and info bar, Profiles, Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
 local _, NS = ...
@@ -14,19 +14,33 @@ local UI = NS.LK.window(NS, {frameName = "BeautifulUIFrame", W = 940, H = 600, S
   buttons = {
     {"Move frames", "Drag, nudge and click your frames to place them (/bui move).", function() NS.mover.unlock() end, true, w = 120},
     {"Reload UI", "Some changes (theme, edges, font, modules on or off) apply after a reload.", function() if ReloadUI then ReloadUI() end end, false, w = 100},
+    {"Undo", "Take back your last change: a setting, a layout, a frame move (/bui undo).", function() NS.undo.undo(); O.syncControls() end, false, w = 80},
   },
   status = function()
+    O.syncUndo()
+    if NS.undo.msg then return string.format(L["Undone: %s"], NS.undo.msg) .. (NS.reloadWanted and (NS.C.gold .. "  " .. L["Some changes apply after Reload UI."] .. "|r") or "") end
     if NS.reloadWanted then return NS.C.gold .. L["Some changes apply after Reload UI."] .. "|r" end
     return string.format(L["Profile: %s"], NS.profileName())
   end,
 })
+-- the header's Undo: usable while there's something to undo, and its tip names the step
+function O.syncUndo()
+  local b = UI.headBtns and UI.headBtns[3]
+  if not b then return end
+  local top = NS.undo.top()
+  b:SetUsable(top ~= nil, L["Nothing to undo."])
+  b.tip = top and string.format(L["Undo: %s"], top.label or "") or L["Take back your last change: a setting, a layout, a frame move (/bui undo)."]
+end
+NS.on("BUI_UNDO", function() if UI.frame and UI.frame:IsShown() then UI.status() end end)
 
 -- a short note under each card's heading
 O.NOTES = {
   ["Layout"] = "Pick a layout, then fine-tune it in move-frames mode.",
   ["Modules"] = "What Beautiful UI draws. Turning one on or off applies after Reload UI, and the game's own frame comes back when it's off.",
   ["Look"] = "Shared by every part of Beautiful UI.",
-  ["Frames"] = "Your player, target and target-of-target frames.",
+  ["Frames"] = "Your player, target, target-of-target, focus and pet frames.",
+  ["Party"] = "Your group's frames: one block you move as one in move-frames mode.",
+  ["Health and range"] = "What each member's bars show.",
   ["Bars"] = "Health, power and cast bars.",
   ["Minimap"] = "The map in the top right corner.",
   ["Info bar"] = "Time, gold, durability and your addons' buttons.",
@@ -93,14 +107,26 @@ function O.control(parent, K, d, x, y, w)
       self:Pick(t)
       if cur == "class" or cur == nil then self:SetLabel(L["Your class"] .. " (" .. t[2] .. ")") end
     end
-    c:SetScript("OnClick", function(self) SK.openThemeMenu(self, function() NS.reloadWanted = true; NS.emit("BUI_SET", "look", "theme", NS.look().theme); O.syncAll() end) end)
+    c:SetScript("OnClick", function(self)
+      local old = NS.look().theme
+      SK.openThemeMenu(self, function()
+        if NS.look().theme ~= old then NS.undo.lookChanged("theme", old, L[d.label]); old = NS.look().theme end
+        NS.reloadWanted = true; NS.emit("BUI_SET", "look", "theme", NS.look().theme); O.syncAll()
+      end)
+    end)
     c:Sync()
     return y - 34, c
   elseif d.kind == "picture" then
     c = SK.dropBtn(parent, math.min(w, 260), 26)
     c:SetPoint("TOPLEFT", x, y)
     function c:Sync() self:PickArt(NS.themeKey()) end
-    c:SetScript("OnClick", function(self) SK.openPicMenu(self, NS.themeKey(), function() O.syncAll() end) end)
+    c:SetScript("OnClick", function(self)
+      local old = NS.LK.copy(NS.look().artPick)
+      SK.openPicMenu(self, NS.themeKey(), function()
+        NS.undo.lookChanged("artPick", old, L[d.label]); old = NS.LK.copy(NS.look().artPick)
+        O.syncAll()
+      end)
+    end)
     c:Sync()
     return y - 34, c
   end
@@ -248,6 +274,12 @@ UI.addPage("unitframes", L["Unit frames"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Frames", defsOf("unitframes", "Frames"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"unitframes"}) end},
     {"Bars", defsOf("unitframes", "Bars")},
+  })
+end, function() drawStates() end)
+UI.addPage("party", L["Party frames"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Party", defsOf("party", "Party"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"party"}) end},
+    {"Health and range", defsOf("party", "Health and range")},
   })
 end, function() drawStates() end)
 UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)

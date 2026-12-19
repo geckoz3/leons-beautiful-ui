@@ -2,7 +2,8 @@
 -- Edit Mode. Every frame Beautiful UI draws registers here; in move-frames mode each gets an outlined box you can drag
 -- (it snaps to the grid), nudge with the arrow keys (Shift: 10 at a time) or click for that frame's settings beside it.
 -- Positions are saved per profile, as an offset from a point of the screen in the screen's own units, so they keep
--- their place at any scale. Frames can't move in combat: the mode closes when combat starts.
+-- their place at any scale. Frames can't move in combat: the mode closes when combat starts. Every move can be undone
+-- (Undo on the bar, NS.undo in Settings.lua); a frame's arrow-key nudges in a row are one step.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
@@ -43,14 +44,24 @@ function MV.placeAll()
   for _, e in ipairs(MV.list) do MV.place(e.id) end
   if MV.on then MV.syncBoxes() end
 end
+-- remember a frame's place before it changes, so Undo can put it back (nudge: the step joins the nudges before it)
+function MV.remember(id, nudge)
+  local e = MV.byId[id]
+  local old = NS.profile().pos[id]
+  NS.undo.push({kind = "pos", id = id, old = old and NS.LK.copy(old) or nil,
+    label = string.format(L["%s moved"], e and e.label or id), merge = nudge and ("nudge " .. id) or nil})
+end
 -- save a frame's place: its centre against the screen's centre, snapped to the grid
 function MV.save(id, x, y)
   local g = tonumber(NS.get("mover", "grid")) or 0
   if g > 0 then x, y = math.floor(x / g + 0.5) * g, math.floor(y / g + 0.5) * g end
+  MV.remember(id)
   NS.profile().pos[id] = {"CENTER", "CENTER", x, y}
   MV.place(id)
 end
 function MV.reset(id)
+  if NS.profile().pos[id] == nil then return end
+  MV.remember(id)
   NS.profile().pos[id] = nil
   MV.place(id)
   if MV.on then MV.syncBoxes() end
@@ -104,7 +115,7 @@ function MV.build(K)
   f.dim:SetAllPoints()
   f.lines = {}
   MV.frame = f
-  local bar = K.card(f, 640, 64, C.card)
+  local bar = K.card(f, 720, 64, C.card)
   bar.solid = true
   bar:SetPoint("TOP", 0, -60)
   bar:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -113,12 +124,24 @@ function MV.build(K)
   h:SetText(L["Drag a frame. Arrow keys nudge it (Shift: 10). Click it for its settings."])
   local done = K.button(bar, L["Done"], 80, 28, true); done:SetPoint("RIGHT", -12, 0)
   done:SetScript("OnClick", function() MV.lock() end)
+  MV.undoBtn = K.button(bar, L["Undo"], 70, 28); MV.undoBtn:SetPoint("RIGHT", done, "LEFT", -8, 0)
+  MV.undoBtn:SetScript("OnClick", function() NS.undo.undo(); MV.syncBoxes() end)
+  MV.syncUndo()
   local gl = K.label(bar, L["Grid"]); gl:SetPoint("TOPLEFT", 360, -14)
   MV.gridSeg = K.seg(bar, {{0, L["Off"]}, {8, "8"}, {16, "16"}, {32, "32"}}, function() return NS.get("mover", "grid") end,
     function(v) NS.set("mover", "grid", v) end, 36)
   MV.gridSeg:SetPoint("TOPLEFT", 360, -30)
   MV.bar = bar
 end
+-- the bar's Undo: usable while there's something to undo, its tip names the step
+function MV.syncUndo()
+  local b = MV.undoBtn
+  if not b then return end
+  local top = NS.undo.top()
+  b:SetUsable(top ~= nil, L["Nothing to undo."])
+  b.tip = top and string.format(L["Undo: %s"], top.label or "") or nil
+end
+NS.on("BUI_UNDO", function() MV.syncUndo() end)
 function MV.drawGrid()
   local f = MV.frame
   if not f then return end
@@ -198,6 +221,7 @@ function MV.makeBox(e)
     local x, y = MV.centreOf(self.e.frame)
     if p and p[1] == "CENTER" and p[2] == "CENTER" then x, y = p[3], p[4] end
     -- a nudge isn't snapped: it's for the last pixel
+    MV.remember(self.e.id, true)
     NS.profile().pos[self.e.id] = {"CENTER", "CENTER", x + dx, y + dy}
     MV.place(self.e.id)
     MV.syncBoxes()
