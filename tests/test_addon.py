@@ -510,7 +510,7 @@ local a = NS.bars.bars.bar1.holder:GetAlpha(); __mouseOver[NS.bars.bars.bar1.hol
 local b = NS.bars.bars.bar1.holder:GetAlpha(); __mouseOver = {}; NS.set('actionbars', 'show', 'always'); return a, b, NS.bars.bars.bar1.holder:GetAlpha()""", ns5)
 check("Show: Mouse over fades the bars out, the mouse brings them back; Always puts them back to full", r == (0, 1, 1), r)
 r = lua(L5, "for i = 1, 6 do NS.fader.tick() end return NS.bars.bars.bar4.holder:GetAlpha(), NS.bars.bars.bar1.holder:GetAlpha()", ns5)
-check("the side bars show on mouse over by default; the main bar stays", r == (0, 1), r)
+check("(1.33.1) the side bars show all the time by default (mouse over is a choice); the main bar stays", r == (1, 1), r)
 r = lua(L5, """NS.set('unitframes', 'show', 'ooc'); __combat = true; for i = 1, 6 do NS.fader.tick() end local a = NS.uf.frames.player:GetAlpha()
 __combat = false; for i = 1, 6 do NS.fader.tick() end local b = NS.uf.frames.player:GetAlpha()
 NS.set('unitframes', 'show', 'combat'); for i = 1, 6 do NS.fader.tick() end local c = NS.uf.frames.player:GetAlpha()
@@ -518,7 +518,7 @@ NS.set('unitframes', 'show', 'always'); return a, b, c""", ns5)
 check("Out of combat: the player frame fades in a fight; In combat: it shows with a target", r == (0, 1, 1), r)
 r = lua(L5, "NS.set('infobar', 'show', 'hover'); NS.set('party', 'show', 'hover'); NS.mover.unlock(); for i = 1, 6 do NS.fader.tick() end local a, b = NS.infobar.frame:GetAlpha(), NS.party.holder:GetAlpha(); NS.mover.lock(); NS.set('infobar', 'show', 'always'); NS.set('party', 'show', 'always'); return a, b", ns5)
 check("move-frames mode shows the info bar whatever Show says; the party fades behind its preview", r == (1, 0), r)
-r = lua(L5, "NS.set('actionbars', 'sideHover', false); local t = NS.LK.ticks['bui-fade']; NS.set('actionbars', 'sideHover', true); return t == nil", ns5)
+r = lua(L5, "NS.set('actionbars', 'sideHover', true); NS.set('actionbars', 'sideHover', false); local t = NS.LK.ticks['bui-fade']; return t == nil", ns5)
 check("with every part on Always, nothing ticks", r is True, r)
 
 # ---------------------------------------------------------------- 18. 1.2: the setup questions
@@ -1366,6 +1366,13 @@ check("(1.33) a creature with mana gets a violet name, an elite a gold edge; Cas
 r = lua(L47, "__auras.nameplate1.HELPFUL = {{icon = 1, dispelName = __secret('Magic'), duration = __secret(5), expirationTime = __secret(9), auraInstanceID = 41}}; __units.player.class = {'Priest', 'PRIEST'}; __fire('UNIT_AURA', 'nameplate1'); __auras.nameplate1.HELPFUL = {}; return NS.lastError", ns47)
 check("(1.33) a buff whose kind the game hides in a fight is skipped without errors", r is None, r)
 check("no errors from the nameplates' new looks", ns47.lastError is None, ns47.lastError)
+
+# ---------------------------------------------------------------- 45. 1.33.1: the zone name over the map, coordinates
+r = lua(L5, """local MM = NS.minimap; local h = MM.holder; Minimap:SetFrameLevel(4); MM.apply()
+local fs = UIParent:CreateFontString(); fs:SetText("51.2, 65.6")
+local ok = MM.looksLikeCoords("51.2, 65.6"), MM.looksLikeCoords("Orgrimmar")
+return h.top:GetFrameLevel() > Minimap:GetFrameLevel(), h.zone:GetParent() == h.top, ok, NS.LK.ticks['bui minimap coords'] ~= nil, NS.lastError""", ns5)
+check("(1.33.1) the minimap's zone name sits on a layer over the map, coordinates update, and only coordinate-like text is taken for the game's", r == (True, True, True, True, None), r)
 
 print()
 if FAILS:

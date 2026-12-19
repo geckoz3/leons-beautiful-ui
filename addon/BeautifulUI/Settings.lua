@@ -171,7 +171,7 @@ opt({mod = "actionbars", key = "macros", kind = "toggle", default = true, card =
   tip = "A macro's name along the bottom of its button."})
 opt({mod = "actionbars", key = "show", kind = "choice", default = "always", card = "Buttons", label = "Show", choices = SHOW,
   tip = "When the bars show. Faded bars still work: their keys and clicks go through."})
-opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = true, card = "Buttons", label = "Side bars on mouse over", more = true,
+opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = false, card = "Buttons", label = "Side bars on mouse over", more = true,
   tip = "The side bars show only while the mouse is over them, whatever Show says."})
 
 -- ---------------------------------------------------------------- Minimap and info bar
@@ -184,7 +184,7 @@ opt({mod = "minimap", key = "size", kind = "choice", default = "M", card = "Mini
 opt({mod = "minimap", key = "collect", kind = "toggle", default = true, card = "Minimap", label = "Gather addon buttons",
   tip = "Other addons' minimap buttons go into one button at the map's corner."})
 opt({mod = "minimap", key = "zone", kind = "toggle", default = true, card = "Minimap", label = "Zone name",
-  tip = "The zone's name across the top of the map."})
+  tip = "The zone's name and your coordinates across the top of the map."})
 opt({mod = "infobar", key = "enabled", kind = "toggle", default = true, card = "Info bar", label = "Info bar", reload = true,
   tip = "A strip with the time, your gold, your gear's durability and your addons' buttons."})
 opt({mod = "infobar", key = "place", kind = "choice", default = "minimap", card = "Info bar", label = "Where",

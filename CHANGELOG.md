@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.33.1 (2026-12-19)
+
+- **Fixed:** the minimap's zone name never showed: it was drawn under the map. It now sits on its own layer over the
+  map's top, on a dark strip, with your coordinates under it. (`MM.build` in Minimap.lua.)
+- **Fixed:** the game's coordinate text sat over the time and gold strip under the minimap. Beautiful UI shows the
+  coordinates under the zone name instead and hides the game's (`MM.hideGameCoords`).
+- **Action bars > Side bars on mouse over** is now off by default, so the side bars show all the time. They were hidden
+  until you moved the mouse over them, which looked like they had disappeared. Turn it on under Buttons > More.
+
 ## 1.33.0 (2026-12-19)
 
 Nameplates that sort the pack, board 9 of the redesign (round 2). Reload UI is enough.
