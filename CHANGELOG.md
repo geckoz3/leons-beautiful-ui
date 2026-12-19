@@ -3,6 +3,11 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.27.1 (2026-12-19)
+
+- **Move-frames mode**: the bags no longer show there (their preview covered the middle of the screen). The bag window
+  moves by dragging its title, as before (unlock it with the lock in its header). Reload UI is enough.
+
 ## 1.27.0 (2026-12-19)
 
 The glass look of Leon's Academy on your frames, and chat tabs you can read, from your 11:01 screenshot. Reload UI is
