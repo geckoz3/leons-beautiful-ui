@@ -40,14 +40,16 @@ S.TAB_ART = {"Left", "Middle", "Right", "LeftActive", "MiddleActive", "RightActi
   "LeftHighlight", "MiddleHighlight", "RightHighlight"}
 function S.character(d, f)
   local K = NS.kit
-  for _, n in ipairs(S.CHAR_ART) do S.fade(d, rawget(_G, n), d.key .. n) end
+  -- (1.33.2) pictures only: on Forever some of these names may be frames, and fading a frame hides all it holds
+  -- (the Character tab's stats column went empty after 1.26.0)
+  for _, n in ipairs(S.CHAR_ART) do S.fadeTex(d, rawget(_G, n), d.key .. n) end
   local pc = rawget(f, "PortraitContainer")
   if type(pc) == "table" then S.fade(d, pc, d.key .. "PortraitContainer") end
   for _, slot in ipairs(S.SLOTS) do
     local n = "Character" .. slot .. "Slot"
     local b = rawget(_G, n)
     if type(b) == "table" and b.CreateTexture then
-      S.fade(d, rawget(_G, n .. "Frame"), d.key .. n .. "Frame")
+      S.fadeTex(d, rawget(_G, n .. "Frame"), d.key .. n .. "Frame")
       local nt = b.GetNormalTexture and b:GetNormalTexture()
       if type(nt) == "table" then S.fade(d, nt, d.key .. n .. "Normal") end
       local icon = rawget(b, "icon") or rawget(_G, n .. "IconTexture")
@@ -103,7 +105,7 @@ function S.isIcon(tab, r)
 end
 function S.charTab(d, tab, tn, i)
   local K = NS.kit
-  for _, k in ipairs(S.TAB_ART) do S.fade(d, rawget(tab, k) or rawget(_G, tn .. k), d.key .. tn .. k) end
+  for _, k in ipairs(S.TAB_ART) do S.fadeTex(d, rawget(tab, k) or rawget(_G, tn .. k), d.key .. tn .. k) end
   local w, h = tab:GetWidth() or 0, tab:GetHeight() or 0
   local square = w > 0 and math.abs(w - h) <= 10
   if tab.GetRegions then
@@ -206,6 +208,10 @@ function S.sideCard(d, p, n)
   if p.HookScript then p:HookScript("OnShow", function() c:SetFrameLevel(math.max(0, (p:GetFrameLevel() or 1) - 1)) end) end
   rawset(p, "buiCard", c)
   table.insert(d.backs, c)
+end
+function S.fadeTex(d, obj, key)
+  if type(obj) == "table" and obj.GetObjectType and obj:GetObjectType() == "Texture" then S.fade(d, obj, key)
+  elseif type(obj) == "table" then S.skipped = S.skipped or {}; S.skipped[key] = true end
 end
 -- fade one piece of a window's art and remember it, so turning the window back on fades the same pieces
 function S.fade(d, obj, key)

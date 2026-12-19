@@ -295,7 +295,7 @@ add("skins", "Game windows", function()
         tostring(t.GetFrameLevel and t:GetFrameLevel()), table.concat(ls, " ")))
     end
   end
-  return "pass", "restyled: " .. table.concat(parts, "; ") .. "; character tabs: " .. (#tabs > 0 and table.concat(tabs, "; ") or "none") .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
+  return "pass", "restyled: " .. table.concat(parts, "; ") .. "; character tabs: " .. (#tabs > 0 and table.concat(tabs, "; ") or "none") .. "; frames left alone (not pictures): " .. (function() local o = {}; for k in pairs(S.skipped or {}) do table.insert(o, (k:gsub("^skin:[^:]*:[^:]*:", ""))) end; table.sort(o); return #o > 0 and table.concat(o, ", ") or "none" end)() .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
 end)
 add("bags", "Bags", function()
   need(NS.bags and NS.bags.on, "bags are off")

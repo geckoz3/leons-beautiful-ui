@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.33.2 (2026-12-19)
+
+- **Fixed:** the Character tab's stats column could stay empty. Since 1.26.0 the character window's restyle faded its
+  pieces by name, and on Forever some of those names may be frames, which hides everything inside them. It now fades
+  only pictures, and the self-check lists any named piece it left alone. (`S.fadeTex` in Skins.lua.)
+
 ## 1.33.1 (2026-12-19)
 
 - **Fixed:** the minimap's zone name never showed: it was drawn under the map. It now sits on its own layer over the

@@ -1374,6 +1374,12 @@ local ok = MM.looksLikeCoords("51.2, 65.6"), MM.looksLikeCoords("Orgrimmar")
 return h.top:GetFrameLevel() > Minimap:GetFrameLevel(), h.zone:GetParent() == h.top, ok, NS.LK.ticks['bui minimap coords'] ~= nil, NS.lastError""", ns5)
 check("(1.33.1) the minimap's zone name sits on a layer over the map, coordinates update, and only coordinate-like text is taken for the game's", r == (True, True, True, True, None), r)
 
+# ---------------------------------------------------------------- 46. 1.33.2: the character window fades pictures only
+L46, ns46 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFrameInsetRightBg = CreateFrame('Frame', 'CharacterFrameInsetRightBg', CharacterFrame)
+CharacterFramePortrait = CharacterFrame:CreateTexture()""")
+r = lua(L46, "return CharacterFrameInsetRightBg:GetAlpha(), CharacterFramePortrait:GetAlpha(), NS.lastError", ns46)
+check("(1.33.2) a named piece of the character window that's a frame (it may hold the stats) is never faded; pictures still are", r == (1, 0, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
