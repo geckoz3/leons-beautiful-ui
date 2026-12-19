@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.28.1 (2026-12-19)
+
+- **Fixed:** a card's Reset button covered the end of its note (Bags, Slots and others). Reset is now smaller and
+  quieter (it lights up under the mouse), and the note stops short of it (`O.cardsPage` in Options.lua). Reset stays:
+  it puts the whole card back to its defaults in one click, where Undo takes back one change at a time. Reload UI is
+  enough.
+
 ## 1.28.0 (2026-12-19)
 
 From your 11:24 screenshots of the settings window. Reload UI is enough.

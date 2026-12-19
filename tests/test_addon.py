@@ -1172,6 +1172,13 @@ for _, x in ipairs(M.rows) do if x.value == 'Raid' then row = x end end
 row.scripts.OnClick(row); return label, NS.profileName(), NS.ui.headBtns[4].t:GetText()""", ns38)
 check("(1.28) the Profile button in the header lists your profiles and switches with one click", r == ("Default  v", "Raid", "Raid  v"), r)
 
+# ---------------------------------------------------------------- 39. 1.28.1: Reset doesn't cover the card's note
+r = lua(L38, """NS.ui.open('bags'); local pf = CreateFrame('Frame', nil, UIParent); pf.lkScroll = false; local c = NS.options.cardsPage(pf, NS.kit, {{'Bags', NS.options.defsOf('bags', 'Bags')}})[1]; local note, rs
+note = rawget(c, 'noteFS')
+rs = rawget(c, 'resetBtn')
+local cw = c:GetWidth(); return note and note:GetWidth() + 14 <= cw - 10 - rs:GetWidth(), rs:GetWidth(), rs:GetHeight()""", ns38)
+check("(1.28.1) a card's Reset is small, and its note stops short of it", r == (True, 48, 18), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

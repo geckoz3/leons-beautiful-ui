@@ -197,7 +197,10 @@ function O.cardsPage(pf, K, cards)
   local built = {}
   for _, cd in ipairs(cards) do
     local c = K.card(pf, colW, 100)
-    local y = K.heading(c, L[cd[1]], O.NOTES[cd[1]] and L[O.NOTES[cd[1]]] or nil, colW - 28)
+    local hasReset = cd[2] and #cd[2] > 0 and not cd.noReset
+    -- (1.28.1) the note stops short of Reset, so they never overlap
+    local y, _, noteFS = K.heading(c, L[cd[1]], O.NOTES[cd[1]] and L[O.NOTES[cd[1]]] or nil, colW - 28 - (hasReset and 56 or 0))
+    c.noteFS = noteFS or false
     local main, more = {}, {}
     for _, d in ipairs(cd[2] or {}) do table.insert(d.more and more or main, d) end
     if cd.build then y = cd.build(c, K, y, colW - 28) end
@@ -218,16 +221,22 @@ function O.cardsPage(pf, K, cards)
       end)
       c.moreBtn = mb
     end
-    if cd[2] and #cd[2] > 0 and not cd.noReset then
-      local rs = K.button(c, L["Reset"], 64, 22)
+    if hasReset then
+      -- (1.28.1) smaller and quieter: it's for putting a whole card back at once, Undo is for one change
+      local rs = K.button(c, L["Reset"], 48, 18)
+      rs.t:SetFont(K.FONT, 10, "")
+      rs:SetAlpha(0.7)
+      rs:HookScript("OnEnter", function(self) self:SetAlpha(1) end)
+      rs:HookScript("OnLeave", function(self) self:SetAlpha(0.7) end)
       rs:SetPoint("TOPRIGHT", -10, -10)
+      c.resetBtn = rs
       rs.tip = L["Put this card's settings back to their defaults."]
       local mod = cd[2][1].mod
       rs:SetScript("OnClick", function() NS.resetCard(mod, cd[1]); O.syncAll() end)
     end
     table.insert(built, c)
   end
-  pf.cards = built
+  pf.cards, O.lastCards = built, built
   O.layout(built, colW)
   return built
 end
