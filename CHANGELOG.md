@@ -3,6 +3,10 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.20.1 (2026-12-19)
+
+- **Keyring**: moved to the bottom, last in the sidebar and below the free slots in the bag window. Reload UI is enough.
+
 ## 1.20.0 (2026-12-19)
 
 The keyring in the bag window. Reload UI is enough.

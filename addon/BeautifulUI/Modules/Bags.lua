@@ -29,7 +29,7 @@ B.TEMPLATE = "ContainerFrameItemButtonTemplate"
 B.BANK_TEMPLATE = "BankItemButtonGenericTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 B.SECTIONS = {{"new", "New items"}, {"gear", "Gear"}, {"consumable", "Consumables"}, {"trade", "Trade goods"},
-  {"quest", "Quest items"}, {"key", "Keyring"}, {"junk", "Junk"}, {"other", "Other"}}
+  {"quest", "Quest items"}, {"junk", "Junk"}, {"other", "Other"}, {"key", "Keyring"}}
 B.LABEL = {}
 for _, s in ipairs(B.SECTIONS) do B.LABEL[s[1]] = s[2] end
 -- where gear goes on you (inventory slot numbers), for the upgrade arrow
@@ -755,7 +755,7 @@ function B.draw(w)
       elseif e.bag == rb then table.insert(reag, e)
       else table.insert(empty, e) end
     end
-    for _, s in ipairs(B.SECTIONS) do
+    local function section(s)
       local list = by[s[1]]
       if list and #list > 0 then
         local folded = head(s[1], L[s[2]], #list)
@@ -763,6 +763,8 @@ function B.draw(w)
         y = y - 4
       end
     end
+    -- every section but the keyring, then the free slots, then the keyring at the bottom
+    for _, s in ipairs(B.SECTIONS) do if s[1] ~= "key" then section(s) end end
     -- free slots: one empty slot of the game's (drop an item on it to put it in your bags), with how many are free
     if #empty > 0 then
       head(nil, L["Free slots"], #empty)
@@ -782,6 +784,8 @@ function B.draw(w)
       w.reagTile.bui.count:Show()
       y = y - (S + G)
     end
+    if (by.key and #by.key > 0) and (#empty > 0 or #reag > 0) then y = y - 4 end
+    section({"key", "Keyring"})
   end
   w.none = none and true or false
   if w.emptyText then w.emptyText:SetShown(none and true or false) end
