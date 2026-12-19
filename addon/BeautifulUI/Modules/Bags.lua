@@ -50,11 +50,54 @@ function B.bagList()
   for b = 0, n do o[#o + 1] = b end
   return o
 end
+-- the reagent bag (bag 5 on Forever): it takes reagents only, so the free count keeps it apart, as the game's backpack
+-- button does
+function B.bagEnum()
+  local E = rawget(_G, "Enum")
+  local bi = type(E) == "table" and rawget(E, "BagIndex")
+  return type(bi) == "table" and bi or nil
+end
+function B.reagentBag()
+  local bi = B.bagEnum()
+  local r = bi and rawget(bi, "ReagentBag")
+  if type(r) == "number" then return r end
+  local all, bags = tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")), tonumber(rawget(_G, "NUM_BAG_SLOTS"))
+  if all and bags and all > bags then return bags + 1 end
+  return nil
+end
+-- the bank and its bags: the bag ids that sit in the bank's own bag slots (asked of the game), else the game's list
+-- of bank bags, else the old way (after your own bags); never the reagent bag
 function B.bankList()
-  local first = (tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or tonumber(rawget(_G, "NUM_BAG_SLOTS")) or B.NUM_BAGS) + 1
   local n = tonumber(rawget(_G, "NUM_BANKBAGSLOTS")) or 6
+  local rb = B.reagentBag()
   local o = {-1}
+  local toInv, slotOf = fn("Container", "ContainerIDToInventoryID"), rawget(_G, "BankButtonIDToInvSlotID")
+  if toInv and slotOf then
+    local want = {}
+    for i = 1, n do
+      local s = NS.V(slotOf, i, 1)
+      if type(s) == "number" then want[s] = true end
+    end
+    if next(want) then
+      for b = 1, 20 do
+        local s = b ~= rb and NS.V(toInv, b)
+        if type(s) == "number" and want[s] then o[#o + 1] = b end
+      end
+      if #o > 1 then B.bankHow = "the bank's bag slots"; return o end
+    end
+  end
+  local bi = B.bagEnum()
+  if bi then
+    for i = 1, n do
+      local b = rawget(bi, "BankBag_" .. i)
+      if type(b) == "number" and b ~= rb then o[#o + 1] = b end
+    end
+    if #o > 1 then B.bankHow = "Enum.BagIndex"; return o end
+  end
+  local first = (tonumber(rawget(_G, "NUM_BAG_SLOTS")) or B.NUM_BAGS) + 1
+  if first == rb then first = first + 1 end
   for b = first, first + n - 1 do o[#o + 1] = b end
+  B.bankHow = "after your bags"
   return o
 end
 function B.numSlots(bag)
@@ -364,6 +407,29 @@ function B.button(bag, slot, parent)
   B.btns[bag][slot] = btn
   return btn
 end
+-- a faint gold over new items (r, g, b, alpha)
+B.GLOW = {1, 0.82, 0.35, 0.12}
+B.LOUD = {"NewItemTexture", "BattlepayItemTexture", "flash"}
+B.LOUD_ANIMS = {"newitemglowAnim", "flashAnim"}
+-- the game's glows on one of its item buttons: hidden now, and again whenever the game shows or plays them
+function B.quiet(btn, name)
+  local hook = rawget(_G, "hooksecurefunc")
+  for _, k in ipairs(B.LOUD) do
+    local t = rawget(btn, k) or (name and rawget(_G, name .. k))
+    if type(t) == "table" and t.Hide then
+      t:Hide()
+      if t.SetAlpha then t:SetAlpha(0) end
+      if hook and t.Show then pcall(hook, t, "Show", function(self) self:Hide() end) end
+    end
+  end
+  for _, k in ipairs(B.LOUD_ANIMS) do
+    local a = rawget(btn, k)
+    if type(a) == "table" and a.Stop then
+      a:Stop()
+      if hook and a.Play then pcall(hook, a, "Play", function(self) self:Stop() end) end
+    end
+  end
+end
 -- our dress on any item button (the game's, or a picture of another character's item): a slate square edged in the
 -- item's quality colour, item level, upgrade arrow; the game's own frame art faded
 function B.decorate(btn, name)
@@ -375,6 +441,8 @@ function B.decorate(btn, name)
   if nt and nt.SetAlpha then nt:SetAlpha(0) end
   local ib = rawget(btn, "IconBorder")
   if type(ib) == "table" and ib.SetAlpha then ib:SetAlpha(0) end
+  -- the game's new-item and shop glows were far too bright over our slots: kept hidden, our faint gold one instead
+  B.quiet(btn, name)
   d.edge = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
   d.edge:SetPoint("TOPLEFT", -1, 1); d.edge:SetPoint("BOTTOMRIGHT", 1, -1)
   d.edge:SetTexture(WHITE)
@@ -401,6 +469,12 @@ function B.decorate(btn, name)
   d.ilvl:SetFont(K.BOLD, 10, "OUTLINE")
   d.ilvl:SetPoint("TOPRIGHT", -2, -2)
   d.ilvl:SetJustifyH("RIGHT")
+  d.glow = btn:CreateTexture(nil, "OVERLAY", nil, 1)
+  d.glow:SetPoint("TOPLEFT", 1, -1); d.glow:SetPoint("BOTTOMRIGHT", -1, 1)
+  d.glow:SetTexture(WHITE)
+  d.glow:SetColorTexture(B.GLOW[1], B.GLOW[2], B.GLOW[3], B.GLOW[4])
+  if d.glow.SetBlendMode then d.glow:SetBlendMode("ADD") end
+  d.glow:Hide()
   d.up = btn:CreateTexture(nil, "OVERLAY", nil, 6)
   d.up:SetSize(14, 14)
   d.up:SetPoint("TOPLEFT", 1, -1)
@@ -426,8 +500,8 @@ function B.fill(btn, it, live, w)
     local c = rawget(_G, "ITEM_QUALITY_COLORS") and ITEM_QUALITY_COLORS[q]
     if c then r, g, b = c.r, c.g, c.b end
   end
-  if it and it.new and NS.get("bags", "view") == "grid" then r, g, b = K.C.line[1], K.C.line[2], K.C.line[3] end
   d.edge:SetColorTexture(r, g, b, 1)
+  if d.glow then d.glow:SetShown(it and it.new and true or false) end
   local junk = NS.get("bags", "junk") and q == 0 and it ~= nil
   local grey = (it and it.locked) or junk
   if live and rawget(_G, "SetItemButtonDesaturated") then SetItemButtonDesaturated(btn, grey and true or false)
@@ -503,15 +577,23 @@ function B.entries(w)
   end
   return out
 end
+-- free and total slots, and apart from them the reagent bag's (free, total)
 function B.freeSlots(list)
-  local free, total = 0, 0
+  local free, total, rf, rt = 0, 0, 0, 0
   local nf = fn("Container", "GetContainerNumFreeSlots")
+  local rb = B.reagentBag()
   for _, bag in ipairs(list or B.bagList()) do
     local f = NS.V(nf, bag)
-    if type(f) == "number" then free = free + f end
-    total = total + B.numSlots(bag)
+    f = type(f) == "number" and f or 0
+    if bag == rb then rf, rt = rf + f, rt + B.numSlots(bag)
+    else free, total = free + f, total + B.numSlots(bag) end
   end
-  return free, total
+  return free, total, rf, rt
+end
+function B.freeText(list)
+  local free, total, rf, rt = B.freeSlots(list)
+  if rt > 0 then return string.format(L["%d of %d free, reagents %d"], free, total, rf) end
+  return string.format(L["%d of %d free"], free, total)
 end
 function B.junkValue()
   local v, n = 0, 0
@@ -603,12 +685,14 @@ function B.draw(w)
   if NS.get("bags", "view") == "grid" then
     rows(entries)
   else
-    local by, empty = {}, {}
+    local by, empty, reag = {}, {}, {}
+    local rb = B.reagentBag()
     for _, e in ipairs(entries) do
       if e.it then
         local k = B.kind(e.it)
         by[k] = by[k] or {}
         table.insert(by[k], e)
+      elseif e.bag == rb then table.insert(reag, e)
       else table.insert(empty, e) end
     end
     for _, s in ipairs(B.SECTIONS) do
@@ -626,6 +710,16 @@ function B.draw(w)
       w.freeTile = w.shown[#w.shown].btn
       w.freeTile.bui.count:SetText(tostring(#empty))
       w.freeTile.bui.count:Show()
+      y = y - (S + G)
+    end
+    -- the reagent bag's free slots, apart: only reagents go there
+    if #reag > 0 then
+      if #empty > 0 then y = y - 4 end
+      head(nil, L["Free in the reagent bag"], #reag)
+      put(reag[1], 0)
+      w.reagTile = w.shown[#w.shown].btn
+      w.reagTile.bui.count:SetText(tostring(#reag))
+      w.reagTile.bui.count:Show()
       y = y - (S + G)
     end
   end
@@ -739,8 +833,7 @@ function B.header(w)
   B.bagBar(w)
   -- free slots (live), or when this was seen (another character, or your bank away from it)
   if w.live then
-    local free, total = B.freeSlots(w.kind == "bank" and B.bankList() or B.bagList())
-    w.free:SetText(string.format(L["%d of %d free"], free, total))
+    w.free:SetText(B.freeText(w.kind == "bank" and B.bankList() or B.bagList()))
   elseif w.none then w.free:SetText("")
   else
     local t = w.kind == "bank" and e.bankT or e.t
@@ -1137,8 +1230,7 @@ function B.footer(f)
   ft:ClearAllPoints()
   ft:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
   ft:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -3)
-  local free, total = B.freeSlots()
-  ft.free:SetText(string.format(L["%d of %d free"], free, total))
+  ft.free:SetText(B.freeText())
   ft:Show()
 end
 function B.cvar(v)

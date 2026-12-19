@@ -808,6 +808,25 @@ check("the bank opens in a window of the same kind beside the bags, live, with S
 r = lua(L20, """__fire('BANKFRAME_CLOSED'); local B = NS.bags; local w = B.win.bank; local gone = not w:IsShown(); B.win.bags.bank.scripts.OnClick(B.win.bags.bank)
 return gone, w:IsShown(), w.live, w.pics[1]:IsShown(), w.pics[1].bui.ilvl:GetText(), w.free:GetText(), w.sort:IsEnabled()""", ns20)
 check("away from the bank, the Bank button shows it as you left it (pictures of the items, not sortable)", r == (True, True, False, True, "58", "Seen just now", False), r)
+r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
+local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
+B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}
+for _, h in ipairs(B.win.bags.heads) do if h:IsShown() then o[#o+1] = h.t:GetText() end end
+local list = table.concat(B.bankList(), ',')
+C_Container.GetContainerNumFreeSlots = nf; __bagSlots[5] = nil; NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = nil, nil; B.draw(B.win.bags)
+return rb, t, o[#o - 1], o[#o], list""", ns20)
+check("the reagent bag (bag 5) counts apart: free slots leave it out like the game's backpack button, it has its own free tile, and the bank never takes it",
+      r == (None, "5 of 16 free, reagents 14", "FREE SLOTS  (10)", "FREE IN THE REAGENT BAG  (14)", "-1,6,7,8,9,10,11"), r)
+r = lua(L20, """local B = NS.bags; NUM_BANKBAGSLOTS = 3; C_Container.ContainerIDToInventoryID = function(b) return 100 + b end
+BankButtonIDToInvSlotID = function(i, isBag) return 107 + i end
+local a = table.concat(B.bankList(), ','); local how = B.bankHow; BankButtonIDToInvSlotID = nil; NUM_BANKBAGSLOTS = nil
+return a, how""", ns20)
+check("the bank's bags are the ones the game puts in the bank's bag slots (here 8 to 10), not a guess after your bags", r == ("-1,8,9,10", "the bank's bag slots"), r)
+r = lua(L20, """local B = NS.bags; local b = CreateFrame('Button'); b.BattlepayItemTexture = b:CreateTexture(); b.NewItemTexture = b:CreateTexture()
+b.BattlepayItemTexture:Show(); B.quiet(b); b.NewItemTexture:Show(); local d = B.decorate(b)
+B.fill(b, {quality = 3, new = true, count = 1}, false); local g = d.glow:IsShown(); B.fill(b, {quality = 3, count = 1}, false)
+return b.BattlepayItemTexture:IsShown(), b.NewItemTexture:IsShown(), g, d.glow:IsShown(), d.glow.rgba[4]""", ns20)
+check("the game's bright item glows stay hidden; a new item gets a faint gold glow instead", r == (False, False, True, False, 0.12), r)
 r = lua(L20, """BeautifulUIDB.inv['Mira - Forever'] = {name = 'Mira', realm = 'Forever', class = 'PALADIN', money = 50000, t = 1797000000 - 3 * 86400,
   bags = {[0] = {size = 4, [1] = {__links[1006], 2}, [3] = {__links[1003], 4}}}}
 local B = NS.bags; local w = B.win.bags; local opts = {}; B.draw(w); for _, o in ipairs(w.who.opts) do opts[#opts+1] = o[2] end
