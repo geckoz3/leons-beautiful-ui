@@ -255,8 +255,8 @@ end
 -- change in combat. A short ticker runs only while some frame's choice isn't Always. Move-frames mode shows everything.
 local FD = {list = {}, STEP = 0.25}
 NS.fader = FD
-function FD.add(frame, get, hoverOf)
-  local e = {frame = frame, get = get, hoverOf = hoverOf or frame, alpha = 1}
+function FD.add(frame, get, hoverOf, mod)
+  local e = {frame = frame, get = get, hoverOf = hoverOf or frame, alpha = 1, mod = mod or false}
   table.insert(FD.list, e)
   FD.sync()
   return e
@@ -268,13 +268,38 @@ function FD.hovered(e)
   if over and f.IsVisible and f:IsVisible() then local ok, r = pcall(over, f); return ok and r and true or false end
   return false
 end
+-- (1.34) the hide rules a part adds to its Show choice (its "hide" setting, a sum of these): mouse over still shows it
+FD.RULES = {{1, "mounted"}, {2, "resting"}, {4, "solo"}, {8, "outside"}}
+function FD.has(mask, bit) return type(mask) == "number" and math.floor(mask / bit) % 2 == 1 end
+function FD.rule(name)
+  if name == "mounted" then return (NS.V(rawget(_G, "IsMounted")) or NS.V(rawget(_G, "UnitOnTaxi"), "player")) and true or false end
+  if name == "resting" then return NS.V(rawget(_G, "IsResting")) and true or false end
+  if name == "solo" then
+    local inG = rawget(_G, "IsInGroup")
+    if inG then return not NS.V(inG) end
+    local n = NS.V(rawget(_G, "GetNumGroupMembers"))
+    return not (type(n) == "number" and n > 0)
+  end
+  if name == "outside" then return not NS.V(rawget(_G, "IsInInstance")) end
+  return false
+end
+function FD.hideOf(e) return e.mod and NS.get(e.mod, "hide") or 0 end
+function FD.ruled(e)
+  local mask = FD.hideOf(e)
+  if type(mask) ~= "number" or mask <= 0 then return false end
+  for _, r in ipairs(FD.RULES) do if FD.has(mask, r[1]) and FD.rule(r[2]) then return true end end
+  return false
+end
 -- should this frame show now: 1 or 0
 function FD.want(e)
   local mode = e.get()
   if NS.mover and NS.mover.on then return NS.mover.isGhost(e.frame) and 0 or 1 end
-  if mode == nil or mode == "always" then return 1 end
+  local ruled = FD.ruled(e)
+  if (mode == nil or mode == "always") and not ruled then return 1 end
   local fight = LK.inCombat() or (NS.V(UnitAffectingCombat, "player") and true or false)
   if FD.hovered(e) then return 1 end
+  if ruled then return 0 end
+  if mode == nil or mode == "always" then return 1 end
   if mode == "combat" then return (fight or NS.V(UnitExists, "target")) and 1 or 0 end
   if mode == "ooc" then return fight and 0 or 1 end
   return 0
@@ -291,7 +316,7 @@ end
 -- start or stop the ticker after a Show choice changes; frames back at full strength when nothing fades
 function FD.sync()
   local any = false
-  for _, e in ipairs(FD.list) do if e.get() ~= "always" then any = true end end
+  for _, e in ipairs(FD.list) do if e.get() ~= "always" or (FD.hideOf(e) or 0) ~= 0 then any = true end end
   if any then LK.tick("bui-fade", 0.05, FD.tick); FD.tick()
   else
     LK.untick("bui-fade")
@@ -302,7 +327,7 @@ end
 function FD.snap()
   for _, e in ipairs(FD.list) do e.alpha = FD.want(e); e.frame:SetAlpha(e.alpha) end
 end
-NS.on("BUI_SET", function(mod, key) if key == "show" or key == "sideHover" then FD.sync() end end)
+NS.on("BUI_SET", function(mod, key) if key == "show" or key == "sideHover" or key == "hide" then FD.sync() end end)
 
 -- ---------------------------------------------------------------- login
 NS.on("ADDON_LOADED", function(name)

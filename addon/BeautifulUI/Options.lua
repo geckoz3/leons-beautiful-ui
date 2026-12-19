@@ -133,6 +133,30 @@ function O.control(parent, K, d, x, y, w)
     else c = K.dropdown(parent, math.min(w, 220), opts, get, set) end
     c:SetPoint("TOPLEFT", x, y)
     return y - 32, c
+  elseif d.kind == "flags" then
+    -- (1.34) several rules at once: a toggle each, two to a row; the value is their sum
+    c = CreateFrame("Frame", nil, parent)
+    c.parts = {}
+    local half = math.floor(w / 2)
+    for i, o in ipairs(d.choices) do
+      local bit = o[1]
+      local has = function() return NS.fader.has(get(), bit) end
+      local t = K.toggle(c, L[o[2]], has, function(on)
+        local v = get() or 0
+        if on and not has() then v = v + bit elseif not on and has() then v = v - bit end
+        set(v)
+      end)
+      t:SetPoint("TOPLEFT", ((i - 1) % 2) * half, -math.floor((i - 1) / 2) * 24)
+      t:SetWidth(half - 6)
+      if t.t then t.t:SetPoint("RIGHT", t, "RIGHT", 0, 0) end
+      tipOn(t, L[o[2]], o[3] and L[o[3]] or tip)
+      table.insert(c.parts, t)
+    end
+    local rows = math.ceil(#d.choices / 2)
+    c:SetSize(w, rows * 24)
+    function c:Sync() for _, t in ipairs(self.parts) do t:Sync() end end
+    c:SetPoint("TOPLEFT", x, y)
+    return y - rows * 24 - 6, c
   elseif d.kind == "slider" then
     c = K.slider(parent, math.min(w, 300), d.lo, d.hi, d.step, get, set, d.fmt)
     c:SetPoint("TOPLEFT", x, y - 2)

@@ -150,7 +150,7 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
     NS.on("PARTY_LEADER_CHANGED", R.updateAll)
     NS.on("PLAYER_ENTERING_WORLD", R.roster)
     R.setRange()
-    NS.fader.add(R.holder, function() return NS.get("party", "show") end)
+    NS.fader.add(R.holder, function() return NS.get("party", "show") end, nil, "party")
     R.on = true
   end,
   disable = function()

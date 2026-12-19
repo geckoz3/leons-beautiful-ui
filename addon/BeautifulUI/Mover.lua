@@ -26,6 +26,29 @@ function MV.posOf(id)
   return NS.presetPos(id)
 end
 function MV.locked(e) return e.opts.locked and e.opts.locked() or false end
+-- (1.34) pinned: a place may hang on another frame (to = its id, side = the edge it sits on), so it follows that frame
+-- when it moves or grows. MV.SIDE[side] = this frame's point, the other's point, and which way the gap goes.
+MV.SIDE = {RIGHT = {"LEFT", "RIGHT", 1, 0}, LEFT = {"RIGHT", "LEFT", -1, 0}, TOP = {"BOTTOM", "TOP", 0, 1}, BOTTOM = {"TOP", "BOTTOM", 0, -1}}
+MV.GAP = 6
+-- the frame a place hangs on, while it's there to hang on (its part may be off) and the chain doesn't loop
+function MV.pinOf(id, p)
+  p = p or MV.posOf(id)
+  local to = type(p) == "table" and p.to
+  local o = to and MV.byId[to]
+  if not o or to == id or MV.loops(id, to) then return nil end
+  return o
+end
+-- would pinning id to "to" make a loop (to, or something it hangs on, already hangs on id)?
+function MV.loops(id, to)
+  local seen, cur = {}, to
+  while cur and not seen[cur] do
+    if cur == id then return true end
+    seen[cur] = true
+    local p = NS.profile().pos[cur]
+    cur = type(p) == "table" and p.to or nil
+  end
+  return cur ~= nil
+end
 -- put one frame where its profile (or the layout) says
 function MV.place(id)
   local e = MV.byId[id]
@@ -33,12 +56,63 @@ function MV.place(id)
   local p = MV.posOf(id)
   if not p then return end
   NS.LK.safe("place " .. id, function()
+    if e.opts.resize then e.opts.resize() end
     local f = e.frame
     local s = (f.GetScale and f:GetScale()) or 1
     if s <= 0 then s = 1 end
     f:ClearAllPoints()
-    f:SetPoint(p[1], UIParent, p[2] or p[1], (p[3] or 0) / s, (p[4] or 0) / s)
+    local o = MV.pinOf(id, p)
+    if o then f:SetPoint(p[1], o.frame, p[2] or p[1], (p[3] or 0) / s, (p[4] or 0) / s)
+    else
+      local q = (p.to and NS.presetPos(id)) or p
+      if q.to then q = {"CENTER", "CENTER", 0, 0} end
+      f:SetPoint(q[1], UIParent, q[2] or q[1], (q[3] or 0) / s, (q[4] or 0) / s)
+    end
   end)
+end
+-- pin id to another frame on a side (to = nil or "" unpins it where it stands now)
+function MV.pin(id, to, side)
+  local e = MV.byId[id]
+  if not e then return false end
+  if to == nil or to == "" then
+    local old = NS.profile().pos[id]
+    if not (type(old) == "table" and old.to) then return false end
+    local x, y = MV.centreOf(e.frame)
+    MV.remember(id)
+    NS.profile().pos[id] = {"CENTER", "CENTER", x, y, w = old.w, h = old.h}
+  else
+    if to == id or not MV.byId[to] or MV.loops(id, to) then return false end
+    local sd = MV.SIDE[side] or MV.SIDE.RIGHT
+    local old = NS.profile().pos[id]
+    MV.remember(id)
+    NS.profile().pos[id] = {sd[1], sd[2], sd[3] * MV.GAP, sd[4] * MV.GAP, to = to, side = MV.SIDE[side] and side or "RIGHT",
+      w = type(old) == "table" and old.w or nil, h = type(old) == "table" and old.h or nil}
+  end
+  MV.place(id)
+  MV.placeAll()
+  return true
+end
+-- (1.34) Match: this frame takes the width or height of the frame it's pinned to (frames that can resize: unit frames)
+function MV.match(id, which)
+  local e = MV.byId[id]
+  local p = NS.profile().pos[id]
+  local o = e and e.opts.resize and MV.pinOf(id, p)
+  if not o then return false end
+  local os, s = o.frame:GetScale() or 1, e.frame:GetScale() or 1
+  local v = (which == "h" and o.frame:GetHeight() or o.frame:GetWidth() or 0) * os / s
+  if v <= 0 then return false end
+  MV.remember(id)
+  local q = NS.LK.copy(p)
+  q[which] = math.floor(v + 0.5)
+  NS.profile().pos[id] = q
+  MV.placeAll()
+  return true
+end
+-- a frame's own size from Match, or nil (unit frames ask this in their size)
+function MV.sizeOf(id)
+  local p = NS.profile().pos[id]
+  if type(p) ~= "table" or not MV.pinOf(id, p) then return nil, nil end
+  return tonumber(p.w), tonumber(p.h)
 end
 function MV.placeAll()
   for _, e in ipairs(MV.list) do MV.place(e.id) end
@@ -56,8 +130,11 @@ function MV.save(id, x, y, exact)
   local g = tonumber(NS.get("mover", "grid")) or 0
   if g > 0 and not exact then x, y = math.floor(x / g + 0.5) * g, math.floor(y / g + 0.5) * g end
   MV.remember(id)
+  local old = NS.profile().pos[id]
+  -- dragging a pinned frame unpins it; a size from Match goes with the pin
   NS.profile().pos[id] = {"CENTER", "CENTER", x, y}
   MV.place(id)
+  if type(old) == "table" and old.to then MV.placeAll() end
 end
 function MV.reset(id)
   if NS.profile().pos[id] == nil then return end
@@ -251,7 +328,14 @@ function MV.makeBox(e)
     if p and p[1] == "CENTER" and p[2] == "CENTER" then x, y = p[3], p[4] end
     -- a nudge isn't snapped: it's for the last pixel
     MV.remember(self.e.id, true)
-    NS.profile().pos[self.e.id] = {"CENTER", "CENTER", x + dx, y + dy}
+    if p and MV.pinOf(self.e.id, p) then
+      -- (1.34) a pinned frame keeps its pin: the nudge moves it against the frame it hangs on
+      local q = NS.LK.copy(p); q[3], q[4] = (q[3] or 0) + dx, (q[4] or 0) + dy
+      NS.profile().pos[self.e.id] = q
+      if MV.card and MV.card:IsShown() and MV.selected == self.e and MV.card.nudge then MV.card.nudge() end
+    else
+      NS.profile().pos[self.e.id] = {"CENTER", "CENTER", x + dx, y + dy}
+    end
     MV.place(self.e.id)
     MV.syncBoxes()
   end)
@@ -735,6 +819,7 @@ function MV.select(e)
     if d.mod == e.mod and not d.more and d.kind ~= "theme" and d.kind ~= "picture" then table.insert(defs, d) end
   end
   y = NS.options and NS.options.controls(body, K, defs, 14, y, 272) or y
+  y = MV.pinControls(body, K, e, y)
   local rp = K.button(body, L["Reset position"], 130, 24); rp:SetPoint("TOPLEFT", 14, y - 6)
   rp:SetScript("OnClick", function() MV.reset(e.id) end)
   card:SetHeight(-y + 44)
@@ -744,4 +829,49 @@ function MV.select(e)
   if bx > 0 then card:SetPoint("TOPRIGHT", b, "TOPLEFT", -10, 0) else card:SetPoint("TOPLEFT", b, "TOPRIGHT", 10, 0) end
   card:Show()
   return card
+end
+
+-- (1.34) the pin controls on a frame's card: Pin to (another frame or None), Side, Match width or height, and the gap
+function MV.pinControls(body, K, e, y)
+  local C = K.C
+  local id = e.id
+  local p = NS.profile().pos[id]
+  local pinned = type(p) == "table" and MV.pinOf(id, p) ~= nil
+  local lab = K.label(body, L["Pin to"]); lab:SetPoint("TOPLEFT", 14, y - 4)
+  local opts = {{"", L["None"]}}
+  local others = {}
+  for _, o in ipairs(MV.list) do
+    if o.id ~= id and not MV.loops(id, o.id) and (not o.opts.shown or o.opts.shown()) then table.insert(others, o) end
+  end
+  table.sort(others, function(a, b) return tostring(a.label) < tostring(b.label) end)
+  for _, o in ipairs(others) do table.insert(opts, {o.id, o.label}) end
+  local function cur() local q = NS.profile().pos[id]; return type(q) == "table" and q.to or "" end
+  local function side() local q = NS.profile().pos[id]; return type(q) == "table" and q.side or "RIGHT" end
+  local dd = K.dropdown(body, 180, opts, cur, function(v) MV.pin(id, v, side()); MV.select(e) end)
+  dd:SetPoint("TOPLEFT", 90, y)
+  y = y - 30
+  if pinned then
+    local sl = K.label(body, L["Side"]); sl:SetPoint("TOPLEFT", 14, y - 4)
+    local seg = K.seg(body, {{"LEFT", L["Left"]}, {"RIGHT", L["Right"]}, {"TOP", L["Above"]}, {"BOTTOM", L["Below"]}}, side,
+      function(v) MV.pin(id, cur(), v); MV.select(e) end, 42)
+    seg:SetPoint("TOPLEFT", 90, y)
+    y = y - 30
+    if e.opts.resize then
+      local ml = K.label(body, L["Match"]); ml:SetPoint("TOPLEFT", 14, y - 4)
+      local mw = K.button(body, L["Width"], 84, 22); mw:SetPoint("TOPLEFT", 90, y)
+      mw:SetScript("OnClick", function() MV.match(id, "w") end)
+      local mh = K.button(body, L["Height"], 84, 22); mh:SetPoint("LEFT", mw, "RIGHT", 6, 0)
+      mh:SetScript("OnClick", function() MV.match(id, "h") end)
+      y = y - 30
+    end
+    local nt = K.text(body, 11, C.mute); nt:SetPoint("TOPLEFT", 14, y - 2); nt:SetWidth(272); nt:SetJustifyH("LEFT")
+    local function nudge()
+      local q = NS.profile().pos[id] or {}
+      nt:SetText(string.format(L["Nudge: X %d, Y %d. Arrow keys move 1, Shift 10."], math.floor((q[3] or 0) + 0.5), math.floor((q[4] or 0) + 0.5)))
+    end
+    nudge()
+    MV.card.nudge = nudge
+    y = y - 22
+  else MV.card.nudge = nil end
+  return y
 end

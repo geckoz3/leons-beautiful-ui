@@ -216,7 +216,7 @@ NS.module("infobar", {name = "Info bar", order = 3, other = {"DataBar", "DataTex
     NS.on("UPDATE_INVENTORY_DURABILITY", IB.update)
     NS.on("PLAYER_ENTERING_WORLD", IB.update)
     NS.LK.tick("bui-info", 1, IB.update)
-    NS.fader.add(IB.frame, function() return NS.get("infobar", "show") end)
+    NS.fader.add(IB.frame, function() return NS.get("infobar", "show") end, nil, "infobar")
     IB.on = true
     IB.update()
   end,

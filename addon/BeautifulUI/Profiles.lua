@@ -209,6 +209,7 @@ function PR.fits(d, v)
     return false
   end
   if d.kind == "theme" then return type(v) == "string" and #v <= 40 end
+  if d.kind == "flags" then return type(v) == "number" and v >= 0 and v < 256 and v == math.floor(v) end
   if d.kind == "picture" then
     if type(v) ~= "table" then return false end
     for k, n in pairs(v) do if type(k) ~= "string" or type(n) ~= "number" then return false end end
@@ -236,6 +237,10 @@ function PR.clean(t)
     if type(id) == "string" and #id <= 40 and type(pt) == "table" and POINTS[pt[1]] and POINTS[pt[2]]
         and type(pt[3]) == "number" and type(pt[4]) == "number" and math.abs(pt[3]) < 5000 and math.abs(pt[4]) < 5000 then
       p.pos[id] = {pt[1], pt[2], pt[3], pt[4]}
+      -- (1.34) a pin to another frame, and a size from Match
+      local q = p.pos[id]
+      if type(pt.to) == "string" and #pt.to <= 40 then q.to = pt.to; q.side = ({LEFT = 1, RIGHT = 1, TOP = 1, BOTTOM = 1})[pt.side] and pt.side or "RIGHT" end
+      for _, k in ipairs({"w", "h"}) do if type(pt[k]) == "number" and pt[k] >= 8 and pt[k] <= 1000 then q[k] = pt[k] end end
       n = n + 1
     end
   end

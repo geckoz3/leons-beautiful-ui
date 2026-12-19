@@ -429,7 +429,11 @@ add("mover", "Move-frames mode", function()
   local noPos = {}
   for _, e in ipairs(MV.list) do if not MV.locked(e) and not MV.posOf(e.id) then table.insert(noPos, e.id) end end
   if #noPos > 0 then return "fail", "no place for: " .. table.concat(noPos, ", ") end
-  return "pass", #MV.list .. " frames can move; layout " .. tostring(NS.get("quick", "preset"))
+  local pins = 0
+  for _, e in ipairs(MV.list) do if MV.pinOf and MV.pinOf(e.id) then pins = pins + 1 end end
+  return "pass", string.format("%d frames can move; layout %s; pinned: %d; hide rules can read: mounted %s, resting %s, group %s, instance %s",
+    #MV.list, tostring(NS.get("quick", "preset")), pins, NS.LK.fn("IsMounted") and "yes" or "no", NS.LK.fn("IsResting") and "yes" or "no",
+    (NS.LK.fn("IsInGroup") or NS.LK.fn("GetNumGroupMembers")) and "yes" or "no", NS.LK.fn("IsInInstance") and "yes" or "no")
 end)
 add("window", "The settings window and every page", function()
   local UI = NS.ui

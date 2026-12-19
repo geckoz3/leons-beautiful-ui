@@ -518,8 +518,8 @@ NS.set('unitframes', 'show', 'always'); return a, b, c""", ns5)
 check("Out of combat: the player frame fades in a fight; In combat: it shows with a target", r == (0, 1, 1), r)
 r = lua(L5, "NS.set('infobar', 'show', 'hover'); NS.set('party', 'show', 'hover'); NS.mover.unlock(); for i = 1, 6 do NS.fader.tick() end local a, b = NS.infobar.frame:GetAlpha(), NS.party.holder:GetAlpha(); NS.mover.lock(); NS.set('infobar', 'show', 'always'); NS.set('party', 'show', 'always'); return a, b", ns5)
 check("move-frames mode shows the info bar whatever Show says; the party fades behind its preview", r == (1, 0), r)
-r = lua(L5, "NS.set('actionbars', 'sideHover', true); NS.set('actionbars', 'sideHover', false); local t = NS.LK.ticks['bui-fade']; return t == nil", ns5)
-check("with every part on Always, nothing ticks", r is True, r)
+r = lua(L5, "NS.set('actionbars', 'sideHover', true); NS.set('actionbars', 'sideHover', false); NS.set('actionbars', 'hide', 0); NS.set('infobar', 'hide', 0); local t = NS.LK.ticks['bui-fade']; NS.set('actionbars', 'hide', 1); NS.set('infobar', 'hide', 1); return t == nil", ns5)
+check("with every part on Always and no hide rules, nothing ticks", r is True, r)
 
 # ---------------------------------------------------------------- 18. 1.2: the setup questions
 r = lua(L5, "return NS.DB().setupDone, NS.ui.frame == nil or not NS.ui.frame:IsShown()", ns5)
@@ -1379,6 +1379,49 @@ L46, ns46 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFram
 CharacterFramePortrait = CharacterFrame:CreateTexture()""")
 r = lua(L46, "return CharacterFrameInsetRightBg:GetAlpha(), CharacterFramePortrait:GetAlpha(), NS.lastError", ns46)
 check("(1.33.2) a named piece of the character window that's a frame (it may hold the stats) is never faded; pictures still are", r == (1, 0, None), r)
+
+# ---------------------------------------------------------------- 48. 1.34: pinning frames and hide rules
+L48, ns48 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L48, """local MV = NS.mover; local ok = MV.pin('target', 'player', 'RIGHT'); local t, pl = NS.uf.frames.target, NS.uf.frames.player
+local pt = t.points[1]; local p = NS.profile().pos.target
+return ok, p.to, p.side, pt[1], pt[2] == pl, pt[3], pt[4]""", ns48)
+check("(1.34) Pin to hangs the target frame on the player frame's right, a small gap apart", r == (True, "player", "RIGHT", "LEFT", True, "RIGHT", 6), r)
+r = lua(L48, """local MV = NS.mover; MV.save('player', -200, -100); local t, pl = NS.uf.frames.target, NS.uf.frames.player
+local a = t.points[1][2] == pl; local loop = MV.pin('player', 'target', 'LEFT'); local p = NS.profile().pos.player
+return a, loop, p.to == nil""", ns48)
+check("(1.34) moving the player frame leaves the target pinned to it; pinning back the other way (a loop) is refused", r == (True, False, True), r)
+r = lua(L48, """local MV = NS.mover; MV.unlock(); local b = MV.byId.target.box; MV.select(MV.byId.target)
+local txt = MV.card.nudge and true or false
+local key = b:GetScript('OnKeyDown'); key(b, 'RIGHT'); key(b, 'UP'); local p = NS.profile().pos.target
+local t = NS.uf.frames.target.points[1]
+return txt, p.to, p[3], p[4], t[4], t[5]""", ns48)
+check("(1.34) its card shows the pin; the arrow keys move the gap and keep the pin", r == (True, "player", 7, 1, 7, 1), r)
+r = lua(L48, """local MV = NS.mover; MV.pin('tot', 'target', 'BOTTOM'); local tw = NS.uf.frames.target:GetWidth(); local a = NS.uf.frames.tot:GetWidth()
+MV.match('tot', 'w'); local b = NS.uf.frames.tot:GetWidth(); NS.undo.undo(); local c = NS.uf.frames.tot:GetWidth()
+return a ~= tw, b == tw, c == a""", ns48)
+check("(1.34) Match makes the target of target as wide as the frame it's pinned to; Undo puts it back", r == (True, True, True), r)
+r = lua(L48, """local s = NS.profiles.export(); local ok = NS.profiles.import(s); local p = NS.profile().pos
+return ok, p.target and p.target.to, p.tot and p.tot.side""", ns48)
+check("(1.34) a shared profile keeps its pins", r == (True, "player", "BOTTOM"), r)
+r = lua(L48, """local MV = NS.mover; MV.save('target', 50, 60); local p = NS.profile().pos.target; local t = NS.uf.frames.target.points[1]
+NS.profile().pos.focus = {'LEFT', 'RIGHT', 6, 0, to = 'nothing', side = 'RIGHT'}; MV.place('focus'); local f = NS.uf.frames.focus.points[1]
+MV.lock(); return p.to, t[2] == UIParent, f[2] == UIParent, NS.lastError""", ns48)
+check("(1.34) dragging a pinned frame unpins it; a pin to a frame that isn't there falls back to the layout", r == (None, True, True, None), r)
+r = lua(L48, """local FD = NS.fader; local bar; for _, e in ipairs(FD.list) do if e.frame == NS.bars.bars.bar1.holder then bar = e end end
+local a = FD.want(bar); IsMounted = function() return true end; local b = FD.want(bar); local tk = NS.LK.ticks['bui-fade'] ~= nil
+__mouseOver[bar.frame] = true; local c = FD.want(bar); __mouseOver[bar.frame] = nil
+NS.set('actionbars', 'hide', 0); local d = FD.want(bar); NS.set('actionbars', 'hide', 1); IsMounted = nil
+return a, b, tk, c, d""", ns48)
+check("(1.34) the action bars hide when mounted out of the box; mouse over brings them back; Also hide off keeps them", r == (1, 0, True, 1, 1), r)
+r = lua(L48, """local FD = NS.fader; local pe; for _, e in ipairs(FD.list) do if e.frame == NS.uf.frames.player then pe = e end end
+NS.set('unitframes', 'hide', 2 + 8); IsResting = function() return true end; local a = FD.want(pe); IsResting = nil
+__instance = nil; local b = FD.want(pe); __instance = 'party'; local c = FD.want(pe); __instance = nil; NS.set('unitframes', 'hide', 0)
+return a, b, c""", ns48)
+check("(1.34) Resting and Outside instances hide the player frame together; inside a dungeon it shows", r == (0, 0, 1), r)
+r = lua(L48, """NS.ui.open('actionbars'); local fail = NS.ui.pages.actionbars.failed
+local ok1 = NS.profiles.fits and true; return fail, NS.selfCheck.run().counts.fail""", ns48)
+check("(1.34) the pages with Also hide build and the self-check passes", r == (None, 0), r)
+check("no errors from pinning and hide rules", ns48.lastError is None, ns48.lastError)
 
 print()
 if FAILS:
