@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.20.1 (2026-12-19)
+
+The keyring moves to the bottom. Reload UI is enough.
+
+- **Keyring**: the Keyring section is now the last one in the bag and bank windows, after Other, and its row is the
+  last in the sidebar (it was after Quest items).
+
 ## 1.20.0 (2026-12-19)
 
 The keyring in the bag window. Reload UI is enough.

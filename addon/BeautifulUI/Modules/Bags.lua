@@ -29,7 +29,7 @@ B.TEMPLATE = "ContainerFrameItemButtonTemplate"
 B.BANK_TEMPLATE = "BankItemButtonGenericTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 B.SECTIONS = {{"new", "New items"}, {"gear", "Gear"}, {"consumable", "Consumables"}, {"trade", "Trade goods"},
-  {"quest", "Quest items"}, {"key", "Keyring"}, {"junk", "Junk"}, {"other", "Other"}}
+  {"quest", "Quest items"}, {"junk", "Junk"}, {"other", "Other"}, {"key", "Keyring"}}
 B.LABEL = {}
 for _, s in ipairs(B.SECTIONS) do B.LABEL[s[1]] = s[2] end
 -- where gear goes on you (inventory slot numbers), for the upgrade arrow

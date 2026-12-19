@@ -827,6 +827,8 @@ local list = table.concat(B.withKeys(), ','); __bagSlots[-2] = nil; __bagItems[-
 return table.concat(heads, " | "):match("KEYRING  %(%d+%)"), n, free, list""", ns20)
 check("the keyring (bag -2) is its own section and sidebar row, after your bags; its empty slots aren't free bag slots",
       r == ("KEYRING  (1)", "1", "5 of 16 free", "0,1,2,3,4,-2"), r)
+r = lua(L20, """local B = NS.bags; local rows = B.win.bags.sideRows; return B.SECTIONS[#B.SECTIONS][1], rows[#rows].key""", ns20)
+check("the keyring is the last section and the last row in the sidebar", r == ("key", "key"), r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}
