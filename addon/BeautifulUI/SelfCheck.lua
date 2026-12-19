@@ -273,10 +273,10 @@ add("bags", "Bags", function()
   local loud = {}
   for _, k in ipairs(B.LOUD or {}) do if btn and type(rawget(btn, k)) == "table" then table.insert(loud, k) end end
   local _, _, rf, rt = B.freeSlots()
-  return "pass", string.format("our window; item buttons: %s (bank: %s); the game's windows hidden: %s; follows: %s; new items: %s; tooltips: %s; characters remembered: %d; free: %d of %d, reagent bag %s: %d of %d; bank bags (id=slots, by %s): %s; game glows hidden: %s; %s",
+  return "pass", string.format("our window; item buttons: %s (bank: %s); the game's windows hidden: %s; follows: %s; new items: %s; tooltips: %s; characters remembered: %d; free: %d of %d, reagent bag %s: %d of %d; bank bags (id=slots, by %s): %s; game glows hidden: %s; sidebar rows: %d; %s",
     tostring(made.bags), tostring(made.bank or "not made yet (visit a banker)"), table.concat(hidden, ", "), tostring(B.how),
     NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total,
-    tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", sorts)
+    tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", #(B.win.bags and B.win.bags.sideRows or {}), sorts)
 end)
 add("questtracker", "Quest tracker", function()
   need(NS.quests and NS.quests.on, "the quest tracker is off")

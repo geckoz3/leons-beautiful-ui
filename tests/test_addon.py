@@ -808,6 +808,15 @@ check("the bank opens in a window of the same kind beside the bags, live, with S
 r = lua(L20, """__fire('BANKFRAME_CLOSED'); local B = NS.bags; local w = B.win.bank; local gone = not w:IsShown(); B.win.bags.bank.scripts.OnClick(B.win.bags.bank)
 return gone, w:IsShown(), w.live, w.pics[1]:IsShown(), w.pics[1].bui.ilvl:GetText(), w.free:GetText(), w.sort:IsEnabled()""", ns20)
 check("away from the bank, the Bank button shows it as you left it (pictures of the items, not sortable)", r == (True, True, False, True, "58", "Seen just now", False), r)
+r = lua(L20, """local B = NS.bags; local w = B.win.bags; B.draw(w); local rows = {}; for _, r in ipairs(w.sideRows) do rows[r.key] = r end
+local all, gear = rows.all.n:GetText(), rows.gear.n:GetText(); rows.gear.scripts.OnClick(rows.gear)
+local heads = {}; for _, h in ipairs(w.heads) do if h:IsShown() then heads[#heads+1] = h.t:GetText() end end
+local n = 0; for b in pairs(w.used) do n = n + 1 end; local on = rows.gear.edge:IsShown()
+rows.grid.scripts.OnClick(rows.grid); local grid = NS.get('bags', 'view'); rows.sections.scripts.OnClick(rows.sections)
+rows.all.scripts.OnClick(rows.all); local back = 0; for b in pairs(w.used) do back = back + 1 end
+return all, gear, table.concat(heads, ' | '), n, on, grid, w.content.points[1][4] == B.PAD + B.SIDE, back > n""", ns20)
+check("the sidebar: counts per section, Gear alone shows only gear (no free slots), the view switch lives there, All items brings everything back",
+      r == ("6", "3", "-  GEAR  (3)", 3, True, "grid", True, True), r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}
