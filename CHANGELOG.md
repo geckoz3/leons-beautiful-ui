@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.19.0 (2026-12-19)
+
+Two minimap changes from your screenshot. Reload UI is enough.
+
+- **Minimap > calendar**: the calendar button moved to the map's bottom right corner (it was at the right edge, by the
+  tracking button). The battleground and dungeon queue buttons take its old place at the right edge.
+- **Minimap > settings button**: a new gem button at the bottom left, beside the addon buttons, opens Beautiful UI's
+  settings (the same as /bui). Point at it for a reminder.
+
 ## 1.18.0 (2026-12-19)
 
 The last step of the redesign: action buttons, the quest tracker and the Centred layout. Reload UI is enough.

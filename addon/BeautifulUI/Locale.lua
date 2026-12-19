@@ -173,6 +173,8 @@ local T = {
   ["Health text"] = "Health text",
   ["What the health bar says."] = "What the health bar says.",
   ["Health colour"] = "Health colour",
+  ["Click for the settings (/bui)."] = "Click for the settings (/bui).",
+  ["Beautiful UI"] = "Beautiful UI",
   ["A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."] = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target.",
   ["Alerts on frames"] = "Alerts on frames",
   ["For party and raid frames. Dark: slate bars, the class colour on a strip and the name, lost health in deep red, so trouble stands out. Class: the class colour, softened."] = "For party and raid frames. Dark: slate bars, the class colour on a strip and the name, lost health in deep red, so trouble stands out. Class: the class colour, softened.",
@@ -624,7 +626,8 @@ T.GUIDE = {
     {"Zone name", "The zone across the top: green friendly, red hostile, orange contested."},
     {"Zoom", "Scroll the mouse wheel over the map."},
     {"Addon buttons", "Other addons' minimap buttons gather in the button at the bottom-left corner; click it to see them."},
-    {"Game buttons", "Mail, tracking and the calendar move onto the map's corners."},
+    {"Game buttons", "Mail top left, tracking top right, the calendar bottom right, and the queue buttons at the right edge."},
+    {"Settings button", "The gem button at the bottom left, beside the addon buttons, opens Beautiful UI's settings, like /bui."},
   }},
   {"Info bar", "A strip under the map, or across the top of the screen.", {
     {"Time", "Your local time; hover for the server's. Click for the calendar."},
