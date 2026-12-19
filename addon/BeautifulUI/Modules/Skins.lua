@@ -26,6 +26,60 @@ S.INSETS = {"Inset", "InsetLeft", "InsetRight", "LeftInset", "RightInset"}
 -- older frames draw their art as textures of their own in these layers (portrait included)
 S.LAYERS = {BACKGROUND = true, BORDER = true}
 
+-- (1.26) the character window's own pieces: the portrait, the model's backdrop and its frame, the slots' gold frames
+-- and the tabs under the window. Faded like the rest; the slots get a slate square and their icons a crop.
+S.CHAR_ART = {"CharacterFramePortrait", "CharacterFrameBg", "CharacterFrameTitleBg", "CharacterFrameTopTileStreaks",
+  "CharacterModelFrameBackgroundTopLeft", "CharacterModelFrameBackgroundTopRight", "CharacterModelFrameBackgroundBotLeft",
+  "CharacterModelFrameBackgroundBotRight", "CharacterModelFrameBackgroundOverlay", "PaperDollInnerBorderTopLeft",
+  "PaperDollInnerBorderTopRight", "PaperDollInnerBorderBottomLeft", "PaperDollInnerBorderBottomRight", "PaperDollInnerBorderLeft",
+  "PaperDollInnerBorderRight", "PaperDollInnerBorderTop", "PaperDollInnerBorderBottom", "PaperDollInnerBorderBottom2",
+  "CharacterFrameInsetBg", "CharacterFrameInsetRightBg", "PaperDollEquipmentManagerPaneBg"}
+S.SLOTS = {"Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist", "Hands", "Waist", "Legs", "Feet",
+  "Finger0", "Finger1", "Trinket0", "Trinket1", "MainHand", "SecondaryHand", "Ranged", "Ammo"}
+S.TAB_ART = {"Left", "Middle", "Right", "LeftActive", "MiddleActive", "RightActive", "LeftDisabled", "MiddleDisabled", "RightDisabled",
+  "LeftHighlight", "MiddleHighlight", "RightHighlight"}
+function S.character(d, f)
+  local K = NS.kit
+  for _, n in ipairs(S.CHAR_ART) do S.fade(d, rawget(_G, n), d.key .. n) end
+  local pc = rawget(f, "PortraitContainer")
+  if type(pc) == "table" then S.fade(d, pc, d.key .. "PortraitContainer") end
+  for _, slot in ipairs(S.SLOTS) do
+    local n = "Character" .. slot .. "Slot"
+    local b = rawget(_G, n)
+    if type(b) == "table" and b.CreateTexture then
+      S.fade(d, rawget(_G, n .. "Frame"), d.key .. n .. "Frame")
+      local nt = b.GetNormalTexture and b:GetNormalTexture()
+      if type(nt) == "table" then S.fade(d, nt, d.key .. n .. "Normal") end
+      local icon = rawget(b, "icon") or rawget(_G, n .. "IconTexture")
+      if icon and icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+      if not rawget(b, "buiBack") then
+        local bg = CreateFrame("Frame", nil, b)
+        bg:SetPoint("TOPLEFT", -1, 1); bg:SetPoint("BOTTOMRIGHT", 1, -1)
+        bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+        K.dress(bg, K.C.deep, 1, K.C.edge, 4)
+        rawset(b, "buiBack", bg)
+        table.insert(d.backs, bg)
+      end
+    end
+  end
+  -- the tabs under the window: flat, the chosen one in the theme's colour
+  for i = 1, 5 do
+    local tn = "CharacterFrameTab" .. i
+    local tab = rawget(_G, tn)
+    if type(tab) == "table" then
+      for _, k in ipairs(S.TAB_ART) do S.fade(d, rawget(tab, k) or rawget(_G, tn .. k), d.key .. tn .. k) end
+      if not rawget(tab, "buiCard") then
+        local c = CreateFrame("Frame", nil, tab)
+        c:SetPoint("TOPLEFT", 4, -2); c:SetPoint("BOTTOMRIGHT", -4, 4)
+        c:SetFrameLevel(math.max(0, (tab:GetFrameLevel() or 1) - 1))
+        K.dress(c, K.C.card, 0.96, K.C.edge, 4)
+        NS.skin.lift(c, 4)
+        rawset(tab, "buiCard", c)
+        table.insert(d.backs, c)
+      end
+    end
+  end
+end
 -- fade one piece of a window's art and remember it, so turning the window back on fades the same pieces
 function S.fade(d, obj, key)
   if type(obj) ~= "table" or d.seen[obj] then return end
@@ -39,7 +93,7 @@ function S.dress(w, name, f)
   if S.done[name] then return S.done[name] end
   local K = NS.kit
   local key = "skin:" .. w.key .. ":" .. name .. ":"
-  local d = {window = w.key, key = key, bits = {}, seen = {}}
+  local d = {window = w.key, key = key, bits = {}, seen = {}, backs = {}}
   S.art(d, f, key)
   for _, ik in ipairs(S.INSETS) do
     local inset = rawget(f, ik) or rawget(_G, name .. ik)
@@ -67,6 +121,7 @@ function S.dress(w, name, f)
   local c = K.C.line
   card.line:SetColorTexture(c[1], c[2], c[3], 0.5)
   if f.HookScript then f:HookScript("OnShow", function() card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1)) end) end
+  if w.key == "character" then S.character(d, f) end
   d.card, d.faded = card, #d.bits
   S.done[name] = d
   S.found[w.key] = S.found[w.key] or {}
@@ -91,6 +146,7 @@ function S.apply(wkey)
     if d.window == wkey then
       if on then for _, b in ipairs(d.bits) do NS.hideBit(b[1], b[2]) end; d.card:Show()
       else NS.showBits(d.key); d.card:Hide() end
+      for _, c in ipairs(d.backs) do c:SetShown(on and true or false) end
     end
   end
   if on then S.tryAll() end

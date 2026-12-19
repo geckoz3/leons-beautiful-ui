@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.26.0 (2026-12-19)
+
+The character window, all the way in the slate look, from your 10:45 screenshot ("This window does not blend well at
+all"). Reload UI is enough.
+
+- **Game windows > Character**: the portrait, the model's backdrop and its frame and the gold frames round each item
+  slot now fade too. Each slot sits in a slate square with its icon cropped, and the tabs under the window (Character,
+  Reputation, Skills...) are slate cards. With Leon's Academy's panel beside it, the two read as one window.
+
 ## 1.25.0 (2026-12-19)
 
 A cleaner chat, from your 10:45 screenshot. Reload UI is enough.
