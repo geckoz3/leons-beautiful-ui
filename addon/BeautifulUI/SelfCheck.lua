@@ -410,8 +410,12 @@ add("minimap", "Minimap", function()
   for _, k in ipairs(MM.KEEP) do if type(MM.find(k[1])) == "table" then table.insert(keep, type(k[1]) == "string" and k[1] or table.concat(k[1], ".")) end end
   local parent = Minimap:GetParent()
   if parent ~= MM.holder then return "fail", "the map isn't in Beautiful UI's card (another addon may have moved it)" end
-  return "pass", string.format("decorations hidden: %d; game buttons kept: %s; addon buttons gathered: %d",
-    MM.found or 0, #keep > 0 and table.concat(keep, ", ") or "none found", #MM.gathered)
+  -- (1.33.1) the zone name over the map, our coordinates, and the game's coordinate texts hidden
+  local h = MM.holder
+  local zoneOver = h.top and h.top:GetFrameLevel() > (Minimap:GetFrameLevel() or 0)
+  return "pass", string.format("decorations hidden: %d; game buttons kept: %s; addon buttons gathered: %d; zone name over the map: %s (\"%s\"); coordinates: \"%s\"; game coordinate texts hidden: %d",
+    MM.found or 0, #keep > 0 and table.concat(keep, ", ") or "none found", #MM.gathered, tostring(zoneOver),
+    tostring(h.zone and h.zone:GetText() or ""), tostring(h.coords and h.coords:GetText() or ""), MM.gameCoords or 0)
 end)
 add("infobar", "Info bar", function()
   need(NS.infobar and NS.infobar.on, "the info bar is off")

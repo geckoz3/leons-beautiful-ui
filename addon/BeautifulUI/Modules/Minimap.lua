@@ -70,9 +70,21 @@ function MM.build()
   h:SetFrameStrata("LOW")
   K.dress(h, C.card, 0.95, C.edge, 8)
   NS.skin.lift(h, 8, true)
-  h.zone = NS.unitText(h, 12, true)
-  h.zone:SetPoint("TOP", 0, -8)
+  -- (1.33.1) the zone's name and your coordinates on a layer of their own over the map: as the holder's own text they
+  -- were drawn under the map and never showed. A dark strip behind them keeps them readable on any map.
+  h.top = CreateFrame("Frame", nil, h)
+  h.top:SetPoint("TOPLEFT", 0, 0); h.top:SetPoint("TOPRIGHT", 0, 0); h.top:SetHeight(40)
+  h.strip = h.top:CreateTexture(nil, "BACKGROUND")
+  h.strip:SetColorTexture(0, 0, 0, 0.55)
+  h.zone = NS.unitText(h.top, 12, true)
+  h.zone:SetPoint("TOP", h.top, "TOP", 0, -6)
   h.zone:SetJustifyH("CENTER")
+  if h.zone.SetWordWrap then h.zone:SetWordWrap(false) end
+  h.coords = NS.unitText(h.top, 10)
+  h.coords:SetPoint("TOP", h.zone, "BOTTOM", 0, -2)
+  h.coords:SetJustifyH("CENTER")
+  h.strip:SetPoint("TOPLEFT", h.zone, "TOPLEFT", -6, 3)
+  h.strip:SetPoint("BOTTOMRIGHT", h.coords, "BOTTOMRIGHT", 6, -3)
   MM.holder = h
   NS.scaleFrame(h)
   -- the gathered buttons: one button at the bottom-left corner, a card of them when clicked
@@ -128,8 +140,12 @@ function MM.apply()
     -- the game's map keeps its zoom when resized; nudging it makes it redraw at the new size
     local z = NS.V(Minimap.GetZoom, Minimap)
     if z then pcall(Minimap.SetZoom, Minimap, z > 0 and z - 1 or z + 1); pcall(Minimap.SetZoom, Minimap, z) end
-    h.zone:SetShown(NS.get("minimap", "zone") and true or false)
-    h.zone:SetWidth(s - 20)
+    local zon = NS.get("minimap", "zone") and true or false
+    h.top:SetShown(zon)
+    h.top:SetFrameLevel(math.max((Minimap:GetFrameLevel() or 1) + 3, (h:GetFrameLevel() or 1) + 4))
+    h.zone:SetWidth(s - 70)
+    h.coords:SetWidth(s - 70)
+    if zon then NS.LK.tick("bui minimap coords", 0.2, MM.coords) else NS.LK.untick("bui minimap coords") end
     MM.gatherBtn:ClearAllPoints()
     MM.gatherBtn:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", round and 6 or 8, round and 6 or 8)
     MM.buiBtn:ClearAllPoints()
@@ -171,6 +187,45 @@ function MM.zone()
   local col = {friendly = {0.3, 0.9, 0.4}, hostile = {0.95, 0.3, 0.3}, contested = {1, 0.75, 0.3}, sanctuary = {0.5, 0.8, 1}}
   local c = col[pvp or ""] or NS.kit.C.text
   h.zone:SetTextColor(c[1], c[2], c[3])
+end
+-- (1.33.1) your coordinates under the zone's name, and the game's own coordinate text hidden (it sat over the info
+-- strip under the map)
+function MM.coords()
+  local h = MM.holder
+  if not (h and h.coords) then return end
+  local x, y
+  local CM = rawget(_G, "C_Map")
+  local map = CM and NS.V(CM.GetBestMapForUnit, "player")
+  local pos = map and NS.V(CM.GetPlayerMapPosition, map, "player")
+  if type(pos) == "table" and pos.GetXY then x, y = NS.V(pos.GetXY, pos) end
+  if type(x) == "number" and type(y) == "number" and (x > 0 or y > 0) then
+    h.coords:SetText(string.format("%.1f, %.1f", x * 100, y * 100))
+  else h.coords:SetText("") end
+  MM.coordTick = (MM.coordTick or 0) + 1
+  if MM.coordTick % 25 == 1 then MM.hideGameCoords() end
+end
+-- a font string of the game's minimap frames that reads like "51.2, 65.6"; only frames named Minimap... (the game's)
+function MM.looksLikeCoords(t)
+  return type(t) == "string" and not NS.issecret(t) and t:match("^%s*%d+[%.,]?%d*%s*[,:/ ]%s*%d+[%.,]?%d*%s*$") ~= nil
+end
+function MM.hideGameCoords()
+  local seen = 0
+  local function scan(f, depth)
+    if type(f) ~= "table" or depth > 3 or f == MM.holder then return end
+    local name = f.GetName and f:GetName()
+    local ours = type(name) == "string" and (name:find("^Minimap") or name:find("^MiniMap"))
+    if ours and f.GetRegions then
+      for i, r in ipairs({f:GetRegions()}) do
+        if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "FontString" and MM.looksLikeCoords(NS.V(r.GetText, r)) then
+          NS.hideBit(r, "minimap:coords:" .. name .. i); seen = seen + 1
+        end
+      end
+    end
+    if f.GetChildren then for _, c in ipairs({f:GetChildren()}) do scan(c, depth + 1) end end
+  end
+  scan(rawget(_G, "MinimapCluster"), 0)
+  scan(rawget(_G, "Minimap"), 0)
+  MM.gameCoords = (MM.gameCoords or 0) + seen
 end
 -- the mouse wheel zooms the map
 function MM.wheel()
