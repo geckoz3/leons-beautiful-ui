@@ -1228,6 +1228,70 @@ ReputationFrame.Header = CreateFrame('Frame', nil, ReputationFrame); ReputationF
 r = lua(L44, "return CharacterStatsPane.Header:GetAlpha(), PaperDollFrame:GetAlpha(), ReputationFrame.Header:GetAlpha(), ReputationFrame.Bg:GetAlpha(), NS.lastError", ns44)
 check("(1.30.3) the Character tab's stats pane is left alone, and a pane's frames (only its pictures) never fade", r == (1, 1, 1, 0, None), r)
 
+# ---------------------------------------------------------------- 45. 1.31: the quest tracker by zone
+QUESTLOG = """__ql = {
+  {'Elwynn Forest', nil, nil, true}, {'A Threat Within', 2, nil, false, false, 1, nil, 783}, {'Wolves Across the Border', 6, nil, false, false, nil, nil, 33},
+  {'Westfall', nil, nil, true}, {'The Defias Brotherhood', 18, nil, false, false, nil, nil, 65}, {'Westfall Stew', 15, nil, false, false, nil, nil, 36},
+  {'Duskwood', nil, nil, true}, {'The Legend of Stalvan', 25, nil, false, false, nil, nil, 67},
+}
+__steps = {[3] = {{'Diseased Young Wolf slain: 3/8', 'monster', false}}, [5] = {{'Defias Messenger slain: 0/1', 'monster', false}},
+  [6] = {{'Stringy Vulture Meat: 3/3', 'item', true}, {'Goretusk Snout: 1/3', 'item', false}}, [8] = {{'Talk to Clerk Daltry', 'event', false}}}
+function GetNumQuestLogEntries() return #__ql, 5 end
+function GetQuestLogTitle(i) return unpack(__ql[i] or {}) end
+function GetNumQuestLeaderBoards(i) return __steps[i] and #__steps[i] or 0 end
+function GetQuestLogLeaderBoard(j, i) return unpack(__steps[i][j]) end
+function GetRealZoneText() return 'Elwynn Forest' end
+function GetQuestLink(id) return '|cffffff00|Hquest:' .. id .. '|h[q]|h|r' end
+__links = {}; function ChatEdit_InsertLink(l) table.insert(__links, l) end
+__opened = {}; function QuestLog_OpenToQuest(i) table.insert(__opened, i) end"""
+L45, ns45 = boot(saved="{schema = 2, setupDone = true}", before=QUESTLOG)
+def qrows(Lr, nsr):
+    return lua(Lr, """local out = {}; for i = 1, NS.quests.shownRows do local r = NS.quests.rows[i]
+  local t = r.t:GetText() or ''; if r.kind == 'quest' then t = r.lvl:GetText() .. ' ' .. t end
+  if (r.right:GetText() or '') ~= '' then t = t .. ' [' .. r.right:GetText() .. ']' end
+  table.insert(out, r.kind .. ':' .. t) end return table.concat(out, ' | ')""", nsr)
+r = lua(L45, """local Q = NS.quests; return Q.mode, Q.src, ObjectiveTrackerFrame:GetParent() == NS.hidden, Q.list.points[1][2] == Q.spot, Q.card:GetParent() == Q.list, NS.lastError""", ns45)
+check("(1.31) Group by zone: our own list from the quest log at the tracker's spot, on its card; the game's tracker hidden", r == ("ours", "GetQuestLogTitle", True, True, True, None), r)
+r = qrows(L45, ns45)
+check("(1.31) the zone you're in is open, the others folded; the quest ready to hand in first, marked Turn in; steps with their counts",
+      r == "zone:-  ELWYNN FOREST [2] | quest:2 A Threat Within [Turn in] | quest:6 Wolves Across the Border | step:Diseased Young Wolf slain [3/8] | zone:+  WESTFALL [2] | zone:+  DUSKWOOD [1]", r)
+r = lua(L45, """local Q = NS.quests; local c = {}
+for i = 1, Q.shownRows do local r = Q.rows[i]; if r.kind == 'quest' then local k = rawget(r.lvl, 'color'); table.insert(c, string.format('%.2f,%.2f,%.2f', k[1], k[2], k[3])) end end
+local z = Q.rows[5]; local dots = 0; for _, t in ipairs(z.dots) do if t:IsShown() then dots = dots + 1 end end
+return table.concat(c, ' '), dots, z.dots[1].rgba[1], z.dots[2].rgba[1]""", ns45)
+check("(1.31) level colours for a level 60: both Elwynn quests grey; a folded zone keeps a dot per quest in its level's colour", r == ("0.62,0.62,0.62 0.62,0.62,0.62", 2, 0.62, 0.62), r)
+r = lua(L45, """__units.player.level = 16; local Q = NS.quests; Q.fold = {}; Q.draw(); local z = Q.rows[5]; local a = rawget(Q.rows[2].lvl, 'color')[1]
+return a, z.dots[1].rgba[1], z.dots[1].rgba[2], z.dots[2].rgba[2]""", ns45)
+check("(1.31) at level 16: a level 2 quest is grey, a level 18 quest yellow, a level 15 quest yellow", r == (0.62, 1, 0.82, 0.82), r)
+r = lua(L45, """local Q = NS.quests; Q.click(Q.rows[5]); local a = Q.rows[5].t:GetText(); Q.click(Q.rows[1])
+local out = {}; for i = 1, Q.shownRows do table.insert(out, Q.rows[i].kind) end return a, table.concat(out, ',')""", ns45)
+check("(1.31) clicking a zone opens it; clicking the open one folds it", r == ("-  WESTFALL", "zone,zone,quest,step,quest,step,step,zone"), r)
+r = qrows(L45, ns45)
+check("(1.31) Westfall open: the finished step ticked and dimmed, the one under way with its count",
+      r == "zone:+  ELWYNN FOREST [2] | zone:-  WESTFALL [2] | quest:18 The Defias Brotherhood | step:Defias Messenger slain [0/1] | quest:15 Westfall Stew | step:Stringy Vulture Meat [3/3] | step:Goretusk Snout [1/3] | zone:+  DUSKWOOD [1]", r)
+r = lua(L45, """local Q = NS.quests; local done, part = Q.rows[6], Q.rows[7]
+return done.tick:IsShown(), done.box:IsShown(), rawget(done.t, 'color')[4] < 1, part.bar:IsShown(), part.box:IsShown()""", ns45)
+check("(1.31) a finished step: tick, dimmed; a step under way: an empty box and a thin bar", r == (True, False, True, True, True), r)
+r = lua(L45, """NS.set('questtracker', 'steps', 'hide'); local Q = NS.quests; local n = Q.shownRows; NS.set('questtracker', 'steps', 'dim')
+NS.set('questtracker', 'levels', false); local a = rawget(Q.rows[3].lvl, 'color')[1]; NS.set('questtracker', 'levels', true)
+return n, Q.shownRows, a == NS.kit.C.mute[1]""", ns45)
+check("(1.31) Finished steps: Hide leaves the done step out; Level colours off greys the levels", r == (7, 8, True), r)
+r = lua(L45, """local Q = NS.quests; Q.click(Q.rows[3]); __shift = true; Q.click(Q.rows[3]); __shift = false
+return __opened[1], __links[1]""", ns45)
+check("(1.31) clicking a quest opens it in the quest log; shift-click links it in chat", r == (5, "|cffffff00|Hquest:65|h[q]|h|r"), r)
+r = lua(L45, """__fire('ZONE_CHANGED_NEW_AREA'); local Q = NS.quests; return Q.rows[1].t:GetText(), Q.rows[Q.shownRows].kind""", ns45)
+check("(1.31) entering a new zone goes back to only the zone you're in open", r == ("-  ELWYNN FOREST", "zone"), r)
+r = lua(L45, """__fire('PLAYER_REGEN_DISABLED'); local a = NS.quests.list:GetAlpha(); __fire('PLAYER_REGEN_ENABLED'); return a, NS.quests.list:GetAlpha(), NS.mover.realOf(NS.mover.byId.quests)[1] == NS.quests.list""", ns45)
+check("(1.31) in a fight the list fades, back after; move-frames mode fades the list behind its preview", r == (0.3, 1, True), r)
+r = lua(L45, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'questtracker' then return c.status, c.detail end end", ns45)
+check("(1.31) the self-check passes and says the list is ours, from which calls", r[0] == "pass" and "by zone" in r[1] and "GetQuestLogTitle" in r[1], r)
+L45b, ns45b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {questtracker = {grouped = false}}, pos = {}}}}", before=QUESTLOG)
+r = lua(L45b, "return NS.quests.mode, ObjectiveTrackerFrame:GetParent() == NS.hidden, ObjectiveTrackerFrame.points[1][2] == NS.quests.spot", ns45b)
+check("(1.31) Group by zone off: the game's tracker on its card, as before", r == ("game", False, True), r)
+r = lua(L22, "return NS.quests.mode, NS.quests.src", ns22)
+check("(1.31) a client without a quest log to read keeps the game's tracker", r == ("game", False), r)
+check("no errors from the quest tracker by zone", ns45.lastError is None and ns45b.lastError is None, (ns45.lastError, ns45b.lastError))
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

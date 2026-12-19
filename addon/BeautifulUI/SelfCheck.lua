@@ -331,8 +331,17 @@ end)
 add("questtracker", "Quest tracker", function()
   need(NS.quests and NS.quests.on, "the quest tracker is off")
   local Q = NS.quests
-  local p1, rel = Q.frame:GetPoint(1)
-  return "pass", string.format("tracker: %s; art faded: %s; at our spot: %s; card: %s",
+  local p1, rel = Q.shown():GetPoint(1)
+  local mode = "the game's tracker"
+  -- (1.31) our list by zone: which calls read the quest log, how many zones and rows it drew, and how a click opens a quest
+  if Q.mode == "ours" then
+    local zones, quests = 0, 0
+    for _, z in ipairs(Q.read() or {}) do zones = zones + 1; quests = quests + #z.quests end
+    mode = string.format("by zone (from %s: %d zones, %d quests, %d rows; opens with %s)", tostring(Q.src), zones, quests, Q.shownRows or 0,
+      rawget(_G, "QuestLog_OpenToQuest") and "QuestLog_OpenToQuest" or rawget(_G, "QuestLogFrame") and "QuestLogFrame"
+      or rawget(_G, "QuestMapFrame_OpenToQuestDetails") and "QuestMapFrame" or rawget(_G, "ToggleQuestLog") and "ToggleQuestLog" or "nothing found")
+  elseif NS.get("questtracker", "grouped") then mode = "the game's tracker (no quest log this client lets us read)" end
+  return "pass", string.format("%s; tracker: %s; art faded: %s; at our spot: %s; card: %s", mode,
     tostring(Q.name), NS.hiddenBits["quest:NineSlice"] and "border" or "no border found", tostring(rel == Q.spot), Q.card and "yes" or "no")
 end)
 add("reminders", "Buff reminders", function()

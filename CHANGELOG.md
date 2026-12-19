@@ -3,6 +3,21 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.31.0 (2026-12-19)
+
+The quest tracker by zone, board 7 of the redesign (round 2). Reload UI is enough.
+
+- **Quest tracker > Group by zone** (new, on): your quests sit under their zone's header. The zone you're in is open
+  and the others are folded, with a dot per quest in its level's colour; click a zone to open or fold it. Entering a
+  new zone folds the others again. Quests ready to hand in come first, marked Turn in.
+- **Quest tracker > Level colours** (new, on): each quest's level sits before its name in the game's difficulty
+  colours: red too hard, orange hard, yellow even, green easy, grey no experience.
+- **Quest tracker > Finished steps** (new, Dim): steps you've done are ticked and dimmed so the open ones lead, or
+  left out with Hide. A step under way (1/3) has a thin bar under it.
+- **Quest tracker > clicks**: click a quest to open it in the quest log; shift-click links it in chat.
+- Turn Group by zone off (then Reload UI) for the game's own tracker on the card, as before. A client whose quest log
+  can't be read keeps the game's tracker, and the self-check says so.
+
 ## 1.30.3 (2026-12-19)
 
 - **Fixed:** the character window's restyle (1.30.1) could fade whole parts of a pane, not just its borders, and it
