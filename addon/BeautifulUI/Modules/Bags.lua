@@ -1013,6 +1013,32 @@ function B.sideSync(w)
     r:SetAlpha((n == 0 and not on) and 0.45 or 1)
   end
 end
+-- moving the bag window: by dragging it anywhere but its slots, out of a fight, while unlocked
+B.LOCK_ICON = {"Interface\\Buttons\\LockButton-Locked-Up", "Interface\\Buttons\\LockButton-Unlocked-Up"}
+function B.locked() return NS.DB().bagLock == true end
+function B.setLocked(on)
+  NS.DB().bagLock = on and true or nil
+  if B.win.bags then B.lockSync(B.win.bags) end
+end
+function B.lockSync(w)
+  local on = B.locked()
+  w.lock.icon:SetTexture(on and B.LOCK_ICON[1] or B.LOCK_ICON[2])
+  w.lock.tip = on and L["Locked: click to unlock, then drag the window to move it."] or L["Unlocked: drag the window to move it. Click to lock it in place."]
+end
+function B.dragStart()
+  if B.locked() or not B.spot or NS.V(InCombatLockdown) then return end
+  B.spot:SetMovable(true)
+  if B.spot.SetClampedToScreen then B.spot:SetClampedToScreen(true) end
+  B.spot:StartMoving()
+  B.dragging = true
+end
+function B.dragStop()
+  if not B.dragging then return end
+  B.dragging = nil
+  B.spot:StopMovingOrSizing()
+  local x, y = NS.mover.centreOf(B.spot)
+  NS.mover.save("bags", x, y, true)
+end
 -- one of our two windows: "bags" or "bank"
 function B.build(kind)
   local K = NS.kit
@@ -1041,6 +1067,19 @@ function B.build(kind)
   end)
   w.who:SetPoint("TOPRIGHT", w.close, "TOPLEFT", -6, 0)
   w.who.tip = L["Look at another character's bags and bank."]
+  -- the bag window moves by dragging it, unless locked (the padlock); the bank follows it
+  if kind == "bags" then
+    w.lock = K.button(w, "", 22, 22)
+    w.lock:SetPoint("TOPRIGHT", w.who, "TOPLEFT", -6, 0)
+    w.lock.icon = w.lock:CreateTexture(nil, "OVERLAY")
+    w.lock.icon:SetSize(14, 14)
+    w.lock.icon:SetPoint("CENTER")
+    w.lock:SetScript("OnClick", function() B.setLocked(not B.locked()) end)
+    w:RegisterForDrag("LeftButton")
+    w:SetScript("OnDragStart", function() B.dragStart() end)
+    w:SetScript("OnDragStop", function() B.dragStop() end)
+    B.lockSync(w)
+  end
   -- row two: search, the view switch, Sort (and Bank in the bags window)
   w.search = K.edit(w, 160)
   w.search:SetPoint("TOPLEFT", B.PAD, -38)

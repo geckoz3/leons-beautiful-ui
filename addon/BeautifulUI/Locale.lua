@@ -508,6 +508,8 @@ local T = {
   ["%s  %d/%d"] = "%s  %d/%d",
   ["Reagent bag"] = "Reagent bag",
   ["Keyring"] = "Keyring",
+  ["Locked: click to unlock, then drag the window to move it."] = "Locked: click to unlock, then drag the window to move it.",
+  ["Unlocked: drag the window to move it. Click to lock it in place."] = "Unlocked: drag the window to move it. Click to lock it in place.",
   ["Bag %d"] = "Bag %d",
   ["Grey items show faded and colourless, so what's left to sell stands out."] = "Grey items show faded and colourless, so what's left to sell stands out.",
   ["Its own spot"] = "Its own spot",
@@ -689,7 +691,7 @@ T.GUIDE = {
   }},
   {"Bags", "Beautiful UI's own bag window in place of the game's (Bags page, /bui bags).", {
     {"Sidebar", "On the left of the bag and bank windows. View: sections (new items, gear, consumables, trade goods, quest items, junk, other and the keyring at the bottom, each folding when you click its title) or every slot in one big grid. In one grid each bag has its own title with its used and total slots. Show: all items, or one section alone, each with how many you have."},
-    {"Header", "Search by name, kind or quality; Sort (the game tidies your bags); your equipped bags (hover one to light its slots); how many slots are free, with the reagent bag apart."},
+    {"Header", "Search by name, kind or quality; Sort (the game tidies your bags); your equipped bags (hover one to light its slots); how many slots are free, with the reagent bag apart. Drag the window to move it any time (the bank follows); the padlock locks it in place."},
     {"Slots", "Item level on gear, a green arrow on gear better than what you wear, each slot edged in its quality colour, grey junk faded. New items have their own section."},
     {"Gold and junk", "Your gold (hover it for every character's), what your junk is worth, the currencies you show on your backpack, and Sell junk at a merchant."},
     {"Bank", "The bank in a window of the same kind beside your bags: live at a banker, and as you last left it anywhere else (the Bank button)."},
