@@ -110,6 +110,19 @@ function R.missing()
   while #out > R.MAX do table.remove(out) end
   return out
 end
+-- in move-frames mode with nothing missing: every reminder that's on for your class, as if it were missing
+function R.samples()
+  local out = {}
+  local _, token = NS.V(UnitClass, "player")
+  if NS.get("reminders", "class") then
+    for _, g in ipairs(R.CLASS[token or ""] or {}) do table.insert(out, {g[1], R.spellIcon(g[2][1])}) end
+  end
+  if NS.get("reminders", "weapon") and R.WEAPON[token or ""] then table.insert(out, {L["A weapon buff"], R.WEAPON_ICON}) end
+  if NS.get("reminders", "food") then table.insert(out, {L["Well Fed"], R.FOOD_ICON}) end
+  while #out > R.MAX do table.remove(out) end
+  if #out == 0 then out = {{L["Buff reminders"], R.FOOD_ICON}} end
+  return out
+end
 function R.icon(i)
   local f = R.icons[i]
   if f then return f end
@@ -131,7 +144,7 @@ function R.update()
   if not R.on then return end
   local list = {}
   if not NS.LK.inCombat() and not R.fighting and R.wanted() and not (NS.V(UnitIsDeadOrGhost, "player")) then list = R.missing() end
-  if NS.mover and NS.mover.on and #list == 0 then list = {{L["Buff reminders"], R.FOOD_ICON}} end
+  if NS.mover and NS.mover.on and #list == 0 then list = R.samples() end
   local size = R.SIZE[NS.get("reminders", "size")] or R.SIZE.M
   local w = #list * (size + 48) - 48
   for i, m in ipairs(list) do
