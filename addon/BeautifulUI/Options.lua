@@ -59,6 +59,7 @@ O.NOTES = {
   ["Layout"] = "Pick a layout, then fine-tune it in move-frames mode.",
   ["Modules"] = "What Beautiful UI draws. Turning one on or off applies after Reload UI, and the game's own frame comes back when it's off.",
   ["Look"] = "Shared by every part of Beautiful UI.",
+  ["Example"] = "Your Edges, Font, Bars, Cards and Depth on a sample, before Reload UI puts them on your frames. The theme's colours come with the reload.",
   ["Frames"] = "Your player, target, target-of-target, focus and pet frames.",
   ["Party"] = "Your group's frames: one block you move as one in move-frames mode.",
   ["Health and range"] = "What each party and raid member's bars show.",
@@ -358,11 +359,69 @@ end, function()
 end)
 
 -- ---------------------------------------------------------------- Look
+-- (1.30) Example: a sample drawn with the Look choices you've picked, before Reload UI puts them on your frames. The
+-- kit's edges, depth and cards are switched to the choices while the sample is drawn, then back; the theme's colours
+-- come with the reload. The sample sits on a patch of warm ground, so the glass and shadows show as they will in game.
+O.PREVIEW_H = 250
+function O.lookPreview(c, y, w)
+  local SK, K = NS.skin, NS.kit
+  if O.lookBox then O.lookBox:Hide() end
+  O.lookArgs = {c, y, w}
+  local keep = {SK.square, SK.depth, SK.glassOn}
+  SK.square = NS.get("look", "edges") == "square"
+  SK.depth = NS.depth()
+  SK.glassOn = NS.glass()
+  local ok, err = pcall(function()
+    local box = CreateFrame("Frame", nil, c)
+    box:SetPoint("TOPLEFT", 14, y); box:SetSize(w, O.PREVIEW_H)
+    O.lookBox = box
+    local ground = SK.wash(box, "BACKGROUND", -8)
+    ground:SetAllPoints()
+    SK.grad(ground, "VERTICAL", {0.36, 0.17, 0.09, 1}, {0.62, 0.34, 0.18, 1})
+    -- a unit frame: header, health and power
+    local f = CreateFrame("Frame", nil, box)
+    f:SetSize(220, 52); f:SetPoint("TOPLEFT", 18, -22)
+    K.dress(f, K.C.card, 0.92, K.C.edge, 8); SK.lift(f, 8, true)
+    local font = NS.get("look", "font") == "game" and NS.font() or K.BOLD
+    local nm = NS.unitText(f, 12, true); nm:SetFont(font, 12, "OUTLINE"); nm:SetPoint("TOPLEFT", 6, -5); nm:SetText("60  " .. (NS.V(UnitName, "player") or "Armageddon"))
+    local hp = NS.makeBar(f); hp:SetPoint("TOPLEFT", 4, -20); hp:SetPoint("TOPRIGHT", -4, -20); hp:SetHeight(20)
+    local cr, cg, cb = 0.96, 0.55, 0.73
+    if NS.uf and NS.uf.colour then cr, cg, cb = NS.uf.colour("player") end
+    hp:PaintSoft(cr, cg, cb); hp:SetValue(0.82)
+    local ht = NS.unitText(f, 11); ht:SetFont(NS.font(), 11, "OUTLINE"); ht:SetPoint("RIGHT", hp, "RIGHT", -6, 0); ht:SetText("4,690 · 82%")
+    local pw = NS.makeBar(f); pw:SetPoint("TOPLEFT", hp, "BOTTOMLEFT", 0, -2); pw:SetPoint("TOPRIGHT", hp, "BOTTOMRIGHT", 0, -2); pw:SetHeight(6)
+    pw:Paint(0.25, 0.5, 0.95); pw:SetValue(0.6)
+    -- action buttons
+    local icons = {"Spell_Holy_HolyBolt", "Spell_Holy_SealOfMight", "Ability_ThunderBolt", "Spell_Holy_DivineIntervention", "INV_Shield_06"}
+    for i, ic in ipairs(icons) do
+      local b = CreateFrame("Frame", nil, box)
+      b:SetSize(34, 34); b:SetPoint("TOPLEFT", 18 + (i - 1) * 40, -96)
+      K.dress(b, K.C.card, 0.92, K.C.edge, 4); SK.lift(b, 4, true)
+      local t = b:CreateTexture(nil, "ARTWORK"); t:SetPoint("TOPLEFT", 2, -2); t:SetPoint("BOTTOMRIGHT", -2, 2)
+      t:SetTexCoord(0.08, 0.92, 0.08, 0.92); t:SetTexture("Interface\\Icons\\" .. ic)
+    end
+    -- a card with a header, like the quest tracker
+    local q = CreateFrame("Frame", nil, box)
+    q:SetSize(220, 84); q:SetPoint("TOPLEFT", 18, -146)
+    K.dress(q, K.C.card, 0.82, K.C.edge, 8); SK.lift(q, 8, true); SK.header(q, 26, K.C.line, 8)
+    local qt = K.text(q, 12, K.C.line, K.BOLD); qt:SetPoint("TOPLEFT", 10, -8); qt:SetText(L["Quests"])
+    local qc = NS.unitText(q, 11); qc:SetPoint("TOPRIGHT", -10, -8); qc:SetText("37/40")
+    local q1 = K.text(q, 11, K.C.gold, font); q1:SetPoint("TOPLEFT", 10, -34); q1:SetText("[60] Mantles of the Dawn")
+    local q2 = K.text(q, 11, K.C.mute, NS.font()); q2:SetPoint("TOPLEFT", 16, -52); q2:SetText("- 0/10 Argent Dawn Valor Token")
+  end)
+  SK.square, SK.depth, SK.glassOn = keep[1], keep[2], keep[3]
+  if not ok then NS.lastError = tostring(err) end
+  return y - O.PREVIEW_H - 8
+end
 UI.addPage("look", L["Look"], function(pf, K)
-  O.cardsPage(pf, K, {{"Look", defsOf("look")}})
+  O.cardsPage(pf, K, {{"Look", defsOf("look")},
+    {"Example", nil, noReset = true, build = function(c, K2, y, w) return O.lookPreview(c, y, w) end}})
 end, function() O.syncControls() end)
 NS.on("BUI_SET", function(mod, key)
   if mod == "look" and (key == "artLevel" or key == "artPick") and NS.skin.drawArt then NS.skin.drawArt() end
+  if mod == "look" and O.lookArgs and (key == "edges" or key == "font" or key == "bars" or key == "cards" or key == "depth") then
+    O.lookPreview(O.lookArgs[1], O.lookArgs[2], O.lookArgs[3])
+  end
 end)
 
 -- ---------------------------------------------------------------- Unit frames, Minimap and info bar
