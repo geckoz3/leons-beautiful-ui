@@ -29,7 +29,7 @@ B.TEMPLATE = "ContainerFrameItemButtonTemplate"
 B.BANK_TEMPLATE = "BankItemButtonGenericTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 B.SECTIONS = {{"new", "New items"}, {"gear", "Gear"}, {"consumable", "Consumables"}, {"trade", "Trade goods"},
-  {"quest", "Quest items"}, {"junk", "Junk"}, {"other", "Other"}}
+  {"quest", "Quest items"}, {"key", "Keyring"}, {"junk", "Junk"}, {"other", "Other"}}
 B.LABEL = {}
 for _, s in ipairs(B.SECTIONS) do B.LABEL[s[1]] = s[2] end
 -- where gear goes on you (inventory slot numbers), for the upgrade arrow
@@ -61,6 +61,25 @@ function B.bagEnum()
   local bi = type(E) == "table" and rawget(E, "BagIndex")
   return type(bi) == "table" and bi or nil
 end
+-- the keyring: its own bag id (Enum.BagIndex.Keyring, else the game's KEYRING_CONTAINER, else -2), shown in the bag
+-- window as its own section; nil when this character has no keyring slots
+function B.keyId()
+  local bi = B.bagEnum()
+  local k = bi and rawget(bi, "Keyring")
+  if type(k) == "number" then return k end
+  return tonumber(rawget(_G, "KEYRING_CONTAINER")) or -2
+end
+function B.keyring()
+  local k = B.keyId()
+  return B.numSlots(k) > 0 and k or nil
+end
+-- your bags and, after them, the keyring
+function B.withKeys()
+  local o = B.bagList()
+  local k = B.keyring()
+  if k then o[#o + 1] = k end
+  return o
+end
 function B.reagentBag()
   local bi = B.bagEnum()
   local r = bi and rawget(bi, "ReagentBag")
@@ -84,7 +103,7 @@ function B.bankList()
     end
     if next(want) then
       for b = 1, 20 do
-        local s = b ~= rb and NS.V(toInv, b)
+        local s = b ~= rb and b ~= B.keyId() and NS.V(toInv, b)
         if type(s) == "number" and want[s] then o[#o + 1] = b end
       end
       if #o > 1 then B.bankHow = "the bank's bag slots"; return o end
@@ -94,7 +113,7 @@ function B.bankList()
   if bi then
     for i = 1, n do
       local b = rawget(bi, "BankBag_" .. i)
-      if type(b) == "number" and b ~= rb then o[#o + 1] = b end
+      if type(b) == "number" and b ~= rb and b ~= B.keyId() then o[#o + 1] = b end
     end
     if #o > 1 then B.bankHow = "Enum.BagIndex"; return o end
   end
@@ -150,6 +169,7 @@ function B.read(bag, slot)
 end
 -- which section an item goes in
 function B.kind(it)
+  if it.keyring or it.class == 13 then return "key" end
   if it.new then return "new" end
   if it.quality == 0 and not it.quest then return "junk" end
   if it.quest or it.class == 12 then return "quest" end
@@ -248,7 +268,7 @@ function B.snap(which)
   local e, key = B.store()
   if not e then return end
   local out = {}
-  for _, bag in ipairs(which == "bank" and B.bankList() or B.bagList()) do
+  for _, bag in ipairs(which == "bank" and B.bankList() or B.withKeys()) do
     local n = B.numSlots(bag)
     local t = {size = n}
     for slot = 1, n do
@@ -558,14 +578,20 @@ end
 -- ---------------------------------------------------------------- what a window shows
 -- live: your own bags (or the bank while you're at it); else what was remembered
 function B.entries(w)
-  local list = w.kind == "bank" and B.bankList() or B.bagList()
+  local list = w.kind == "bank" and B.bankList() or B.withKeys()
+  local kid = B.keyId()
   local out = {}
   if w.live then
     for _, bag in ipairs(list) do
-      for slot = 1, B.numSlots(bag) do table.insert(out, {bag = bag, slot = slot, it = B.read(bag, slot)}) end
+      for slot = 1, B.numSlots(bag) do
+        local it = B.read(bag, slot)
+        if it and bag == kid then it.keyring = true end
+        table.insert(out, {bag = bag, slot = slot, it = it})
+      end
     end
     return out
   end
+  if w.kind ~= "bank" and list[#list] ~= kid then list[#list + 1] = kid end
   local e = B.inv()[rawget(w, "char") or B.me() or ""]
   local data = type(e) == "table" and e[w.kind] or nil
   if type(data) ~= "table" then return out, true end
@@ -575,6 +601,7 @@ function B.entries(w)
       for slot = 1, tonumber(t.size) or 0 do
         local v = t[slot]
         local it = type(v) == "table" and B.describe({link = v[1], count = tonumber(v[2]) or 1}) or nil
+        if it and bag == kid then it.keyring = true end
         table.insert(out, {bag = bag, slot = slot, it = it})
       end
     end
@@ -724,6 +751,7 @@ function B.draw(w)
         local k = B.kind(e.it)
         by[k] = by[k] or {}
         table.insert(by[k], e)
+      elseif e.bag == B.keyId() then -- an empty keyring slot: only keys go there
       elseif e.bag == rb then table.insert(reag, e)
       else table.insert(empty, e) end
     end
@@ -804,6 +832,7 @@ function B.bagName(bag, w)
   if bag == 0 then return L["Backpack"] end
   if bag == -1 then return L["Bank"] end
   if bag == B.reagentBag() then return L["Reagent bag"] end
+  if bag == B.keyId() then return L["Keyring"] end
   if w and w.live then
     local name = NS.V(fn("Container", "GetBagName"), bag)
     if type(name) == "string" and name ~= "" then return name end
