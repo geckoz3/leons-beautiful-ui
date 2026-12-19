@@ -3,6 +3,11 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.22.0 (2026-12-19)
+
+- **Bags, moving**: drag the bag window to move it, any time out of a fight; the bank window follows it. A padlock in
+  the header locks it in place (click again to unlock). Its place is saved like move-frames mode's. Reload UI is enough.
+
 ## 1.21.0 (2026-12-19)
 
 Depth: gradients and shadows across every frame (board 6 of the redesign, everything on it). Reload UI is enough, no
