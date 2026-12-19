@@ -125,7 +125,7 @@ function UF.healthText(fs, unit, mode)
       local ab = rawget(_G, "AbbreviateLargeNumbers") or rawget(_G, "AbbreviateNumbers")
       local pf = rawget(_G, "UnitHealthPercent")
       local curve = rawget(_G, "CurveConstants") and CurveConstants.ScaleTo100
-      if mode == "percent" then
+      if mode == "percent" or mode == "missing" then
         if pf and curve then fs:SetFormattedText("%.0f%%", pf(unit, true, curve)) else fs:SetText("") end
       elseif mode == "value" or not (pf and curve) then
         fs:SetFormattedText("%s", ab and ab(cur) or cur)
@@ -138,6 +138,7 @@ function UF.healthText(fs, unit, mode)
   local pct = max > 0 and math.floor(cur / max * 100 + 0.5) or 0
   if mode == "value" then fs:SetText(short(cur))
   elseif mode == "percent" then fs:SetText(pct .. "%")
+  elseif mode == "missing" then fs:SetText(cur < max and ("-" .. short(max - cur)) or "")
   else fs:SetText(short(cur) .. "  |cffaaaaaa" .. pct .. "%|r") end
 end
 
@@ -178,6 +179,9 @@ function UF.button(unit, id, parent)
   f.strip:SetColorTexture(1, 1, 1, 1); f.strip:SetWidth(3); f.strip:Hide()
   f.port, f.portKind, f.side = false, false, "left"
   f.header = function() return false end
+  -- (1.15) the role tag (party and raid) and the alert edge
+  f.role = NS.unitText(f.over, 9, true); f.role:Hide()
+  f.roles, f.alerts, f.alertKind = false, true, false
   f.portrait = function() return "off" end
   f.style = function() return NS.get("unitframes", "style") end
   f:SetScript("OnEnter", function(self)
@@ -189,7 +193,7 @@ function UF.button(unit, id, parent)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
   for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED"}) do
+      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_THREAT_SITUATION_UPDATE"}) do
     if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
   end
   f:SetScript("OnShow", function(self) UF.update(self) end)
@@ -266,6 +270,7 @@ function UF.layout(f)
     f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0); f.htext:SetWidth(bw * 0.45)
     f.htext:SetShown(big)
     f.strip:ClearAllPoints(); f.strip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0); f.strip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
+    f.role:ClearAllPoints(); f.role:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", -3, -2)
     if f.afterLayout then f.afterLayout(f) end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
@@ -368,6 +373,8 @@ function UF.update(f)
   UF.healthText(f.htext, unit, f.hmode())
   if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
   if f.auraRow then UF.auraUpdate(f) end
+  UF.alert(f)
+  if f.roles then UF.roleUpdate(f) end
   if f.power:IsShown() then
     local pr, pg, pb = UF.powerColour(unit)
     f.power:Paint(pr, pg, pb)
@@ -377,7 +384,8 @@ function UF.update(f)
   end
 end
 function UF.onEvent(f, e, u)
-  if e == "UNIT_AURA" then if f.auraRow then UF.auraUpdate(f) end
+  if e == "UNIT_AURA" then if f.auraRow then UF.auraUpdate(f) end; UF.alert(f)
+  elseif e == "UNIT_THREAT_SITUATION_UPDATE" then UF.alert(f)
   elseif e == "UNIT_PORTRAIT_UPDATE" or e == "UNIT_MODEL_CHANGED" then if f.port then UF.portraitUpdate(f) end
   elseif e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
     local max, cur = NS.raw(UnitHealthMax, f.unit), NS.raw(UnitHealth, f.unit)
@@ -393,6 +401,33 @@ function UF.onEvent(f, e, u)
   else UF.update(f) end
 end
 function UF.updateAll() for _, f in pairs(UF.frames) do UF.update(f) end end
+
+-- ---------------------------------------------------------------- (1.15) alerts and roles
+-- the frame's edge: red while the unit has the enemy's attention (threat 2 or 3), else the colour of a debuff you can
+-- remove, else the slate edge. Threat the game hides counts as none.
+function UF.alertKind(unit)
+  local t = NS.V(UnitThreatSituation, unit)
+  if type(t) == "number" and t >= 2 then return "aggro" end
+  local a = UF.readAura(unit, 1, "HARMFUL|RAID")
+  if a and a.kind ~= nil and not NS.issecret(a.kind) and UF.DEBUFF_COLOUR[a.kind] then return a.kind end
+  return false
+end
+function UF.alert(f)
+  if not f.edge then return end
+  local k = false
+  if f.alerts and NS.get("unitframes", "alerts") and NS.V(UnitExists, f.unit) then k = UF.alertKind(f.unit) end
+  if k == f.alertKind then return end
+  f.alertKind = k
+  local c = NS.kit.C.edge
+  if k == "aggro" then c = {0.95, 0.25, 0.25} elseif k then c = UF.DEBUFF_COLOUR[k] end
+  f.edge:SetColorTexture(c[1], c[2], c[3], 1)
+end
+UF.ROLE = {TANK = {"T", {0.62, 0.72, 0.84}}, HEALER = {"H", {0.62, 0.84, 0.66}}}
+function UF.roleUpdate(f)
+  local r = UF.ROLE[NS.V(UnitGroupRolesAssigned, f.unit) or ""]
+  if r then f.role:SetText(r[1]); f.role:SetTextColor(r[2][1], r[2][2], r[2][3]) end
+  f.role:SetShown(r and true or false)
+end
 
 -- ---------------------------------------------------------------- buffs and debuffs (party and raid frames)
 -- UF.auras(f, o) gives a frame a row of aura icons beside it: debuffs first (edged in their kind's colour), then

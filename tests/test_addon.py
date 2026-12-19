@@ -563,27 +563,27 @@ r = lua(L8, """local R = NS.raid; local f = R.frames[1]
 return #R.frames, f:GetAttribute('unit'), f:GetAttribute('*type1'), f:GetParent() == R.holder, __watched[R.frames[40]] == true, __drivers[R.holder], CompactRaidFrameContainer:GetParent() == NS.hidden, CompactRaidFrameManager:GetParent() == UIParent""", ns8)
 check("raid frames: 40 secure buttons in one block, each shown with its member, the block only in a raid; the game's raid frames hidden, its raid tools kept", r == (40, "raid1", "target", True, True, "[group:raid] show; hide", True, True), r)
 r = lua(L8, "local R = NS.raid; return R.holder:GetWidth(), R.holder:GetHeight(), R.frames[1]:GetWidth()", ns8)
-check("medium: eight groups side by side, 748 by 206; each member 90 wide", r == (748, 206, 90), r)
+check("medium: eight groups side by side, 716 by 186; each member 86 wide", r == (716, 186, 86), r)
 L8.execute("""__raid = {{'Leon', 2, 1}, {'Mira', 0, 2}, {'Tobin', 0, 1}}
 __units.raid1 = __units.player; __units.raid2 = __units.party1; __units.raid3 = __units.party2
 __auras.raid2 = __auras.party1; __range.raid1 = true; __range.raid2 = true; __range.raid3 = false""")
 r = lua(L8, """__fire('GROUP_ROSTER_UPDATE'); local F = NS.raid.frames
 return F[1].points[1][4], F[1].points[1][5], F[2].points[1][4], F[2].points[1][5], F[3].points[1][4], F[3].points[1][5]""", ns8)
-check("each member sits in their raid group's column, in roster order (Leon and Tobin in group 1, Mira in group 2)", r == (0, 0, 94, 0, 0, -42), r)
+check("each member sits in their raid group's column, in roster order (Leon and Tobin in group 1, Mira in group 2)", r == (0, 0, 90, 0, 0, -38), r)
 r = lua(L8, "local F = NS.raid.frames; for i = 1, 3 do F[i]:Show() end; return F[1].name:GetText(), F[2].htext:GetText(), F[2].level.shown, F[1].name.points[1][1]", ns8)
 check("names at the top, health text from the party's choice (percent), no level", r == ("Leon", "75%", False, "TOPLEFT"), r)
 r = lua(L8, "local f = NS.raid.frames[2]; NS.uf.auraUpdate(f); local d = f.auraIcons[1]; local p = d.points[1]; return f.auraCount, p[1], p[2] == f.health, d:GetWidth()", ns8)
-check("debuffs inside the frame at the bottom left, small; no buffs on raid frames", r == (1, "BOTTOMLEFT", True, 15), r)
+check("debuffs inside the frame at the bottom left, small; no buffs on raid frames", r == (1, "BOTTOMLEFT", True, 14), r)
 r = lua(L8, "NS.raid.rangeTick(); local F = NS.raid.frames; return F[1]:GetAlpha(), F[3]:GetAlpha()", ns8)
 check("a raid member out of range fades (the party's Fade out of range)", r == (1, 0.45), r)
 r = lua(L8, "NS.set('party', 'healthText', 'none'); local a = NS.raid.frames[2].htext:GetText(); NS.set('party', 'healthText', 'percent'); return a", ns8)
 check("the party's Health text reaches the raid frames at once", r == "", r)
 r = lua(L8, "NS.set('raid', 'grow', 'rows'); local R = NS.raid; local w, h, x, y = R.holder:GetWidth(), R.holder:GetHeight(), R.frames[2].points[1][4], R.frames[2].points[1][5]; NS.set('raid', 'grow', 'columns'); return w, h, x, y", ns8)
-check("Groups: Stacked puts each group in a row (466 by 332), Mira in the second", r == (466, 332, 0, -42), r)
+check("Groups: Stacked puts each group in a row (446 by 300), Mira in the second", r == (446, 300, 0, -38), r)
 r = lua(L8, "NS.set('raid', 'size', 'L'); local w = NS.raid.frames[1]:GetWidth(); NS.set('raid', 'size', 'M'); return w", ns8)
 check("large raid frames are 110 wide", r == 110, r)
 r = lua(L8, "__combat = true; __raid[2][3] = 3; __fire('GROUP_ROSTER_UPDATE'); local x = NS.raid.frames[2].points[1][4]; __combat = false; NS.LK.flush(); return x, NS.raid.frames[2].points[1][4]", ns8)
-check("a roster change in combat moves frames only when the fight ends", r == (94, 188), r)
+check("a roster change in combat moves frames only when the fight ends", r == (90, 180), r)
 r = lua(L8, "NS.applyPreset('classic'); local p = NS.raid.holder.points[1]; NS.applyPreset('compact'); local s = NS.get('raid', 'size'); NS.applyPreset('centred'); return p[1], p[4], p[5], s, NS.mover.byId.raid ~= nil", ns8)
 check("layouts place the raid block (Classic: where the party sits) and Compact makes it small; it moves in move-frames mode", r == ("TOPLEFT", 24, -140, "S", True), r)
 check("no errors from the raid frames", ns8.lastError is None, ns8.lastError)
@@ -990,6 +990,19 @@ check("Bar style: Dark paints the slate over deep red and shows the class strip;
 r = lua(L, """__castUnit, __cast = 'player', {'Holy Light', 'Holy Light', 135920, 1000, 3500}; NS.uf.castEvent(NS.uf.cast, 'UNIT_SPELLCAST_START')
 local c = NS.uf.cast; local a, b, d = c.lat.shown, c.icon.points[1][1], c.bar.points[1][2] == c.icon; __cast = nil; return a, b, d""", ns)
 check("your cast bar has its icon inside at the left and a latency mark at the end", r == (True, "LEFT", True), r)
+r = lua(L, """local f = NS.party.frames.party1
+local strip = f.strip:IsShown(); NS.uf.update(f); local k1 = f.alertKind
+local uts = UnitThreatSituation; UnitThreatSituation = function(u) return u == 'party1' and 3 or nil end
+NS.uf.alert(f); local k2 = f.alertKind; UnitThreatSituation = uts
+NS.set('unitframes', 'alerts', false); local k3 = f.alertKind; NS.set('unitframes', 'alerts', true)
+UnitGroupRolesAssigned = function(u) return u == 'party1' and 'HEALER' or 'NONE' end; NS.uf.update(f)
+local role = f.role.shown and f.role:GetText(); UnitGroupRolesAssigned = nil
+return strip, k1, k2, k3, role""", ns)
+check("(1.15) party frames are Dark by default; the edge shows a debuff you can remove (Mira's magic), red for aggro, nothing with Alerts off; healers get an H",
+      r == (True, "Magic", "aggro", False, "H"), r)
+r = lua(L, """__units.party1.health = 3000; NS.set('party', 'healthText', 'missing'); local f = NS.party.frames.party1; NS.uf.update(f)
+local t = f.htext:GetText(); NS.set('party', 'healthText', 'percent'); return t""", ns)
+check("(1.15) Health text: Missing shows what the member has lost", type(r) == str and r.startswith("-"), r)
 check("no errors from the 1.13 unit frames", ns.lastError is None and lua(L, "return NS.LK.lastError", ns) is None, (ns.lastError, lua(L, "return NS.LK.lastError", ns)))
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon

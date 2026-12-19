@@ -29,6 +29,8 @@ function P.member(unit, id)
   f.showPower = function() return NS.get("party", "power") end
   f.showLevel = function() return false end
   f.hmode = function() return NS.get("party", "healthText") end
+  f.style = function() return NS.get("party", "style") end
+  f.roles = true
   f.lead = f.over:CreateTexture(nil, "OVERLAY")
   f.lead:SetSize(12, 12)
   f.lead:SetPoint("CENTER", f, "TOPLEFT", 6, -1)
@@ -136,9 +138,9 @@ NS.module("party", {name = "Party frames", order = 4, other = {"Raid", "Party"},
 })
 NS.on("BUI_SET", function(mod, key)
   if not P.on then return end
-  if mod == "unitframes" and key == "color" then P.updateAll(); return end
+  if mod == "unitframes" and (key == "color" or key == "alerts") then P.updateAll(); return end
   if mod ~= "party" then return end
-  if key == "size" or key == "grow" or key == "power" then P.layout(); P.updateAll()
+  if key == "size" or key == "grow" or key == "power" or key == "style" then P.layout(); P.updateAll()
   elseif key == "show" then return
   elseif key == "player" then P.setPlayer()
   elseif key == "hideInRaid" then P.setDriver()

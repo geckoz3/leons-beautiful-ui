@@ -508,7 +508,7 @@ function MV.PV.raid(p, e, w, h)
   local s = R.SIZE[NS.get("raid", "size")] or R.SIZE.M
   local rows = NS.get("raid", "grow") == "rows"
   local o = {w = s[1], h = s[2], big = true, raid = true, power = NS.get("party", "power") and true or false,
-    hmode = NS.get("party", "healthText"), dark = NS.get("unitframes", "style") == "dark"}
+    hmode = NS.get("party", "healthText"), dark = NS.get("party", "style") == "dark"}
   for g = 1, MV.GROUPS[MV.group] or R.groups or 8 do
     for k = 1, 5 do
       local x, y = (g - 1) * (s[1] + R.GAP), -(k - 1) * (s[2] + R.GAP)
@@ -626,7 +626,7 @@ function MV.preview(e)
     tostring(NS.get("unitframes", "healthText")), tostring(NS.get("unitframes", "level")), tostring(NS.get("party", "power")),
     tostring(NS.get("party", "healthText")), tostring(NS.get("party", "player")), tostring(NS.get("party", "grow")),
     tostring(NS.get("raid", "grow")), tostring(NS.get("actionbars", "keybinds")), tostring(NS.get("questtracker", "card")),
-    tostring(MV.group), tostring(NS.get("unitframes", "style")), tostring(NS.get("unitframes", "portrait"))}, ":")
+    tostring(MV.group), tostring(NS.get("unitframes", "style")), tostring(NS.get("unitframes", "portrait")), tostring(NS.get("party", "style"))}, ":")
   if b.pv and b.pvSig == sig then return true end
   if b.pv then b.pv:Hide() end
   local p = CreateFrame("Frame", nil, b)

@@ -10,7 +10,7 @@ NS = NS or {}
 local L = NS.L
 local R = {frames = {}, on = false, groups = 8}
 NS.raid = R
-R.SIZE = {S = {72, 32}, M = {90, 38}, L = {110, 44}}
+R.SIZE = {S = {72, 30}, M = {86, 34}, L = {110, 42}}
 R.GAP = 4
 R.MAX = 40
 R.FADE = 0.45
@@ -25,11 +25,12 @@ end
 -- the name at the top, the health text at the bottom right: a raid frame is too narrow for both on one line
 local function afterLayout(f)
   local w = f.dims()
-  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -3); f.name:SetWidth(w - 12)
-  f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, 10, "")
+  local x = NS.get("party", "style") == "dark" and 7 or 4
+  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", x, -3); f.name:SetWidth(w - 12 - x - 10)
+  f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, 10, "OUTLINE")
   f.name:SetJustifyH("LEFT")
   f.htext:ClearAllPoints(); f.htext:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -3, 2); f.htext:SetWidth(w - 8)
-  f.htext:SetFont(NS.font(), 9, "")
+  f.htext:SetFont(NS.font(), 9, "OUTLINE")
 end
 
 function R.member(i)
@@ -38,6 +39,8 @@ function R.member(i)
   f.showPower = function() return NS.get("party", "power") end
   f.showLevel = function() return false end
   f.hmode = function() return NS.get("party", "healthText") end
+  f.style = function() return NS.get("party", "style") end
+  f.roles = true
   f.afterLayout = afterLayout
   NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return "none" end,
     max = 2, side = function() return "inside" end})
@@ -80,11 +83,29 @@ function R.layout()
       else f:SetPoint("TOPLEFT", R.holder, "TOPLEFT", (g - 1) * (w + R.GAP), -(k - 1) * (h + R.GAP)) end
     end
     local G = R.groups
+    R.labelGroups(slot, rows, w, h)
     if rows then R.holder:SetSize(5 * w + 4 * R.GAP, G * h + (G - 1) * R.GAP)
     else R.holder:SetSize(G * w + (G - 1) * R.GAP, 5 * h + 4 * R.GAP) end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
   for _, f in ipairs(R.frames) do NS.uf.layout(f) end
+end
+-- (1.15) a small "Group n" over each column that has someone in it (columns only: stacked rows have no room)
+function R.labelGroups(slot, rows, w, h)
+  R.labels = R.labels or {}
+  local used = {}
+  for _, s in pairs(slot) do used[s[1]] = true end
+  for g = 1, 8 do
+    local t = R.labels[g]
+    if not t then
+      t = NS.unitText(R.holder, 9, true)
+      local m = NS.kit.C.mute; t:SetTextColor(m[1], m[2], m[3])
+      t:SetText(string.format(L["Group %d"], g))
+      R.labels[g] = t
+    end
+    t:ClearAllPoints(); t:SetPoint("BOTTOMLEFT", R.holder, "TOPLEFT", (g - 1) * (w + R.GAP) + 2, 3)
+    t:SetShown((not rows) and used[g] and NS.V(IsInRaid) and true or false)
+  end
 end
 function R.setDriver()
   R.driver = "[group:raid] show; hide"
@@ -139,10 +160,10 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
 })
 NS.on("BUI_SET", function(mod, key)
   if not R.on then return end
-  if mod == "unitframes" and key == "color" then R.updateAll(); return end
+  if mod == "unitframes" and (key == "color" or key == "alerts") then R.updateAll(); return end
   if mod == "raid" then R.layout(); R.updateAll(); return end
   if mod ~= "party" then return end
-  if key == "power" then R.layout(); R.updateAll()
+  if key == "power" or key == "style" then R.layout(); R.updateAll()
   elseif key == "range" then R.setRange()
   elseif key == "healthText" or key == "debuffs" then R.updateAll() end
 end)
