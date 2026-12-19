@@ -20,8 +20,8 @@ MM.DECOR_CLUSTER = {"BorderTop", "ZoneTextButton", "Background"}
 MM.KEEP = {
   {"MiniMapMailFrame", "TOPLEFT"}, {{"MinimapCluster", "IndicatorFrame"}, "TOPLEFT"}, {{"MinimapCluster", "MailFrame"}, "TOPLEFT"},
   {"MiniMapTracking", "TOPRIGHT"}, {{"MinimapCluster", "Tracking"}, "TOPRIGHT"}, {"MiniMapTrackingFrame", "TOPRIGHT"},
-  {"MiniMapBattlefieldFrame", "BOTTOMRIGHT"}, {"QueueStatusButton", "BOTTOMRIGHT"}, {"MiniMapLFGFrame", "BOTTOMRIGHT"},
-  {"GameTimeFrame", "RIGHT"},
+  {"MiniMapBattlefieldFrame", "RIGHT"}, {"QueueStatusButton", "RIGHT"}, {"MiniMapLFGFrame", "RIGHT"},
+  {"GameTimeFrame", "BOTTOMRIGHT"}, -- (1.19) the calendar at the bottom right, the queue buttons at the right
 }
 MM.ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 MM.SQUARE_MASK = "Interface\\Buttons\\WHITE8X8"
@@ -80,6 +80,26 @@ function MM.build()
   b.tip = L["Your addons' minimap buttons"]
   b:SetScript("OnClick", function() MM.flyout() end)
   MM.gatherBtn = b
+  -- (1.19) a button of its own that opens Beautiful UI's settings, as /bui does
+  local o = CreateFrame("Button", "BeautifulUI_MinimapButton", h)
+  o:SetSize(22, 22)
+  o:SetFrameLevel((h:GetFrameLevel() or 1) + 10)
+  K.dress(o, C.card, 0.95, C.edge, 4)
+  o.icon = o:CreateTexture(nil, "ARTWORK")
+  o.icon:SetPoint("TOPLEFT", 3, -3); o.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+  o.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  o.icon:SetTexture("Interface\\Icons\\INV_Misc_Gem_Pearl_04")
+  o:RegisterForClicks("AnyUp")
+  o:SetScript("OnClick", function() if NS.ui then NS.ui.toggle() end end)
+  o:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText(L["Beautiful UI"])
+    GameTooltip:AddLine(L["Click for the settings (/bui)."], 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  o:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  MM.buiBtn = o
   return h
 end
 function MM.apply()
@@ -104,6 +124,9 @@ function MM.apply()
     h.zone:SetWidth(s - 20)
     MM.gatherBtn:ClearAllPoints()
     MM.gatherBtn:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", round and 6 or 8, round and 6 or 8)
+    MM.buiBtn:ClearAllPoints()
+    if NS.get("minimap", "collect") then MM.buiBtn:SetPoint("LEFT", MM.gatherBtn, "RIGHT", 4, 0)
+    else MM.buiBtn:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", round and 6 or 8, round and 6 or 8) end
     for _, k in ipairs(MM.KEEP) do
       local o = find(k[1])
       if type(o) == "table" and o.SetPoint then

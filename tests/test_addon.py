@@ -1016,6 +1016,14 @@ NS.quests.count(); local t = NS.quests.card.count:GetText(); C_QuestLog = old; r
 check("(1.18) the quest tracker's card shows how many quests you have of the most you can hold", r == "37/40", r)
 check("no errors from the 1.13 unit frames", ns.lastError is None and lua(L, "return NS.LK.lastError", ns) is None, (ns.lastError, lua(L, "return NS.LK.lastError", ns)))
 
+# ---------------------------------------------------------------- 31. 1.19: the calendar's corner, the /bui button
+L31, ns31 = boot(saved="{schema = 2, setupDone = true}", before="CreateFrame('Button', 'GameTimeFrame', UIParent)")
+r = lua(L31, """local b = NS.minimap.buiBtn; local p = GameTimeFrame.points[1]
+local shown = NS.ui.frame and NS.ui.frame:IsShown() or false; b.scripts.OnClick(b); local after = NS.ui.frame and NS.ui.frame:IsShown()
+return p[1], p[2] == NS.minimap.holder, b.points[1][2] == NS.minimap.gatherBtn, shown, after""", ns31)
+check("(1.19) the calendar sits at the minimap's bottom right; a button of its own beside the + opens the settings", r == ("BOTTOMRIGHT", True, True, False, True), r)
+check("no errors from the minimap button", ns31.lastError is None, ns31.lastError)
+
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")
 kit_minor = int(re.search(r'MINOR = "LeonKit-1", (\d+)', open(os.path.join(ROOT, "leonkit", "LeonKit.lua"), encoding="utf-8").read()).group(1))
