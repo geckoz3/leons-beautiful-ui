@@ -133,6 +133,106 @@ function R.roster()
   R.updateAll()
 end
 
+-- ---------------------------------------------------------------- (1.36) the raid tools bar
+-- One bar for a group leader's buttons: the eight raid markers (click: on your target; right-click: off it), Ready
+-- check, Pull in 10 (the game's own countdown where it has one, else a countdown in group chat) and Clear marks.
+-- It shows only while you lead or assist a group, and moves in move-frames mode.
+R.MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+R.PULL = 10
+function R.leads()
+  local inG = rawget(_G, "IsInGroup")
+  local grouped = inG and NS.V(inG) or ((NS.V(rawget(_G, "GetNumGroupMembers")) or 0) > 0)
+  if not grouped then return false end
+  return (NS.V(rawget(_G, "UnitIsGroupLeader"), "player") or NS.V(rawget(_G, "UnitIsGroupAssistant"), "player")) and true or false
+end
+function R.toolsWanted() return NS.get("raid", "tools") and R.leads() end
+function R.chat()
+  local inR = rawget(_G, "IsInRaid")
+  return (inR and NS.V(inR)) and "RAID" or "PARTY"
+end
+function R.say(msg)
+  local send = (rawget(_G, "C_ChatInfo") and C_ChatInfo.SendChatMessage) or rawget(_G, "SendChatMessage")
+  if send then pcall(send, msg, R.chat()) end
+end
+-- Pull in 10: the game's countdown if it has one; otherwise 10, then 5 to 1, then Pull!, in group chat. Again cancels.
+function R.pull()
+  local cd = NS.api("PartyInfo", "DoCountdown")
+  if cd then
+    if R.counting then pcall(cd, 0); R.counting = false else pcall(cd, R.PULL); R.counting = true; NS.later(R.PULL, function() R.counting = false end) end
+    return
+  end
+  if R.counting then
+    NS.LK.untick("bui pull"); R.counting = false; R.say(L["Pull cancelled"])
+    if R.tools then R.tools.count:SetText("") end
+    return
+  end
+  R.counting, R.left = true, R.PULL
+  R.say(string.format(L["Pull in %d"], R.PULL))
+  if R.tools then R.tools.count:SetText(tostring(R.PULL)) end
+  NS.LK.tick("bui pull", 1, function()
+    R.left = R.left - 1
+    if R.tools then R.tools.count:SetText(R.left > 0 and tostring(R.left) or "") end
+    if R.left <= 0 then NS.LK.untick("bui pull"); R.counting = false; R.say(L["Pull!"])
+    elseif R.left <= 5 then R.say(tostring(R.left)) end
+  end)
+end
+function R.clearMarks()
+  local set = rawget(_G, "SetRaidTarget")
+  if not set then return end
+  local units = {"target", "player"}
+  local inR = rawget(_G, "IsInRaid") and NS.V(IsInRaid)
+  local n = NS.V(rawget(_G, "GetNumGroupMembers")) or 0
+  for i = 1, (type(n) == "number" and n or 0) do table.insert(units, (inR and "raid" or "party") .. i) end
+  for _, u in ipairs(units) do
+    local idx = NS.V(rawget(_G, "GetRaidTargetIndex"), u)
+    if type(idx) == "number" and idx > 0 then pcall(set, u, 0) end
+  end
+end
+function R.makeTools()
+  local K = NS.kit
+  local f = CreateFrame("Frame", "BeautifulUI_RaidTools", UIParent)
+  f:SetFrameStrata("MEDIUM")
+  K.dress(f, K.C.card, 0.94, K.C.edge, 8)
+  local x = 6
+  f.marks = {}
+  for i = 1, 8 do
+    local b = CreateFrame("Button", nil, f)
+    b:SetSize(22, 22); b:SetPoint("LEFT", x, 0)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(R.MARKS)
+    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    b.icon:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
+    b.mark = i
+    if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    b:SetScript("OnClick", function(self, btn)
+      local set = rawget(_G, "SetRaidTarget")
+      if set then pcall(set, "target", btn == "RightButton" and 0 or self.mark) end
+    end)
+    f.marks[i] = b
+    x = x + 24
+  end
+  x = x + 6
+  f.ready = K.button(f, L["Ready check"], 88, 22); f.ready:SetPoint("LEFT", x, 0)
+  f.ready:SetScript("OnClick", function() local rc = rawget(_G, "DoReadyCheck"); if rc then pcall(rc) end end)
+  x = x + 92
+  f.pull = K.button(f, string.format(L["Pull in %d"], R.PULL), 76, 22); f.pull:SetPoint("LEFT", x, 0)
+  f.pull:SetScript("OnClick", function() R.pull() end)
+  f.count = K.text(f, 14, K.C.gold or K.C.text, K.BOLD); f.count:SetPoint("BOTTOM", f.pull, "TOP", 0, 4); f.count:SetText("")
+  x = x + 80
+  f.clear = K.button(f, L["Clear marks"], 84, 22); f.clear:SetPoint("LEFT", x, 0)
+  f.clear:SetScript("OnClick", function() R.clearMarks() end)
+  x = x + 90
+  f:SetSize(x, 34)
+  NS.scaleFrame(f)
+  R.tools = f
+  NS.mover.add(f, "raidtools", L["Raid tools"], "raid", {shown = function() return NS.get("raid", "tools") and true or false end})
+  return f
+end
+function R.toolsSync()
+  local want = R.toolsWanted()
+  if want and not R.tools then R.makeTools() end
+  if R.tools then R.tools:SetShown(want and true or false) end
+end
+
 NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
   enable = function()
     R.holder = CreateFrame("Frame", "BeautifulUI_Raid", UIParent, "SecureHandlerStateTemplate")
@@ -147,7 +247,11 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
     for _, n in ipairs(R.GAME) do NS.hideGame(n) end
     NS.mover.add(R.holder, "raid", L["Raid frames"], "raid")
     NS.on("GROUP_ROSTER_UPDATE", R.roster)
-    NS.on("PARTY_LEADER_CHANGED", R.updateAll)
+    NS.on("PARTY_LEADER_CHANGED", function() R.updateAll(); R.toolsSync() end)
+    NS.on("GROUP_ROSTER_UPDATE", R.toolsSync)
+    NS.on("BUI_SET", function(mod, key) if mod == "raid" and key == "tools" then R.toolsSync() end end)
+    R.makeTools()
+    R.toolsSync()
     NS.on("PLAYER_ENTERING_WORLD", R.roster)
     R.setRange()
     NS.fader.add(R.holder, function() return NS.get("party", "show") end, nil, "party")

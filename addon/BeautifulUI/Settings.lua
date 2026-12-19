@@ -12,8 +12,8 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 16, actionbars = 14, nameplates = 15,
-  chat = 10, bags = 9, skins = 25}
+NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 14, nameplates = 15,
+  chat = 10, bags = 9, skins = 28}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -156,6 +156,8 @@ opt({mod = "raid", key = "enabled", kind = "toggle", default = true, card = "Rai
   tip = "Beautiful UI's raid frames in place of the game's: one block of up to eight groups you move as one in move-frames mode."})
 opt({mod = "raid", key = "size", kind = "choice", default = "M", card = "Raid", label = "Size", choices = SIZES,
   tip = "Small, medium or large, for every raid member."})
+opt({mod = "raid", key = "tools", kind = "toggle", default = true, card = "Raid tools", label = "Raid tools bar",
+  tip = "While you lead or assist a group: the eight raid markers (click puts one on your target, right-click takes it off), Ready check, Pull in 10 and Clear marks. Move it in move-frames mode."})
 opt({mod = "raid", key = "grow", kind = "choice", default = "columns", card = "Raid", label = "Groups",
   tip = "Each raid group in a column of its own, side by side, or each in a row, one under another.",
   choices = {{"columns", "Side by side"}, {"rows", "Stacked"}}})
@@ -286,7 +288,7 @@ opt({mod = "nameplates", key = "kinds", kind = "toggle", default = true, card = 
 
 -- ---------------------------------------------------------------- Game windows (1.6): each window on or off at once
 opt({mod = "skins", key = "enabled", kind = "toggle", default = true, card = "Game windows", label = "Game windows", reload = true,
-  tip = "Six of the game's windows in Beautiful UI's look: a card behind each, its frame art faded. The windows work as before."})
+  tip = "Seven of the game's windows in Beautiful UI's look: a card behind each, its frame art faded. The windows work as before."})
 opt({mod = "skins", key = "character", kind = "toggle", default = true, card = "Game windows", label = "Character",
   tip = "Your character window, with its reputation and skills tabs."})
 opt({mod = "skins", key = "spellbook", kind = "toggle", default = true, card = "Game windows", label = "Spellbook",
@@ -297,6 +299,8 @@ opt({mod = "skins", key = "mail", kind = "toggle", default = true, card = "Game 
   tip = "The mailbox, the letter you open and the send page."})
 opt({mod = "skins", key = "merchant", kind = "toggle", default = true, card = "Game windows", label = "Merchant",
   tip = "A vendor's window, and its buyback page."})
+opt({mod = "skins", key = "friends", kind = "toggle", default = true, card = "Game windows", label = "Friends",
+  tip = "The friends list: a card behind it and each friend's name in their class colour with a dot for online, away or busy. The game's list and buttons work as before."})
 opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game windows", label = "Game menu",
   tip = "The menu Escape opens."})
 
@@ -330,6 +334,11 @@ opt({mod = "reminders", key = "food", kind = "toggle", default = false, card = "
 opt({mod = "reminders", key = "when", kind = "choice", default = "always", card = "Buff reminders", label = "When",
   tip = "Reminders at any time out of a fight, only in a group, or only in dungeons and raids.",
   choices = {{"always", "Always"}, {"group", "In a group"}, {"instance", "Dungeons and raids"}}})
+opt({mod = "reminders", key = "cursor", kind = "choice", default = "off", card = "Cursor ring", label = "Cursor ring",
+  tip = "A ring in your theme's colour round the pointer, so you find it in a busy fight.",
+  choices = {{"off", "Off"}, {"combat", "In combat"}, {"always", "Always"}}})
+opt({mod = "reminders", key = "gcd", kind = "toggle", default = true, card = "Cursor ring", label = "Show global cooldown",
+  tip = "The ring fills as your global cooldown runs, a timer where your eyes already are."})
 opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Buff reminders", label = "Size", choices = SIZES,
   tip = "Small, medium or large icons. Move-frames mode places the row."})
 
@@ -430,15 +439,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -190, -200}, target = {"CENTER", "CENTER", 190, -200}, tot = {"CENTER", "CENTER", 370, -200},
     focus = {"CENTER", "CENTER", 190, -120}, pet = {"CENTER", "CENTER", -230, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, raidtools = {"TOP", "TOP", 0, -60}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

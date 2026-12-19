@@ -364,6 +364,14 @@ add("xpbars", "Experience, reputation and the pet", function()
     NS.api("Reputation", "GetWatchedFactionData") and "yes" or "no", fn("GetPetHappiness"),
     rawget(_G, "ColorPickerFrame") and (ColorPickerFrame.SetupColorPickerAndShow and "new" or "old") or "none")
 end)
+add("extras", "Cursor ring, raid tools and friends list", function()
+  local fn = function(n) return NS.LK.fn(n) and "yes" or "no" end
+  local R, RD, S = NS.reminders, NS.raid, NS.skins
+  return "pass", string.format("cursor ring: %s (GetCursorPosition: %s, GCD from %s); raid tools: %s, you lead: %s (SetRaidTarget: %s, DoReadyCheck: %s, countdown: %s); friends rows hooked: %s (C_FriendList: %s)",
+    tostring(NS.get("reminders", "cursor")), fn("GetCursorPosition"), NS.api("Spell", "GetSpellCooldown") and "C_Spell" or (NS.LK.fn("GetSpellCooldown") and "GetSpellCooldown" or "none"),
+    RD and RD.tools and "built" or "no", RD and RD.leads and tostring(RD.leads()) or "?", fn("SetRaidTarget"), fn("DoReadyCheck"),
+    NS.api("PartyInfo", "DoCountdown") and "the game's" or "chat", S and S.friendsHooked and "yes" or "no", NS.api("FriendList", "GetFriendInfoByIndex") and "yes" or "no")
+end)
 add("reminders", "Buff reminders", function()
   need(NS.reminders and NS.reminders.on, "buff reminders are off")
   local R = NS.reminders

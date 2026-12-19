@@ -146,7 +146,8 @@ budget = dict(lua(L, "return NS.BUDGET", ns).items())
 over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) or 0)}
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
-check("about 135 settings at most in the finished suite", total <= 135, total)
+# round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: the ceiling is 140
+check("about 140 settings at most in the finished suite", total <= 140, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -1472,6 +1473,54 @@ __units.player.class = {'Paladin', 'PALADIN'}; NS.uf.update(f)
 return a, b, k, k2, f.happy.shown""", ns49)
 check("(1.35) a Hunter's pet frame says how the pet feels and its damage; unhappy glows like an alert; other classes show nothing", r == ("Happy  125%", "Unhappy  75%", "unhappy", False, False), r)
 check("no errors from bar colours, experience and the pet", ns49.lastError is None, ns49.lastError)
+
+# ---------------------------------------------------------------- 50. 1.36: cursor ring, friends list, raid tools
+L50, ns50 = boot(saved="{schema = 2, setupDone = true}", before="""__cursor = {400, 300}
+function GetCursorPosition() return __cursor[1], __cursor[2] end
+__gcd = {startTime = 999.5, duration = 1.5}
+C_Spell = C_Spell or {}; C_Spell.GetSpellCooldown = function(id) if id == 61304 then return __gcd end end
+__lead = true
+function UnitIsGroupLeader(u) return u == 'player' and __lead end
+function UnitIsGroupAssistant(u) return false end
+__said = {}
+function SendChatMessage(msg, ch) table.insert(__said, ch .. ':' .. msg) end
+__marked = {}
+function SetRaidTarget(u, i) __marked[u] = i end
+__ready = 0
+function DoReadyCheck() __ready = __ready + 1 end
+__friends = {{className = 'Mage', connected = true, afk = false, dnd = false}, {className = 'Rogue', connected = true, dnd = true}}
+C_FriendList = {GetFriendInfoByIndex = function(i) return __friends[i] end}
+LOCALIZED_CLASS_NAMES_MALE = {MAGE = 'Mage', ROGUE = 'Rogue'}
+RAID_CLASS_COLORS.MAGE = {r = 0.25, g = 0.78, b = 0.92}; RAID_CLASS_COLORS.ROGUE = {r = 1, g = 0.96, b = 0.41}
+function FriendsFrame_UpdateFriendButton(b) end
+FriendsFrame = CreateFrame('Frame', 'FriendsFrame', UIParent)""")
+r = lua(L50, """local R = NS.reminders; local a = R.ring == nil or not R.ring.shown
+NS.set('reminders', 'cursor', 'always'); local f = R.ring; local p = f.points[1]
+__fire('SPELL_UPDATE_COOLDOWN'); local cd = rawget(f.cd, '_cd')
+NS.set('reminders', 'cursor', 'combat'); local b = f.shown; __combat = true; __fire('PLAYER_REGEN_DISABLED'); local c = f.shown; __combat = false; __fire('PLAYER_REGEN_ENABLED')
+NS.set('reminders', 'cursor', 'off')
+return a, p[2] == UIParent, p[4], p[5], cd and cd[2], b, c, f.shown""", ns50)
+check("(1.36) the cursor ring: off by default; Always follows the pointer and fills with the global cooldown; In combat shows only in a fight", r == (True, True, 400, 300, 1.5, False, True, False), r)
+r = lua(L50, """local R = NS.raid; local t = R.tools; local a = t.shown
+t.marks[8]:GetScript('OnClick')(t.marks[8], 'LeftButton'); local m = __marked.target
+t.marks[8]:GetScript('OnClick')(t.marks[8], 'RightButton'); local m2 = __marked.target
+t.ready:GetScript('OnClick')(t.ready)
+__lead = false; __fire('GROUP_ROSTER_UPDATE'); local b = t.shown; __lead = true; __fire('GROUP_ROSTER_UPDATE')
+NS.set('raid', 'tools', false); local c = t.shown; NS.set('raid', 'tools', true)
+return a, m, m2, __ready, b, c, NS.mover.byId.raidtools ~= nil""", ns50)
+check("(1.36) the raid tools bar shows while you lead: a marker click marks your target, right-click clears it; Ready check; hidden when you don't lead or it's off", r == (True, 8, 0, 1, False, False, True), r)
+r = lua(L50, """local R = NS.raid; R.pull(); local a = __said[1]; for i = 1, 10 do NS.LK.ticks['bui pull'].fn() end
+local last = __said[#__said]; local n = #__said
+R.pull(); R.pull(); local cancel = __said[#__said]
+return a, last, n, cancel, R.counting""", ns50)
+check("(1.36) Pull in 10 counts down in group chat (10, then 5 to 1, Pull!); a second click cancels", r == ("PARTY:Pull in 10", "PARTY:Pull!", 7, "PARTY:Pull cancelled", False), r)
+r = lua(L50, """local S = NS.skins; local hooked = S.friendsHooked
+local b = CreateFrame('Button', nil, FriendsFrame); b.id = 1; b.name = b:CreateFontString(); S.friendRow(b)
+local c = b.name.color; local d = b.buiDot.rgba
+local b2 = CreateFrame('Button', nil, FriendsFrame); b2.id = 2; b2.name = b2:CreateFontString(); S.friendRow(b2)
+return hooked, string.format('%.2f', c[1]), d[1], b2.buiDot.rgba[1], S.done.FriendsFrame ~= nil""", ns50)
+check("(1.36) the friends list gets its card; a friend's name in their class colour with a green dot, red when busy", r == (True, "0.25", 0.35, 0.95, True), r)
+check("no errors from the cursor ring, raid tools and friends list", ns50.lastError is None, ns50.lastError)
 
 print()
 if FAILS:

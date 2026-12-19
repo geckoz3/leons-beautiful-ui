@@ -161,6 +161,75 @@ function R.update()
   R.shown = list
 end
 
+-- ---------------------------------------------------------------- (1.36) the cursor ring
+-- A ring in your theme's colour round the pointer, so you find it in a busy fight. With Show global cooldown it
+-- fills as the global cooldown runs (the game's own cooldown swipe, shaped by the round corner picture).
+-- Cursor ring: Off, In combat or Always. It follows the pointer only while it shows.
+R.RING = 30
+R.GCD = 61304
+function R.ringWanted()
+  local m = NS.get("reminders", "cursor")
+  if m == "always" then return true end
+  if m == "combat" then return (NS.LK.inCombat() or NS.V(UnitAffectingCombat, "player")) and true or false end
+  return false
+end
+function R.makeRing()
+  if R.ring then return R.ring end
+  local K, SK = NS.kit, NS.skin
+  local f = CreateFrame("Frame", "BeautifulUI_CursorRing", UIParent)
+  f:SetFrameStrata("TOOLTIP")
+  f:SetSize(R.RING, R.RING)
+  f:EnableMouse(false)
+  local c = K.C.line
+  f.ring = f:CreateTexture(nil, "OVERLAY")
+  f.ring:SetAllPoints()
+  if SK.square or f.ring:SetTexture(SK.media .. "r12e") == false then
+    f.ring:Hide()
+    f.lines = SK.lines(f, "OVERLAY", c, 0.9)
+  else f.ring:SetVertexColor(c[1], c[2], c[3], 0.9) end
+  f.cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+  f.cd:SetPoint("TOPLEFT", 3, -3); f.cd:SetPoint("BOTTOMRIGHT", -3, 3)
+  if f.cd.SetHideCountdownNumbers then f.cd:SetHideCountdownNumbers(true) end
+  if f.cd.SetDrawEdge then f.cd:SetDrawEdge(false) end
+  if f.cd.SetDrawBling then f.cd:SetDrawBling(false) end
+  if f.cd.SetReverse then f.cd:SetReverse(true) end
+  if not SK.square and f.cd.SetSwipeTexture then pcall(f.cd.SetSwipeTexture, f.cd, SK.media .. "r12") end
+  if f.cd.SetSwipeColor then f.cd:SetSwipeColor(c[1], c[2], c[3], 0.45) end
+  f.x, f.y = false, false
+  f:SetScript("OnUpdate", function(self) R.follow(self) end)
+  f:Hide()
+  R.ring = f
+  return f
+end
+function R.follow(f)
+  local gx = rawget(_G, "GetCursorPosition")
+  if not gx then return end
+  local x, y = gx()
+  local s = UIParent:GetEffectiveScale() or 1
+  if s <= 0 then s = 1 end
+  if x == f.x and y == f.y then return end
+  f.x, f.y = x, y
+  f:ClearAllPoints()
+  f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)
+end
+-- the global cooldown on the ring: the game's own start and length for the GCD spell
+function R.gcd()
+  local f = R.ring
+  if not (f and f:IsShown()) then return end
+  if not NS.get("reminders", "gcd") then if f.cd.Clear then f.cd:Clear() end; return end
+  local start, dur
+  local get = NS.api("Spell", "GetSpellCooldown")
+  if get then
+    local t = NS.V(get, R.GCD)
+    if type(t) == "table" then start, dur = t.startTime, t.duration end
+  else start, dur = NS.V(rawget(_G, "GetSpellCooldown"), R.GCD) end
+  if type(start) == "number" and type(dur) == "number" and dur > 0 and dur <= 2 then pcall(f.cd.SetCooldown, f.cd, start, dur) end
+end
+function R.ringSync()
+  local want = R.ringWanted()
+  if want then R.makeRing():Show(); R.ring.x = false; R.follow(R.ring) elseif R.ring then R.ring:Hide() end
+end
+
 NS.module("reminders", {name = "Buff reminders", order = 13, other = {"Reminder", "AuraBuff"},
   enable = function()
     R.on = true
@@ -173,8 +242,11 @@ NS.module("reminders", {name = "Buff reminders", order = 13, other = {"Reminder"
       NS.on(e, R.update)
     end
     NS.on("UNIT_INVENTORY_CHANGED", function(u) if u == "player" then R.update() end end)
-    NS.on("PLAYER_REGEN_DISABLED", function() R.fighting = true; R.update() end)
-    NS.on("PLAYER_REGEN_ENABLED", function() R.fighting = false; R.update() end)
+    NS.on("PLAYER_REGEN_DISABLED", function() R.fighting = true; R.update(); R.ringSync() end)
+    NS.on("PLAYER_REGEN_ENABLED", function() R.fighting = false; R.update(); R.ringSync() end)
+    NS.on("SPELL_UPDATE_COOLDOWN", R.gcd)
+    NS.on("ACTIONBAR_UPDATE_COOLDOWN", R.gcd)
+    R.ringSync()
     NS.on("BUI_MOVER", R.update)
     -- weapon buffs run out without an event: a slow look every few seconds
     NS.LK.tick("bui-remind", 5, R.update)
@@ -182,6 +254,6 @@ NS.module("reminders", {name = "Buff reminders", order = 13, other = {"Reminder"
   end,
   disable = function() NS.LK.untick("bui-remind") end,
 })
-NS.on("BUI_SET", function(mod)
-  if mod == "reminders" and R.on then R.update() end
+NS.on("BUI_SET", function(mod, key)
+  if mod == "reminders" and R.on then R.update(); if key == "cursor" or key == "gcd" then R.ringSync(); R.gcd() end end
 end)
