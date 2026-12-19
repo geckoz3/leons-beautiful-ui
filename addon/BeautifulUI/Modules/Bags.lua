@@ -23,6 +23,8 @@ B.NUM_BAGS = 4
 B.SLOT, B.GAP, B.PAD, B.TOP, B.FOOT = 37, 4, 10, 98, 34
 -- the sidebar: its width (with the gap to the slots) and one row's height
 B.SIDE, B.ROW = 132, 22
+-- the small view: smaller slots, closer together, no sidebar (both windows)
+B.SMALL_SLOT, B.SMALL_GAP = 28, 2
 -- what each window shows from the sidebar this session: "all" or a section key
 B.filter = {}
 B.TEMPLATE = "ContainerFrameItemButtonTemplate"
@@ -688,7 +690,13 @@ function B.draw(w)
   w.used = {}
   for _, h in ipairs(w.heads or {}) do h:Hide() end
   local cols = math.floor(tonumber(NS.get("bags", "columns")) or 12)
-  local S, G = B.SLOT, B.GAP
+  local small = B.small()
+  local S, G = small and B.SMALL_SLOT or B.SLOT, small and B.SMALL_GAP or B.GAP
+  local side = small and 0 or B.SIDE
+  if w.side then w.side:SetShown(not small); w.sideLine:SetShown(not small) end
+  w.content:ClearAllPoints()
+  w.content:SetPoint("TOPLEFT", B.PAD + side, -B.TOP)
+  if w.smallBtn then w.smallBtn:SetText(small and L["Full"] or L["Small"]) end
   local y, pics, nh = 0, 0, 0
   local q = (w.search and w.search:GetText() or ""):lower()
   w.shown = {}
@@ -698,6 +706,7 @@ function B.draw(w)
     else pics = pics + 1; btn = B.picture(w, pics) end
     if not btn then return end
     B.fill(btn, e.it, w.live, w)
+    btn:SetSize(S, S)
     btn:ClearAllPoints()
     btn:SetPoint("TOPLEFT", w.content, "TOPLEFT", col * (S + G), y)
     btn.buiMatch = B.matches(e.it, q)
@@ -789,11 +798,11 @@ function B.draw(w)
   end
   w.none = none and true or false
   if w.emptyText then w.emptyText:SetShown(none and true or false) end
-  local width = math.max(cols * (S + G) - G + 2 * B.PAD + B.SIDE, w.kind == "bags" and 426 + B.SIDE or 360 + B.SIDE)
-  local h = B.TOP + math.max(-y, none and 40 or S, B.sideH or 0) + 8 + B.FOOT
+  local width = math.max(cols * (S + G) - G + 2 * B.PAD + side, (w.kind == "bags" and (small and 360 or 426) or 360) + side)
+  local h = B.TOP + math.max(-y, none and 40 or S, small and 0 or (B.sideH or 0)) + 8 + B.FOOT
   w.contentH = -y
   w:SetSize(width, h)
-  w.content:SetSize(width - 2 * B.PAD - B.SIDE, math.max(1, -y))
+  w.content:SetSize(width - 2 * B.PAD - side, math.max(1, -y))
   -- the spot takes the bag window's size, so its box in move-frames mode matches it
   if w.kind == "bags" and B.spot then B.fit(w) end
   B.header(w)
@@ -1013,6 +1022,12 @@ function B.sideSync(w)
     r:SetAlpha((n == 0 and not on) and 0.45 or 1)
   end
 end
+-- the small view, for both windows (account-wide, like folded sections)
+function B.small() return NS.DB().bagSmall == true end
+function B.setSmall(on)
+  NS.DB().bagSmall = on and true or nil
+  for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
+end
 -- moving the bag window: by dragging it anywhere but its slots, out of a fight, while unlocked
 B.LOCK_ICON = {"Interface\\Buttons\\LockButton-Locked-Up", "Interface\\Buttons\\LockButton-Unlocked-Up"}
 function B.locked() return NS.DB().bagLock == true end
@@ -1096,6 +1111,10 @@ function B.build(kind)
   w.search.box:SetScript("OnEditFocusGained", function() w.hint:Hide() end)
   w.search.box:SetScript("OnEditFocusLost", function() w.hint:SetShown((w.search:GetText() or "") == "") end)
   local tools = {}
+  w.smallBtn = K.button(w, L["Small"], 50, 22)
+  w.smallBtn.tip = L["The small view: smaller slots, no sidebar. Click again for the full window."]
+  w.smallBtn:SetScript("OnClick", function() B.setSmall(not B.small()) end)
+  table.insert(tools, w.smallBtn)
   w.sort = K.button(w, L["Sort"], 50, 22)
   w.sort.tip = kind == "bank" and L["Tidy your bank: the game sorts it by kind and quality."] or L["Tidy your bags: the game sorts them by kind and quality."]
   w.sort:SetScript("OnClick", function() if kind == "bank" then B.sortBank() else B.sort() end end)
