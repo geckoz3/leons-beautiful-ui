@@ -2,7 +2,8 @@
 -- built from the unit frames' pieces (UF.button, UF.layout, UF.update in UnitFrames.lua), so they share the look and
 -- the hidden-value rules. Each member is a secure unit button (click to target, right-click for the menu) shown by the
 -- game's unit watch while that member exists; the block shows only in a group (and, by default, not in a raid: raid
--- frames come in 1.3). Out-of-range members fade, and the group leader gets a small crown.
+-- frames come in 1.3). Out-of-range members fade, and the group leader gets a small crown. From 1.2 each member has a
+-- row of debuffs and buffs beside it (UF.auras), and the block follows its Show choice (NS.fader).
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
@@ -33,6 +34,8 @@ function P.member(unit, id)
   f.lead:SetPoint("CENTER", f, "TOPLEFT", 6, -1)
   f.lead:SetTexture(P.LEADER)
   f.lead:Hide()
+  NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return NS.get("party", "buffs") end,
+    side = function() return NS.get("party", "grow") == "across" and "below" or "right" end})
   P.frames[id] = f
   return f
 end
@@ -123,6 +126,7 @@ NS.module("party", {name = "Party frames", order = 4, other = {"Raid", "Party"},
     NS.on("PARTY_LEADER_CHANGED", P.updateAll)
     NS.on("PLAYER_ENTERING_WORLD", P.updateAll)
     P.setRange()
+    NS.fader.add(P.holder, function() return NS.get("party", "show") end)
     P.on = true
   end,
   disable = function()
@@ -134,7 +138,8 @@ NS.on("BUI_SET", function(mod, key)
   if not P.on then return end
   if mod == "unitframes" and key == "color" then P.updateAll(); return end
   if mod ~= "party" then return end
-  if key == "size" or key == "grow" or key == "power" then P.layout()
+  if key == "size" or key == "grow" or key == "power" then P.layout(); P.updateAll()
+  elseif key == "show" then return
   elseif key == "player" then P.setPlayer()
   elseif key == "hideInRaid" then P.setDriver()
   elseif key == "range" then P.setRange()

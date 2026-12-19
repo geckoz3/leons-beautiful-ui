@@ -1,5 +1,300 @@
--- Leon's Beautiful UI: action bars (coming in 1.2). Action bars with paging, fading and keybind text; one Show choice per module; the setup wizard.
--- In the addon list from 1.0.0 so the release that fills it needs only Reload UI (new files need a full restart).
+-- Leon's Beautiful UI: action bars (1.2). Your bars in Beautiful UI's places and look, built from the game's own action
+-- buttons: each button is moved into one of our bars (never copied), so what's on it, its keybind, its cooldown, the
+-- main bar's paging (stances, forms, stealth) and every click stay the game's own. We only place the buttons, size them
+-- and dress them in the Soft Slate look: a slate square behind each, the picture cropped, the keybind text shortened.
+-- Bars: the main bar and up to two more stacked at the bottom (Bottom bars), the two right-hand bars standing up at the
+-- right edge (Side bars), and the stance and pet bars above the bottom bars. Each bar moves on its own in move-frames
+-- mode; until you move one, its place follows the layout, the button size and how many bars stack (NS.posFor).
+-- Everything that moves, sizes, shows or hides a button waits for the end of combat (LeonKit's combat queue); Show
+-- fades the bars (NS.fader), which works in combat.
 local _, NS = ...
 NS = NS or {}
-NS.module("actionbars", {name = "Action bars", order = 5, since = "1.2"})
+local L = NS.L
+local AB = {bars = {}, byId = {}, mine = {}, taken = {}, on = false, hooked = false}
+NS.bars = AB
+AB.SIZE = {S = 30, M = 36, L = 42}
+AB.GAP = 4
+AB.SMALL = 0.8 -- the stance and pet buttons, against the others
+-- {id, label, the game's button names (prefix .. 1 to n), the game's frames that held them}
+AB.DEF = {
+  {id = "bar1", label = "Main bar", prefix = "ActionButton", n = 12, game = {"MainActionBar", "MainMenuBar"}},
+  {id = "bar2", label = "Bottom left bar", prefix = "MultiBarBottomLeftButton", n = 12, game = {"MultiBarBottomLeft"}},
+  {id = "bar3", label = "Bottom right bar", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
+  {id = "bar4", label = "Right bar", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
+  {id = "bar5", label = "Second right bar", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
+  {id = "stancebar", label = "Stance bar", prefix = "StanceButton", n = 10, game = {"StanceBar", "StanceBarFrame"}, small = true},
+  {id = "petbar", label = "Pet bar", prefix = "PetActionButton", n = 10, game = {"PetActionBar", "PetActionBarFrame"}, small = true,
+    driver = "[pet] show; hide"},
+}
+-- On a client whose micro menu and bags sit in frames of their own, the whole old main bar is hidden. On one where they
+-- sit on the main bar, only its art is (by name, whichever exist), and its page arrows are moved away.
+AB.MODERN = {"MicroMenuContainer", "MicroMenu", "BagsBar"}
+AB.ART = {"MainMenuBarTexture0", "MainMenuBarTexture1", "MainMenuBarTexture2", "MainMenuBarTexture3", "MainMenuBarLeftEndCap",
+  "MainMenuBarRightEndCap", "MainMenuBarPageNumber", "MainMenuBarArtFrameBackground", "MainMenuMaxLevelBar0",
+  "MainMenuMaxLevelBar1", "MainMenuMaxLevelBar2", "MainMenuMaxLevelBar3", "SlidingActionBarTexture0", "SlidingActionBarTexture1"}
+AB.PAGERS = {"ActionBarUpButton", "ActionBarDownButton"}
+-- keybind words shortened, longest first where one contains another
+AB.SHORT = {{"SHIFT%-", "S"}, {"CTRL%-", "C"}, {"ALT%-", "A"}, {"META%-", "M"}, {"Middle Mouse", "M3"},
+  {"Mouse Wheel Up", "WU"}, {"Mouse Wheel Down", "WD"}, {"MOUSEWHEELUP", "WU"}, {"MOUSEWHEELDOWN", "WD"},
+  {"Mouse Button ", "M"}, {"BUTTON", "M"}, {"Num Pad ", "N"}, {"NUMPAD", "N"}, {"Spacebar", "Spc"}, {"SPACE", "Spc"},
+  {"Page Up", "PU"}, {"Page Down", "PD"}, {"Insert", "Ins"}, {"Delete", "Del"}, {"Backspace", "BS"}, {"Capslock", "Cap"}}
+for _, d in ipairs(AB.DEF) do AB.byId[d.id] = d end
+
+function AB.modern()
+  for _, n in ipairs(AB.MODERN) do if rawget(_G, n) then return true end end
+  return false
+end
+-- is this bar wanted by the settings
+function AB.rows() return math.max(1, math.min(3, tonumber(NS.get("actionbars", "rows")) or 2)) end
+function AB.wanted(d)
+  if d.id == "bar1" then return true end
+  if d.id == "bar2" then return AB.rows() >= 2 end
+  if d.id == "bar3" then return AB.rows() >= 3 end
+  if d.side then return NS.get("actionbars", "side") and true or false end
+  return NS.get("actionbars", "petStance") and true or false
+end
+function AB.size(d)
+  local s = AB.SIZE[NS.get("actionbars", "size")] or AB.SIZE.M
+  if d and d.small then s = math.floor(s * AB.SMALL + 0.5) end
+  return s
+end
+-- the game's buttons of a bar that this client has
+function AB.buttonsOf(d)
+  local out = {}
+  for i = 1, d.n do
+    local b = rawget(_G, d.prefix .. i)
+    if type(b) == "table" and b.SetParent then table.insert(out, b) end
+  end
+  return out
+end
+
+-- ---------------------------------------------------------------- places (until you move a bar)
+-- Positions are in the screen's units, so the stack grows with Quick > Scale. The bottom bars start a little higher
+-- where the game's micro menu and bags still sit along the bottom.
+function AB.base() return AB.modern() and 18 or 48 end
+local function scaled(v) return v * (NS.get("quick", "scale") or 1) end
+-- the top of the bottom bars, in screen units from the bottom of the screen
+function AB.top()
+  local s = AB.size()
+  return AB.base() + scaled(AB.rows() * (s + AB.GAP) - AB.GAP)
+end
+function AB.width(d)
+  local s = AB.size(d)
+  return d.n * (s + AB.GAP) - AB.GAP
+end
+NS.posFor.bar1 = function() return {"BOTTOM", "BOTTOM", 0, AB.base()} end
+NS.posFor.bar2 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(AB.size() + AB.GAP)} end
+NS.posFor.bar3 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(2 * (AB.size() + AB.GAP))} end
+NS.posFor.bar4 = function() return {"RIGHT", "RIGHT", -8, 0} end
+NS.posFor.bar5 = function() return {"RIGHT", "RIGHT", -8 - scaled(AB.size() + AB.GAP), 0} end
+NS.posFor.stancebar = function() return {"BOTTOMLEFT", "BOTTOM", -scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
+NS.posFor.petbar = function() return {"BOTTOMRIGHT", "BOTTOM", scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
+-- your cast bar sits above the bars while they're on (the layout's own place otherwise)
+NS.posFor.castbar = function()
+  if not AB.on then return nil end
+  local up = AB.top() + 8
+  if NS.get("actionbars", "petStance") then up = up + scaled(AB.size(AB.byId.petbar)) + 8 end
+  return {"BOTTOM", "BOTTOM", 0, up + 10}
+end
+
+-- ---------------------------------------------------------------- one button: moved into our bar and dressed
+function AB.part(b, key)
+  local n = b.GetName and b:GetName() or ""
+  local v = rawget(b, key)
+  if v == nil then v = rawget(_G, n .. key) end
+  return v
+end
+function AB.dress(b, d)
+  local K = NS.kit
+  local C = K.C
+  local n = b:GetName() or tostring(b)
+  local icon = rawget(b, "icon") or AB.part(b, "Icon")
+  if icon then
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", 2, -2); icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  end
+  -- the game's square art goes (faded, so it comes back exactly); the pressed, lit and checked looks stay
+  local art = {AB.part(b, "NormalTexture"), rawget(b, "SlotArt"), rawget(b, "SlotBackground"), AB.part(b, "FloatingBG"),
+    AB.part(b, "NormalTexture2")}
+  local nt = b.GetNormalTexture and b:GetNormalTexture()
+  if type(nt) == "table" then table.insert(art, nt) end
+  for i = 1, 6 do if type(art[i]) == "table" then NS.hideBit(art[i], "ab:" .. n .. ":" .. i) end end
+  if not rawget(b, "buiBack") then
+    local bg = CreateFrame("Frame", nil, b)
+    bg:SetAllPoints()
+    bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+    K.dress(bg, C.card, 0.92, C.edge, 4)
+    rawset(b, "buiBack", bg)
+  end
+  local font = NS.font()
+  local hk, ct, nm = AB.part(b, "HotKey"), AB.part(b, "Count"), AB.part(b, "Name")
+  if hk then hk:SetFont(font, 10, "OUTLINE"); hk:ClearAllPoints(); hk:SetPoint("TOPRIGHT", -2, -3); hk:SetJustifyH("RIGHT") end
+  if ct then ct:SetFont(font, 11, "OUTLINE"); ct:ClearAllPoints(); ct:SetPoint("BOTTOMRIGHT", -2, 2) end
+  if nm then nm:SetFont(font, 9, "OUTLINE"); nm:ClearAllPoints(); nm:SetPoint("BOTTOMLEFT", 2, 2); nm:SetPoint("BOTTOMRIGHT", -2, 2) end
+  AB.mine[b] = d
+  AB.hotkey(b)
+  AB.macro(b)
+end
+-- the keybind text, shortened (the game writes it; we shorten what it wrote)
+function AB.short(t)
+  for _, r in ipairs(AB.SHORT) do t = t:gsub(r[1], r[2]) end
+  return t
+end
+function AB.hotkey(b)
+  local hk = AB.part(b, "HotKey")
+  if not hk then return end
+  if not NS.get("actionbars", "keybinds") then hk:SetAlpha(0); return end
+  hk:SetAlpha(1)
+  local t = hk.GetText and hk:GetText()
+  if type(t) ~= "string" or t == "" or NS.issecret(t) or t == rawget(_G, "RANGE_INDICATOR") then return end
+  local s = AB.short(t)
+  if s ~= t then hk:SetText(s) end
+end
+function AB.macro(b)
+  local nm = AB.part(b, "Name")
+  if nm then nm:SetAlpha(NS.get("actionbars", "macros") and 1 or 0) end
+end
+-- after the game rewrites a button's keybind, shorten it again: the button's own method on a modern client, the
+-- game's global functions on an older one (hooked once)
+function AB.hookHotkeys(b)
+  if type(rawget(b, "UpdateHotkeys")) == "function" then
+    hooksecurefunc(b, "UpdateHotkeys", function(self) AB.hotkey(self) end)
+    AB.hookedBy = "button"
+    return
+  end
+  if AB.hooked then return end
+  AB.hooked = true
+  for _, g in ipairs({"ActionButton_UpdateHotkeys", "PetActionButton_SetHotkeys"}) do
+    if type(rawget(_G, g)) == "function" then
+      hooksecurefunc(g, function(self) if AB.mine[self] then AB.hotkey(self) end end)
+      AB.hookedBy = "global"
+    end
+  end
+end
+-- take a button from the game's bar into ours, remembering where it was (given back when the module is off)
+function AB.take(b, holder)
+  if not AB.taken[b] then
+    local pts = {}
+    for i = 1, (b.GetNumPoints and b:GetNumPoints() or 0) do table.insert(pts, {b:GetPoint(i)}) end
+    AB.taken[b] = {parent = b:GetParent(), points = pts}
+  end
+  if b:GetParent() ~= holder then b:SetParent(holder) end
+end
+
+-- ---------------------------------------------------------------- one bar
+function AB.build(d)
+  local h = CreateFrame("Frame", "BeautifulUI_" .. d.id, UIParent, "SecureHandlerStateTemplate")
+  h:SetFrameStrata("LOW")
+  h:SetSize(1, 1)
+  d.holder, d.buttons = h, AB.buttonsOf(d)
+  AB.bars[d.id] = d
+  NS.scaleFrame(h)
+  NS.mover.add(h, d.id, L[d.label], "actionbars", {shown = function() return AB.wanted(d) end})
+  NS.fader.add(h, function()
+    if d.side and NS.get("actionbars", "sideHover") then return "hover" end
+    return NS.get("actionbars", "show")
+  end)
+  return h
+end
+-- every button's place in its bar and the bar's size (waits for the end of combat)
+function AB.layout(d)
+  if not d.holder then return end
+  NS.LK.safe("ab layout " .. d.id, function()
+    local s = AB.size(d)
+    local up = d.side
+    for i, b in ipairs(d.buttons) do
+      AB.take(b, d.holder)
+      b:SetSize(s, s)
+      b:ClearAllPoints()
+      if up then b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", 0, -(i - 1) * (s + AB.GAP))
+      else b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", (i - 1) * (s + AB.GAP), 0) end
+    end
+    local len = math.max(1, d.n * (s + AB.GAP) - AB.GAP)
+    if up then d.holder:SetSize(s, len) else d.holder:SetSize(len, s) end
+    if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
+  end)
+end
+-- shown when wanted; the pet bar only while you have a pet (the game's own condition, in combat too)
+function AB.setShown(d)
+  if not d.holder then return end
+  local want = AB.wanted(d)
+  NS.LK.safe("ab shown " .. d.id, function()
+    if d.driver then
+      if want then
+        if RegisterStateDriver then RegisterStateDriver(d.holder, "visibility", d.driver) end
+        d.shownBy = d.driver
+      else
+        if UnregisterStateDriver then UnregisterStateDriver(d.holder, "visibility") end
+        d.holder:Hide()
+        d.shownBy = false
+      end
+    else d.holder:SetShown(want) end
+  end)
+end
+function AB.layoutAll()
+  for _, d in ipairs(AB.DEF) do AB.layout(d); AB.setShown(d) end
+  if NS.mover then NS.mover.placeAll() end
+end
+function AB.restyleAll(what)
+  for b in pairs(AB.mine) do if what == "macro" then AB.macro(b) else AB.hotkey(b) end end
+end
+
+-- ---------------------------------------------------------------- the game's bars: emptied, then hidden
+function AB.hideGame()
+  AB.hidden = {}
+  for _, d in ipairs(AB.DEF) do
+    if d.id == "bar1" and not AB.modern() then
+      -- the micro menu and bags still live on the old main bar: only its art goes
+      for _, a in ipairs(AB.ART) do if NS.hideBit(rawget(_G, a), "abart:" .. a) then table.insert(AB.hidden, a) end end
+      for _, p in ipairs(AB.PAGERS) do if NS.hideGame(p) then table.insert(AB.hidden, p) end end
+    else
+      for _, g in ipairs(d.game) do
+        if NS.hideGame(g) then table.insert(AB.hidden, g) end
+        -- a modern client may lay its bars' buttons out again (after its own layout changes): put ours back
+        local f = rawget(_G, g)
+        if type(f) == "table" and type(f.UpdateGridLayout) == "function" and not rawget(f, "buiHooked") then
+          rawset(f, "buiHooked", true)
+          hooksecurefunc(f, "UpdateGridLayout", function() if AB.on then AB.layout(d) end end)
+        end
+      end
+    end
+  end
+end
+
+NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
+  enable = function()
+    for _, d in ipairs(AB.DEF) do
+      AB.build(d)
+      for _, b in ipairs(d.buttons) do
+        NS.LK.safe(nil, function() AB.take(b, d.holder) end)
+        AB.dress(b, d)
+        AB.hookHotkeys(b)
+      end
+    end
+    AB.hideGame()
+    AB.on = true
+    AB.layoutAll()
+    NS.on("UPDATE_BINDINGS", function() NS.later(0, function() AB.restyleAll() end) end)
+  end,
+  disable = function()
+    NS.LK.safe("ab give back", function()
+      for b, t in pairs(AB.taken) do
+        b:SetParent(t.parent or UIParent)
+        b:ClearAllPoints()
+        for _, p in ipairs(t.points) do b:SetPoint(unpack(p)) end
+      end
+    end)
+    for _, d in ipairs(AB.DEF) do for _, g in ipairs(d.game) do NS.giveBack(g) end end
+    for _, p in ipairs(AB.PAGERS) do NS.giveBack(p) end
+    NS.showBits("abart:")
+    NS.showBits("ab:")
+  end,
+})
+NS.on("BUI_SET", function(mod, key)
+  if not AB.on then return end
+  if mod == "quick" and key == "scale" then NS.mover.placeAll(); return end
+  if mod ~= "actionbars" then return end
+  if key == "keybinds" then AB.restyleAll()
+  elseif key == "macros" then AB.restyleAll("macro")
+  elseif key == "size" or key == "rows" or key == "side" or key == "petStance" then AB.layoutAll() end
+end)

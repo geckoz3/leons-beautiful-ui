@@ -12,12 +12,18 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 20, minimap = 10, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
+NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
   chat = 6, bags = 8, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
 local SIZES = {{"S", "Small"}, {"M", "Medium"}, {"L", "Large"}}
+-- the Show choice every part with frames on screen has (NS.fader in Core.lua): faded out, never hidden, so it works in
+-- combat and the frames stay clickable
+local SHOW = {{"always", "Always"}, {"combat", "In combat", "Shows in a fight, with a target, or under the mouse."},
+  {"ooc", "Out of combat", "Fades out in a fight unless the mouse is over it."},
+  {"hover", "Mouse over", "Shows only while the mouse is over it."}}
+NS.SHOW = SHOW
 local function opt(def)
   def.id = def.mod .. "." .. def.key
   table.insert(NS.SETTINGS, def)
@@ -76,6 +82,8 @@ opt({mod = "unitframes", key = "cast", kind = "toggle", default = true, card = "
   tip = "Your casts on a bar of their own; move-frames mode places it."})
 opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, card = "Bars", label = "Target and focus casts", more = true,
   tip = "A thin bar under the target and focus frames while they cast."})
+opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card = "Frames", label = "Show", choices = SHOW, more = true,
+  tip = "When your player and pet frames show. The target and focus frames show with their unit."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
   tip = "The level beside the name."})
 
@@ -96,6 +104,35 @@ opt({mod = "party", key = "power", kind = "toggle", default = true, card = "Heal
   tip = "A thin mana, rage or energy bar under each member's health."})
 opt({mod = "party", key = "range", kind = "toggle", default = true, card = "Health and range", label = "Fade out of range",
   tip = "Members too far away for your spells fade."})
+opt({mod = "party", key = "debuffs", kind = "choice", default = "all", card = "Buffs and debuffs", label = "Debuffs",
+  tip = "Up to three debuffs beside each member, edged in their kind's colour (magic, curse, poison, disease).",
+  choices = {{"all", "All"}, {"dispel", "You can remove", "Only the ones your spells can take off."}, {"none", "None"}}})
+opt({mod = "party", key = "buffs", kind = "choice", default = "mine", card = "Buffs and debuffs", label = "Buffs",
+  tip = "Up to three buffs after the debuffs, smaller.",
+  choices = {{"mine", "Yours", "Only buffs you cast on them."}, {"all", "All"}, {"none", "None"}}})
+opt({mod = "party", key = "show", kind = "choice", default = "always", card = "Party", label = "Show", choices = SHOW, more = true,
+  tip = "When the party block shows while you're in a group."})
+
+-- ---------------------------------------------------------------- Action bars
+opt({mod = "actionbars", key = "enabled", kind = "toggle", default = true, card = "Action bars", label = "Action bars", reload = true,
+  tip = "Beautiful UI's action bars in place of the game's. Your buttons, keybinds and paging stay the game's own."})
+opt({mod = "actionbars", key = "rows", kind = "choice", default = 2, card = "Action bars", label = "Bottom bars",
+  tip = "How many bars stack at the bottom: the main bar, then the game's bottom left and bottom right bars.",
+  choices = {{1, "1"}, {2, "2"}, {3, "3"}}})
+opt({mod = "actionbars", key = "side", kind = "toggle", default = true, card = "Action bars", label = "Side bars",
+  tip = "The game's two right-hand bars, standing up at the right edge."})
+opt({mod = "actionbars", key = "petStance", kind = "toggle", default = true, card = "Action bars", label = "Pet and stance bars",
+  tip = "Your pet's buttons (while you have a pet) and your stances, forms or auras, above the bottom bars."})
+opt({mod = "actionbars", key = "size", kind = "choice", default = "M", card = "Action bars", label = "Button size", choices = SIZES,
+  tip = "Small, medium or large buttons on every bar."})
+opt({mod = "actionbars", key = "keybinds", kind = "toggle", default = true, card = "Buttons", label = "Keybind text",
+  tip = "The key for each button, shortened (S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4)."})
+opt({mod = "actionbars", key = "macros", kind = "toggle", default = true, card = "Buttons", label = "Macro names",
+  tip = "A macro's name along the bottom of its button."})
+opt({mod = "actionbars", key = "show", kind = "choice", default = "always", card = "Buttons", label = "Show", choices = SHOW,
+  tip = "When the bars show. Faded bars still work: their keys and clicks go through."})
+opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = true, card = "Buttons", label = "Side bars on mouse over", more = true,
+  tip = "The side bars show only while the mouse is over them, whatever Show says."})
 
 -- ---------------------------------------------------------------- Minimap and info bar
 opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
@@ -117,6 +154,8 @@ opt({mod = "infobar", key = "clock24", kind = "toggle", default = false, card = 
   tip = "14:05 rather than 2:05 PM."})
 opt({mod = "infobar", key = "launchers", kind = "toggle", default = true, card = "Info bar", label = "Addon buttons",
   tip = "Buttons for your other addons that offer one, at the end of the bar."})
+opt({mod = "infobar", key = "show", kind = "choice", default = "always", card = "Info bar", label = "Show", choices = SHOW, more = true,
+  tip = "When the info bar shows."})
 opt({mod = "infobar", key = "speed", kind = "toggle", default = false, card = "Info bar", label = "Frame rate and latency", more = true,
   tip = "Frames per second and your connection's delay."})
 
@@ -193,21 +232,28 @@ end
 -- Each layout places every frame (point, relative point, x, y in the screen's own units at scale 100%) and picks the
 -- sizes. Picking one in Quick > Layout (or /bui preset) moves everything there; your own moves are saved per profile.
 NS.PRESETS = {
-  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M"}, pos = {
+  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M"}, pos = {
     player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
     focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80},
     castbar = {"CENTER", "CENTER", 0, -270}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M"}, pos = {
+  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140},
     castbar = {"BOTTOM", "BOTTOM", 0, 190}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S"}, pos = {
+  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40},
     castbar = {"CENTER", "CENTER", 0, -222}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
+-- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
+NS.posFor = {}
 function NS.presetPos(id)
-  local p = NS.PRESETS[NS.get("quick", "preset")] or NS.PRESETS.centred
+  local key = NS.get("quick", "preset")
+  local p = NS.PRESETS[key] or NS.PRESETS.centred
+  if NS.posFor[id] then
+    local v = NS.posFor[id](key, p.pos[id])
+    if v then return v end
+  end
   return p.pos[id]
 end
 -- one step to undo: the layout, the sizes and every frame's place come back together
@@ -222,6 +268,7 @@ function NS.applyPreset(key)
   NS.set("unitframes", "targetSize", p.sizes.targetSize)
   NS.set("minimap", "size", p.sizes.minimap)
   NS.set("party", "size", p.sizes.party)
+  if p.sizes.bars then NS.set("actionbars", "size", p.sizes.bars) end
   NS.undo.finish()
   if NS.mover then NS.mover.placeAll() end
   NS.emit("BUI_PRESET", key)

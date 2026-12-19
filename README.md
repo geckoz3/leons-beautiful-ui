@@ -7,21 +7,23 @@ moved by dragging it.
 
 `/bui` opens the settings; `/bui move` moves frames; `/bui help` lists the commands.
 
-## In 1.1
+## In 1.2
 
 | Part | What it does |
 |---|---|
 | Unit frames | Player, target, target of target, focus and pet in place of the game's, with power bars, your cast bar and thin cast bars under the target and the focus |
-| Party frames | Your group in one block: down or across, three sizes, health as a percent, range fade, the leader's crown, optionally your own frame first |
+| Party frames | Your group in one block: down or across, three sizes, health as a percent, range fade, the leader's crown, buffs and debuffs beside each member, optionally your own frame first |
+| Action bars | The game's own buttons in Beautiful UI's bars: 1 to 3 at the bottom, two side bars, pet and stance bars, three sizes, short keybind text |
 | Minimap | The game's map square in a card or round, three sizes, the zone's name, wheel zoom, addon buttons gathered |
 | Info bar | Time, gold, your lowest durability, frame rate and latency, and your addons' buttons, under the map or at the top |
 | Move frames | Drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
-| Layouts | Centred, Classic and Compact: every frame's place and size in one click |
-| Profiles | One shared layout, or one per character |
+| Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
+| Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
+| Profiles | One shared layout, or one per character, shared with others as a line of text |
 | Undo | Takes back your last change: a setting, a layout, a frame move, a card's Reset or a profile reset |
 | Look | Your class's theme by default (or any of 20), rounded or square edges, Inter or the game's font |
 
-Action bars, raid, tooltips, chat, nameplates, the game's windows, bags, the quest tracker and buff reminders
+Raid, tooltips, chat, nameplates, the game's windows, bags, the quest tracker and buff reminders
 follow, one part a release (see the Guide page in game).
 
 While you build your UI, Beautiful UI runs beside another full UI addon: each part stays off while the other addon's

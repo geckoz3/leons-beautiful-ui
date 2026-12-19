@@ -39,10 +39,17 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - `addon/BeautifulUI/` load order (TOC): `LeonKit\*` (copied, never edited here), `Locale.lua` (`NS.L`), `Core.lua`
   (saved data and profiles, modules, `NS.hideGame`/`NS.giveBack`, scale, login, `/bui`, `BeautifulUI.API.v1`),
   `Settings.lua` (every setting, budgets, layouts), `Profiles.lua`, `Mover.lua` (move-frames mode), `Modules\*`
-  (UnitFrames, Minimap, InfoBar, Party, then the placeholders of later releases), `Options.lua` (the settings window's pages,
-  built from the settings list), `SelfCheck.lua`.
+  (UnitFrames, Minimap, InfoBar, Party, ActionBars, then the placeholders of later releases), `Options.lua` (the settings
+  window's pages, built from the settings list, the setup questions and the Share card), `SelfCheck.lua`.
+- **Show** (`NS.fader`, Core.lua): a part's Show choice fades its frames by alpha only (never Show/Hide), so it works in
+  combat and faded frames stay clickable. A frame joins with `NS.fader.add(frame, get)`.
+- **Action bars** move the game's own buttons into our bars (`AB.take`) and dress them; they're never copied, so the
+  game keeps doing actions, keybinds, cooldowns and paging. Bars placed by rule (they stack by size and count) give
+  their place through `NS.posFor[id]` (Settings.lua's `NS.presetPos` asks it first).
+- **Sharing a profile** (`NS.profiles.export` / `import`, Profiles.lua): our own writer and reader (never `loadstring`),
+  and an import keeps only settings and places this version knows (`PR.clean`).
 - Saved data: `BeautifulUIDB` = `{schema, profiles = {[name] = {mods = {[module] = {[key] = value}}, pos = {[frame] =
-  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win}`. Only changed settings are stored
+  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win, setupDone}`. Only changed settings are stored
   (`NS.set` drops a default), so new defaults reach everyone. A schema change adds `NS.MIGRATIONS[n]`.
 - **Undo** (`NS.undo`, end of Settings.lua): `NS.set` records each change; anything else that changes the profile
   (positions, the theme and picture menus, Reset this profile) pushes its own step. Several changes made by one click

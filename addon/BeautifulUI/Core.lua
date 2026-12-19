@@ -30,10 +30,12 @@ end
 -- {point, relPoint, x, y}}}}, chars = {[character GUID] = {profile, name}}, newChars = "shared" | "own", win = {...}}
 -- A setting that's never been changed isn't stored: NS.get falls back to its default (Settings.lua), so new defaults
 -- reach everyone and the saved file stays small.
-NS.SCHEMA = 1
+NS.SCHEMA = 2
 -- small numbered migrations, oldest first: MIGRATIONS[n] turns schema n - 1 into schema n
 NS.MIGRATIONS = {
-  [1] = function(db) end, -- 1.0.0: the first schema
+  [1] = function(db) db.fresh = true end, -- 1.0.0: the first schema (a fresh install starts here)
+  -- 1.2: the setup questions open by themselves only on a fresh install; anyone who had 1.0 or 1.1 has set up already
+  [2] = function(db) if not db.fresh then db.setupDone = true end; db.fresh = nil end,
 }
 local function blank() return {mods = {}, pos = {}} end
 function NS.DB()
@@ -240,6 +242,60 @@ function NS.applyScale()
   end)
 end
 
+-- ---------------------------------------------------------------- Show: always, in combat, out of combat, mouse over
+-- NS.fader.add(frame, get) fades a frame in and out by its part's Show choice (get() returns "always", "combat", "ooc" or
+-- "hover"). Only the alpha changes: a faded frame still works (keys, clicks, the game's unit watch), and alpha can
+-- change in combat. A short ticker runs only while some frame's choice isn't Always. Move-frames mode shows everything.
+local FD = {list = {}, STEP = 0.25}
+NS.fader = FD
+function FD.add(frame, get, hoverOf)
+  local e = {frame = frame, get = get, hoverOf = hoverOf or frame, alpha = 1}
+  table.insert(FD.list, e)
+  FD.sync()
+  return e
+end
+function FD.hovered(e)
+  local f = e.hoverOf
+  if type(f) == "function" then return f() end
+  local over = rawget(_G, "MouseIsOver")
+  if over and f.IsVisible and f:IsVisible() then local ok, r = pcall(over, f); return ok and r and true or false end
+  return false
+end
+-- should this frame show now: 1 or 0
+function FD.want(e)
+  local mode = e.get()
+  if mode == nil or mode == "always" or (NS.mover and NS.mover.on) then return 1 end
+  local fight = LK.inCombat() or (NS.V(UnitAffectingCombat, "player") and true or false)
+  if FD.hovered(e) then return 1 end
+  if mode == "combat" then return (fight or NS.V(UnitExists, "target")) and 1 or 0 end
+  if mode == "ooc" then return fight and 0 or 1 end
+  return 0
+end
+function FD.tick()
+  for _, e in ipairs(FD.list) do
+    local want = FD.want(e)
+    if e.alpha ~= want then
+      if want > e.alpha then e.alpha = math.min(want, e.alpha + FD.STEP * 2) else e.alpha = math.max(want, e.alpha - FD.STEP) end
+      e.frame:SetAlpha(e.alpha)
+    end
+  end
+end
+-- start or stop the ticker after a Show choice changes; frames back at full strength when nothing fades
+function FD.sync()
+  local any = false
+  for _, e in ipairs(FD.list) do if e.get() ~= "always" then any = true end end
+  if any then LK.tick("bui-fade", 0.05, FD.tick); FD.tick()
+  else
+    LK.untick("bui-fade")
+    for _, e in ipairs(FD.list) do if e.alpha ~= 1 then e.alpha = 1; e.frame:SetAlpha(1) end end
+  end
+end
+-- jump straight to the right alpha (after login, after move-frames mode)
+function FD.snap()
+  for _, e in ipairs(FD.list) do e.alpha = FD.want(e); e.frame:SetAlpha(e.alpha) end
+end
+NS.on("BUI_SET", function(mod, key) if key == "show" or key == "sideHover" then FD.sync() end end)
+
 -- ---------------------------------------------------------------- login
 NS.on("ADDON_LOADED", function(name)
   if name ~= NS.ADDON then return end
@@ -252,7 +308,16 @@ NS.on("PLAYER_LOGIN", function()
   NS.makeKit()
   NS.startModules()
   if NS.mover then NS.mover.placeAll() end
+  FD.sync()
   NS.emit("BUI_LOGIN")
+  -- a fresh install opens on the setup questions, once
+  if not NS.DB().setupDone then
+    NS.later(3, function()
+      if NS.DB().setupDone or LK.inCombat() then return end
+      NS.say(L["Welcome! Three questions on the Quick page set up your layout. /bui setup opens them again."])
+      if NS.ui then NS.ui.open("quick") end
+    end)
+  end
 end)
 
 -- ---------------------------------------------------------------- slash command
@@ -262,11 +327,14 @@ NS.HELP = {
   {"quick", "open Quick"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
   {"preset <centred|classic|compact>", "put every frame where a layout has it"},
   {"undo", "take back your last change (settings, a layout, a frame move)"},
+  {"setup", "the three setup questions (on the Quick page)"},
+  {"export", "a text string of this profile to share (on the Profiles page)"},
   {"selftest", "run the self-check, then Reload UI to save it"},
   {"reset", "put the settings window back in the middle"},
 }
 local PAGES = {quick = "quick", look = "look", profiles = "profiles", guide = "guide", unitframes = "unitframes",
-  frames = "unitframes", party = "party", minimap = "minimap", map = "minimap", info = "minimap"}
+  frames = "unitframes", party = "party", minimap = "minimap", map = "minimap", info = "minimap", bars = "actionbars",
+  actionbars = "actionbars", setup = "quick"}
 function NS.slash(msg)
   msg = tostring(msg or "")
   local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
@@ -284,6 +352,9 @@ function NS.slash(msg)
       NS.say(string.format(L["Undone: %s"], what))
       if NS.options then NS.options.syncAll() end
     else NS.say(L["Nothing to undo."]) end
+  elseif cmd == "export" then
+    if NS.ui then NS.ui.open("profiles") end
+    if NS.options and NS.options.export then NS.options.export() end
   elseif cmd == "selftest" then if NS.selfCheck then NS.selfCheck.run() end
   elseif cmd == "reset" then
     NS.DB().win.pos = nil

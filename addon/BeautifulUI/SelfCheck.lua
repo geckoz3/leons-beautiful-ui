@@ -109,6 +109,34 @@ add("party", "Party frames", function()
     #found > 0 and table.concat(found, ", ") or "none", #hid > 0 and table.concat(hid, ", ") or "none",
     RegisterStateDriver and "yes" or "no", range, tostring(P.driver))
 end)
+add("auras", "Buffs and debuffs on party frames", function()
+  need(NS.party and NS.party.on, "party frames are off")
+  local modern = NS.api("UnitAuras", "GetAuraDataByIndex") and "yes" or "no"
+  local old = NS.LK.fn("UnitAura") and "yes" or "no"
+  if modern == "no" and old == "no" then return "fail", "no aura call in this client: party frames show no buffs or debuffs" end
+  local p = NS.party.frames.party1
+  local n = p and p.auraCount or 0
+  local dur = NS.api("UnitAuras", "GetAuraDuration") and "yes" or "no"
+  local swipe = p and p.auraIcons and p.auraIcons[1] and p.auraIcons[1].cd and p.auraIcons[1].cd.SetCooldownFromDurationObject and "yes" or "no"
+  return "pass", string.format("C_UnitAuras.GetAuraDataByIndex: %s; UnitAura: %s; GetAuraDuration: %s; duration swipe: %s; party1 shows %d",
+    modern, old, dur, swipe, n)
+end)
+add("actionbars", "Action bars", function()
+  need(NS.bars and NS.bars.on, "action bars are off")
+  local AB = NS.bars
+  local parts, empty = {}, {}
+  for _, d in ipairs(AB.DEF) do
+    local n = #(d.buttons or {})
+    table.insert(parts, d.id .. " " .. n .. "/" .. d.n)
+    if n == 0 and (d.id == "bar1") then table.insert(empty, d.id) end
+  end
+  if #empty > 0 then return "fail", "no buttons found for the main bar (ActionButton1 to 12)" end
+  local wrong = 0
+  for b, d in pairs(AB.mine) do if b:GetParent() ~= d.holder then wrong = wrong + 1 end end
+  return "pass", string.format("buttons: %s; game bits hidden: %s; client: %s; keybind hook: %s; moved back by the game: %d",
+    table.concat(parts, ", "), #(AB.hidden or {}) > 0 and table.concat(AB.hidden, ", ") or "none",
+    AB.modern() and "micro menu in its own frame" or "micro menu on the main bar", tostring(AB.hookedBy or "none"), wrong)
+end)
 add("minimap", "Minimap", function()
   need(NS.minimap and NS.minimap.on, "the minimap is off")
   local MM = NS.minimap
