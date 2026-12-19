@@ -3,6 +3,34 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.5.0 (2026-12-19)
+
+Nameplates in Beautiful UI's look, on a new **Nameplates** page (`/bui plates`). After installing, Reload UI is enough
+(no full restart): every file was already in the addon from 1.0.0.
+
+- **Nameplates**: a slim plate in the Soft Slate look sits over each of the game's nameplates: a health bar in
+  friend-or-foe colours, the name above it and the health as a percent. The game's own plate stays underneath and
+  still takes your clicks; only its look fades out, and it comes back when the part is off.
+- **Size**: small, medium or large. **Health text**: percent (the default), health, both or none; small plates
+  leave it out.
+- **Threat colours**: in a fight, a creature's bar shows your threat on it. As a tank: green while you hold it,
+  orange when you're losing it, red when it's on someone else. As damage or a healer: orange when you're close to
+  pulling it, red when it's on you. **By your spec** (the default) picks tank colours on a tank spec; Tank, Damage or
+  healer, and Off are there too.
+- **Class colours** (on by default): players' plates and names in their class colour.
+- **Cast bars** (on by default): a thin bar under a plate while that unit casts, with the spell's name; red when it's
+  interrupted.
+- **Your debuffs** (on by default): up to four of your own debuffs above an enemy's plate, with their timers.
+- **Your target**: its plate is edged in your theme's colour, and the others fade a little while you have one
+  (**Fade the others**, under More). A unit's **raid marker** shows beside its plate.
+- **Friendly plates** (on by default): friendly players and creatures get the look too; turn it off to leave them to
+  the game. In dungeons the game keeps friendly plates to itself, so those stay the game's. Your own plate (the
+  game's personal resource display) is left alone.
+- Beside another UI addon's nameplates, ours stay off.
+- **Guide**: a new Nameplates area; `/bui plates` under Commands; 1.5 taken off Coming next.
+- **Self-check**: plates made and on screen, how many had the game's look faded, and whether this client has the
+  threat and spec-role calls the threat colours use.
+
 ## 1.4.0 (2026-12-19)
 
 Tooltips and a slim chat, both in Beautiful UI's look, on a new **Tooltips and chat** page (`/bui tips` or

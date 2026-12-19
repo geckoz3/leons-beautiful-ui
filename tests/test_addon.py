@@ -82,7 +82,7 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (7 of them)", len(later) == 7, later)
+check("the later modules are placeholders (6 of them)", len(later) == 6, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -92,7 +92,7 @@ for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -618,6 +618,61 @@ check("no errors from chat", ns8.lastError is None, ns8.lastError)
 L13, ns13 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {tooltips = {enabled = false}, chat = {enabled = false}}, pos = {}}}}")
 r = lua(L13, "return NS.modules.tooltips.state, NS.modules.chat.state, GameTooltip.NineSlice:GetAlpha(), ChatFrame1Background:GetAlpha(), NS.tooltips.cards.GameTooltip", ns13)
 check("tooltips and chat off: the game's own look stays untouched", r == ("off", "off", 1, 1, None), r)
+
+# ---------------------------------------------------------------- 24. 1.5: nameplates
+L14, ns14 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L14, """local NP = NS.plates; local f1, f2 = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+return NS.modules.nameplates.state, NP.count, f1 ~= nil and f1:GetParent() == NamePlate1, NamePlate1.UnitFrame:GetAlpha(), f2 ~= nil, NamePlate2.UnitFrame:GetAlpha()""", ns14)
+check("nameplates: a plate of ours on each of the game's plates on screen; the game's own look fades", r == ("on", 2, True, 0, True, 0), r)
+r = lua(L14, """local f = NS.plates.byUnit.nameplate1
+return f.name:GetText(), f.htext:GetText(), f.mark.shown, f.debuffs[1].shown, f.debuffs[2].shown, f.auraCount""", ns14)
+check("the enemy's plate: its name, 70%, the skull marker and your one debuff", r == ("Defias Thug", "70%", True, True, False, 1), r)
+r = lua(L14, "local f = NS.plates.byUnit.nameplate2; local c = f.name.color; return c[1], c[2], c[3], f.debuffs[1].shown", ns14)
+check("a friendly player's plate: named in their class colour, no debuffs shown", r == (0.96, 0.55, 0.73, False), r)
+r = lua(L14, """local NP = NS.plates; local out = {}
+local function col() local r = {NP.colour('nameplate1')}; return string.format('%.2f %.2f %.2f', r[1], r[2], r[3]) end
+out[1] = col()
+__threat.nameplate1 = 3; out[2] = col()
+__threat.nameplate1 = 1; out[3] = col()
+__role = 'TANK'; __threat.nameplate1 = 3; out[4] = col()
+__threat.nameplate1 = 2; out[5] = col()
+__threat.nameplate1 = 0; __combat = true; out[6] = col(); __combat = false
+NS.set('nameplates', 'threat', 'off'); __threat.nameplate1 = 3; out[7] = col()
+NS.set('nameplates', 'threat', 'auto'); __role = 'DAMAGER'; __threat.nameplate1 = nil
+return table.concat(out, ' | ')""", ns14)
+check("threat colours: friend or foe out of a fight; damage red on you, orange close; a tank (by spec) green, orange losing it, red when it's on someone else; Off ignores threat",
+      r == "0.85 0.20 0.20 | 0.90 0.20 0.20 | 1.00 0.55 0.10 | 0.25 0.80 0.35 | 1.00 0.55 0.10 | 0.90 0.20 0.20 | 0.85 0.20 0.20", r)
+r = lua(L14, """local old = __units.target; __units.target = __units.nameplate1; __fire('PLAYER_TARGET_CHANGED')
+local f1, f2 = NS.plates.byUnit.nameplate1, NS.plates.byUnit.nameplate2; local L = NS.kit.C.line; local e = f1.body.edge.rgba
+local a = {f1:GetAlpha(), f2:GetAlpha(), e[1] == L[1] and e[2] == L[2]}
+NS.set('nameplates', 'fade', false); local b = f2:GetAlpha(); NS.set('nameplates', 'fade', true)
+__units.target = old; __fire('PLAYER_TARGET_CHANGED'); return a[1], a[2], a[3], b""", ns14)
+check("your target's plate is edged in your theme's colour and the others fade (Fade the others off: they don't)", r == (1, 0.6, True, 1), r)
+r = lua(L14, """__castUnit = 'nameplate1'; __cast = {'Fireball', 'Fireball', 135812, 999000, 1002000}; __fire('UNIT_SPELLCAST_START', 'nameplate1')
+local cb = NS.plates.byUnit.nameplate1.cast; local a = cb.shown and cb.spell:GetText()
+NS.set('nameplates', 'cast', false); local b = cb.shown; NS.set('nameplates', 'cast', true)
+__cast = nil; __castUnit = 'player'; return a, b""", ns14)
+check("a plate's cast bar shows what the unit casts; Cast bars off hides it", r == ("Fireball", False), r)
+r = lua(L14, """__units.nameplate1.hp = 250; __fire('UNIT_HEALTH', 'nameplate1'); local f = NS.plates.byUnit.nameplate1; local t = f.htext:GetText(); local v = f.health:GetValue()
+NS.set('nameplates', 'size', 'S'); local small = f.htext.shown; NS.set('nameplates', 'size', 'M'); __units.nameplate1.hp = 700
+return t, v, small, f.body:GetWidth()""", ns14)
+check("health follows the unit; small plates leave the health text out", r == ("25%", 250, False, 140), r)
+r = lua(L14, """NS.set('nameplates', 'friendly', false); local NP = NS.plates; local a = NP.byUnit.nameplate2 == nil and NamePlate2.UnitFrame:GetAlpha()
+NS.set('nameplates', 'friendly', true); local b = NP.byUnit.nameplate2 ~= nil and NamePlate2.UnitFrame:GetAlpha()
+__fire('NAME_PLATE_UNIT_REMOVED', 'nameplate1'); local c = NP.byUnit.nameplate1 == nil; __fire('NAME_PLATE_UNIT_ADDED', 'nameplate1')
+return a, b, c, NP.byUnit.nameplate1 ~= nil, NP.count""", ns14)
+check("Friendly plates off gives friendly plates back to the game; a plate leaving and coming back is reused", r == (1, 0, True, True, 2), r)
+r = lua(L14, "__units.nameplate1.hp = __secret(1); __fire('UNIT_HEALTH', 'nameplate1'); __units.nameplate1.hp = 700; return NS.lastError", ns14)
+check("a hidden health value goes to the bar without errors", r is None, r)
+r = lua(L14, "NS.ui.open('nameplates'); return NS.ui.pages.nameplates.failed, NS.selfCheck.run().counts.fail", ns14)
+check("the Nameplates page builds and the self-check passes", r == (None, 0), r)
+check("no errors from nameplates", ns14.lastError is None, ns14.lastError)
+L15, ns15 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {nameplates = {enabled = false}}, pos = {}}}}")
+r = lua(L15, "return NS.modules.nameplates.state, NamePlate1.UnitFrame:GetAlpha(), NS.plates.count", ns15)
+check("nameplates off: the game's plates stay as they are, nothing is built", r == ("off", 1, 0), r)
+L16, ns16 = boot(before="__addons = {'BeautifulUI', 'EllesmereUI', 'EllesmereUINameplates'}")
+r = lua(L16, "return NS.modules.nameplates.state, NamePlate1.UnitFrame:GetAlpha()", ns16)
+check("beside another UI addon's nameplates: ours stay off", r == ("beside", 1), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

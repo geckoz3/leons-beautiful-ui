@@ -174,6 +174,21 @@ add("chat", "Chat", function()
   return "pass", string.format("windows: %d; game art faded: %d pieces; message filter: %s; link clicks by: %s; lines readable for copying: %s",
     n, faded, rawget(_G, "ChatFrame_AddMessageEventFilter") and "yes" or "no", tostring(CH.how), lines and tostring(#lines) or "no")
 end)
+add("nameplates", "Nameplates", function()
+  need(NS.plates and NS.plates.on, "nameplates are off")
+  local NP = NS.plates
+  local get = NS.api("NamePlate", "GetNamePlateForUnit")
+  if not get then return "fail", "C_NamePlate.GetNamePlateForUnit is missing: no plate can be found" end
+  local shown, faded = 0, 0
+  for _, f in pairs(NP.byUnit) do
+    shown = shown + 1
+    local uf = rawget(f.plate, "UnitFrame")
+    if type(uf) == "table" and uf.GetAlpha and uf:GetAlpha() == 0 then faded = faded + 1 end
+  end
+  return "pass", string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s",
+    NP.count, shown, faded, NS.api("NamePlate", "GetNamePlates") and "yes" or "no", NS.LK.fn("UnitThreatSituation") and "yes" or "no",
+    NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role())
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

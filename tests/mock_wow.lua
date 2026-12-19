@@ -309,3 +309,27 @@ function ChatFrame_AddMessageEventFilter(e, fn) __chatFilters[e] = fn end
 __itemRefCallbacks = {}
 EventRegistry = {RegisterCallback = function(self, e, fn, owner) __itemRefCallbacks[e] = fn end}
 function SetItemRef(link, text, button) end
+
+-- ---------------------------------------------------------------- 1.5: nameplates
+-- two plates on screen: an enemy creature (nameplate1, skull marker, one of your debuffs on it) and a friendly player
+-- (nameplate2). Each of the game's plates has its own look in a UnitFrame child.
+__units.nameplate1 = {name = "Defias Thug", level = 15, hp = 700, hpMax = 1000, pp = 0, ppMax = 0, reaction = 2}
+__units.nameplate2 = {name = "Mira", class = {"Paladin", "PALADIN"}, level = 60, hp = 3000, hpMax = 4000, pp = 0, ppMax = 0, player = true}
+__auras.nameplate1 = {HARMFUL = {{icon = 135812, applications = 0, dispelName = nil, duration = 12, expirationTime = 1010, auraInstanceID = 21, mine = true}}, HELPFUL = {}}
+__plates = {}
+for i = 1, 2 do
+  local p = CreateFrame("Frame", "NamePlate" .. i, UIParent)
+  p.namePlateUnitToken = "nameplate" .. i
+  p.UnitFrame = CreateFrame("Frame", nil, p)
+  __plates["nameplate" .. i] = p
+end
+C_NamePlate = {GetNamePlateForUnit = function(u) return __plates[u] end,
+  GetNamePlates = function() local o = {}; for i = 1, 2 do o[i] = __plates["nameplate" .. i] end; return o end}
+-- threat: 0 none, 1 higher than the tank, 2 tanking but losing it, 3 tanking securely
+__threat = {}
+function UnitThreatSituation(p, u) return __threat[u] end
+__marks = {nameplate1 = 8}
+function GetRaidTargetIndex(u) return __marks[u] end
+function UnitCanAttack(a, u) return U(u) ~= nil and (U(u).reaction or 5) <= 4 end
+__role = "DAMAGER"
+function GetSpecializationRole() return __role end
