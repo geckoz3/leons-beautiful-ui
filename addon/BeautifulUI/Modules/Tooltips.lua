@@ -24,7 +24,7 @@ function T.dress(tt, name)
   local card = CreateFrame("Frame", nil, tt)
   card:SetAllPoints()
   K.dress(card, K.C.card, 0.96, K.C.edge, 8)
-  NS.skin.lift(card, 8)
+  NS.skin.lift(card, 8, true)
   -- (1.21) with Depth on, an item's quality is a strip down the left side; the outline stays slate
   card.strip = card:CreateTexture(nil, "BORDER", nil, 3)
   card.strip:SetPoint("TOPLEFT", 2, -6); card.strip:SetPoint("BOTTOMLEFT", 2, 6); card.strip:SetWidth(3)

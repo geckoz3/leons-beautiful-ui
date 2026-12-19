@@ -179,7 +179,7 @@ function UF.button(unit, id, parent)
   f:SetAttribute("*type2", "togglemenu")
   f:RegisterForClicks("AnyUp")
   K.dress(f, C.card, 0.92, C.edge, 8)
-  NS.skin.lift(f, 8)
+  NS.skin.lift(f, 8, true)
   -- (1.21) D8: the alert glow round the frame, and the target's slow pulse in a fight
   f.glow = NS.skin.glow(f, 12, 4)
   f.pulses = false
@@ -636,7 +636,7 @@ function UF.castBar(unit, id, parent)
   local f = CreateFrame("Frame", own and "BeautifulUI_CastBar" or nil, parent or UIParent)
   f.unit = unit
   K.dress(f, C.card, 0.92, C.edge, 4)
-  NS.skin.lift(f, 4)
+  NS.skin.lift(f, 4, true)
   f.bar = NS.makeBar(f)
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)

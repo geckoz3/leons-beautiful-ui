@@ -13,6 +13,7 @@ function LK.makeKit(NS)
   local A = TH[3]
   SK.square = look.edges == "square"
   SK.depth = (NS.depth and NS.depth()) or 0
+  SK.glassOn = (NS.glass and NS.glass()) or false
   local S = SK.slate
   local th = function(c) return SK.themed(c, A) end
   local C = {

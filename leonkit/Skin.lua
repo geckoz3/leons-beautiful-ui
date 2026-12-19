@@ -145,7 +145,24 @@ function LK.installSkin(NS)
   end
   -- D1 and D2: a soft shadow under f (two dark shapes, offset down, the wider one fainter) and a 1px light line along
   -- its top edge, as if lit from above. r: f's corner size. Nothing at depth 0; drawn once (f.lift).
-  function SK.lift(f, r)
+  -- (LeonKit 4) glass: a frame out in the world (world = true) gets a darker, deeper fill, so text stands out on any
+  -- ground, and a faint sheen over its top half, the look of Leon's Academy's cards over its picture. SK.glassOn
+  -- comes from the addon's NS.glass() (nil: off).
+  SK.glassOn = false
+  function SK.glass(f, r)
+    if not (SK.glassOn and f) or rawget(f, "glassy") then return end
+    local C = SK.C
+    local bg = rawget(f, "bg")
+    if bg and C then bg:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], SK.glassA or 0.86) end
+    local sh = SK.shape(f, "BORDER", {1, 1, 1}, 1, r or 8, false, 1)
+    if sh then
+      sh:ClearAllPoints(); sh:SetPoint("TOPLEFT", 1, -1); sh:SetPoint("TOPRIGHT", -1, -1); sh:SetPoint("BOTTOM", f, "CENTER", 0, 0)
+      SK.grad(sh, "VERTICAL", {1, 1, 1, 0}, {1, 1, 1, 0.07})
+    end
+    f.glassy = sh or true
+  end
+  function SK.lift(f, r, world)
+    if world then SK.glass(f, r) end
     if SK.depth <= 0 or not f or rawget(f, "lift") then return f and rawget(f, "lift") end
     local d = SK.depth
     r = SK.snap(r or 8)
