@@ -225,6 +225,31 @@ add("questtracker", "Quest tracker", function()
   return "pass", string.format("tracker: %s; art faded: %s; at our spot: %s; card: %s",
     tostring(Q.name), NS.hiddenBits["quest:NineSlice"] and "border" or "no border found", tostring(rel == Q.spot), Q.card and "yes" or "no")
 end)
+add("reminders", "Buff reminders", function()
+  need(NS.reminders and NS.reminders.on, "buff reminders are off")
+  local R = NS.reminders
+  local _, token = NS.V(UnitClass, "player")
+  local known = {}
+  for _, g in ipairs(R.CLASS[token or ""] or {}) do
+    for _, id in ipairs(g[2]) do if R.knows(id) then table.insert(known, (R.spellName(id) or ("?" .. id))) end end
+  end
+  local names = {}
+  for _, m in ipairs(R.shown) do table.insert(names, m[1]) end
+  return "pass", string.format("class: %s; buffs known for reminders: %s; missing now: %s; spell names by: %s; known spells by: %s; weapon enchant call: %s",
+    tostring(token), #known > 0 and table.concat(known, ", ") or "none", #names > 0 and table.concat(names, ", ") or "nothing",
+    NS.api("Spell", "GetSpellName") and "C_Spell" or (rawget(_G, "GetSpellInfo") and "GetSpellInfo" or "none"),
+    rawget(_G, "IsPlayerSpell") and "IsPlayerSpell" or (rawget(_G, "IsSpellKnown") and "IsSpellKnown" or "none"), rawget(_G, "GetWeaponEnchantInfo") and "yes" or "no")
+end)
+-- the plan's decision on a cooldown viewer: build it only if Forever has the game's own viewer to restyle
+add("cooldownviewer", "The game's cooldown viewer (for a later release)", function()
+  local found = {}
+  for _, n in ipairs({"EssentialCooldownViewer", "UtilityCooldownViewer", "BuffIconCooldownViewer", "BuffBarCooldownViewer", "CooldownViewerSettings"}) do
+    if rawget(_G, n) then table.insert(found, n) end
+  end
+  local api = rawget(_G, "C_CooldownViewer") and "C_CooldownViewer" or nil
+  need(#found > 0 or api, "this client has no cooldown viewer: the Cooldown viewer part stays off the plan")
+  return "pass", "frames: " .. (#found > 0 and table.concat(found, ", ") or "none") .. "; API: " .. tostring(api)
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

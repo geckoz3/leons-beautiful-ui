@@ -7,7 +7,7 @@ moved by dragging it.
 
 `/bui` opens the settings; `/bui move` moves frames; `/bui help` lists the commands.
 
-## In 1.8
+## In 1.9
 
 | Part | What it does |
 |---|---|
@@ -23,6 +23,7 @@ moved by dragging it.
 | Game windows | Character, spellbook, talents, mail, merchant and the game menu on a Soft Slate card with their frame art faded, each on or off at once |
 | Bags | The game's one-bag window on a card at its own spot, slots edged by quality, junk faded, free slots and a Sort button; the bank in the same look |
 | Quest tracker | The game's quest tracker on a card at its own spot under the minimap, faint or hidden in a fight |
+| Buff reminders | Icons in the middle of the screen for your class's missing buffs, a weapon poison or imbue, and Well Fed in dungeons, out of a fight |
 | Move frames | Drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
 | Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
 | Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
@@ -30,8 +31,8 @@ moved by dragging it.
 | Undo | Takes back your last change: a setting, a layout, a frame move, a card's Reset or a profile reset |
 | Look | Your class's theme by default (or any of 20), rounded or square edges, Inter or the game's font |
 
-Buff reminders
-follow, one part a release (see the Guide page in game).
+Every part of the plan is in. A damage meter and a cooldown viewer are kept for a later release (the cooldown
+viewer only if the game turns out to have one to restyle; the self-check looks for it).
 
 While you build your UI, Beautiful UI runs beside another full UI addon: each part stays off while the other addon's
 matching part is loaded.

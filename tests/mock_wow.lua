@@ -413,3 +413,15 @@ ObjectiveTrackerFrame.Header = CreateFrame("Frame", nil, ObjectiveTrackerFrame)
 ObjectiveTrackerFrame.Header.Background = ObjectiveTrackerFrame.Header:CreateTexture()
 ObjectiveTrackerFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -300)
 function __gameLayout() ObjectiveTrackerFrame:ClearAllPoints(); ObjectiveTrackerFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -300) end
+
+-- ---------------------------------------------------------------- 1.9: buff reminders
+-- the paladin knows Devotion Aura and Blessing of Might; nothing is on them yet
+__spells = {[465] = {"Devotion Aura", 135893}, [19740] = {"Blessing of Might", 135906}, [19705] = {"Well Fed", 136000}}
+__known = {[465] = true, [19740] = true}
+C_Spell = {GetSpellName = function(id) return __spells[id] and __spells[id][1] end, GetSpellTexture = function(id) return __spells[id] and __spells[id][2] end}
+function IsPlayerSpell(id) return __known[id] or false end
+__instance = nil
+function IsInInstance() if __instance then return true, __instance end return false, "none" end
+function IsInGroup() return true end
+__mainEnchant = false
+function GetWeaponEnchantInfo() return __mainEnchant end

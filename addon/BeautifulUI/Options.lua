@@ -1,5 +1,5 @@
 -- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
--- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Nameplates, Windows and quests, Bags, Profiles (with talent specs and sharing),
+-- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Nameplates, Windows and quests, Bags, Reminders, Profiles (with talent specs and sharing),
 -- Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
@@ -47,6 +47,7 @@ O.NOTES = {
   ["Nameplates"] = "Slim plates over the game's nameplates, in your look.",
   ["Game windows"] = "Each window turns on or off at once. Nothing in them moves: only the look changes.",
   ["Quest tracker"] = "The list of quests you follow, on a card at a spot of its own.",
+  ["Buff reminders"] = "Icons for what's missing from you, out of a fight. Move the row in move-frames mode.",
   ["Bags"] = "Your bags in one window, in Beautiful UI's look. The item buttons stay the game's.",
   ["Slots"] = "How each slot looks, and the bank.",
   ["Threat and casts"] = "What a plate shows in a fight.",
@@ -386,6 +387,12 @@ UI.addPage("bags", L["Bags"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Bags", defsOf("bags", "Bags"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"bags"}) end},
     {"Slots", defsOf("bags", "Slots")},
+  })
+end, function() drawStates() end)
+
+UI.addPage("reminders", L["Reminders"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Buff reminders", defsOf("reminders"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"reminders"}) end},
   })
 end, function() drawStates() end)
 

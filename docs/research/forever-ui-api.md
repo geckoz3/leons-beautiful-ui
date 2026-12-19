@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-to 1.8 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+to 1.9 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -48,5 +48,7 @@ that settles one.
 | 39 | The game's one-bag window is `ContainerFrameCombinedBags`, shown while the `combinedBags` setting (`C_CVar`) is 1; separate bags are `ContainerFrame1`-`13`. Item buttons come from the window's `EnumerateValidItems` (else `<window>Item<n>`) and know their bag (`GetBagID`) and slot (`GetID`); `UpdateItems` (or `ContainerFrame_Update`) fills them and can be post-hooked; `UpdateContainerFrameAnchors` places the windows | Bags (1.7) | **Unknown**: check `bags` lists the windows, the one-bag setting and how slots are filled |
 | 40 | `C_Container.GetContainerItemInfo(bag, slot).quality`, `GetContainerNumFreeSlots`, `GetContainerNumSlots`, `SortBags`, `SortBankBags`; the bank is `BankFrame` with `BankFrameItem1`-`28` | Bags | Assumed (check `bags` says whether the sort calls exist) |
 | 41 | The quest tracker is `ObjectiveTrackerFrame` (modern), else `WatchFrame` or `QuestWatchFrame`, with a `NineSlice` and a `Header.Background`; the game re-places it with `SetPoint`, which a post-hook can follow by moving it back to our spot out of combat without tainting the game's layout | Quest tracker (1.8) | **Unknown**: check `questtracker` names the tracker and whether it sits at our spot; watch for blocked-action errors after moving it |
+| 42 | Spell names and pictures from ids: `C_Spell.GetSpellName` / `GetSpellTexture` (else `GetSpellInfo`); known spells: `IsPlayerSpell` (else `IsSpellKnown`); the class buffs' ids are the classic ranks (Devotion Aura 465, Blessing of Might 19740, Arcane Intellect 1459...); a player aura's `name`; `GetWeaponEnchantInfo`; `IsInInstance` | Buff reminders (1.9) | **Unknown**: check `reminders` lists the buffs it knows for your class and what's missing; Forever's own spells may have other ids |
+| 43 | The game's cooldown viewer (`EssentialCooldownViewer`, `UtilityCooldownViewer`, `BuffIconCooldownViewer`, `BuffBarCooldownViewer`, `C_CooldownViewer`) | Cooldown viewer (later) | **Unknown**: the `cooldownviewer` check passes if Forever has it (then the part can be built) and skips if not |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.
