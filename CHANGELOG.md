@@ -3,6 +3,20 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.25.0 (2026-12-19)
+
+A cleaner chat, from your 10:45 screenshot. Reload UI is enough.
+
+- **Chat > one card**: each chat window's tabs, lines and typing box sit in one card. The tabs are on a strip at its
+  top with a line under them; the chosen tab is white and underlined in your theme's colour, the others muted. The
+  typing box opens inside the card's bottom (the card grows to hold it) instead of in a strip of its own.
+- **Chat > tabs**: names fit again (they were cut to "Gene..." and "Combat L..."), and **Tabs always shown** (new, on)
+  keeps them readable instead of fading out.
+- **Chat > Short channel names** (new, on): "[2. Trade - English 54]" shows as "[T]", General as "[G]", Looking for
+  group as "[LFG]". Your own channels keep their names.
+- **Chat > Side buttons** (new, off): the game's chat menu, channel, voice and scroll buttons beside the chat are
+  hidden, so nothing hangs off the card. Turn it on to bring them back.
+
 ## 1.24.0 (2026-12-19)
 
 From your 10:45 screenshot: the menu bars, the minimap button and the player's health text. Reload UI is enough.

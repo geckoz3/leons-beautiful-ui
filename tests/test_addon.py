@@ -1112,6 +1112,23 @@ b.scripts.OnClick(b, 'RightButton'); local on = NS.mover.on; NS.mover.toggle()
 return was, on, NS.ui.frame and NS.ui.frame:IsShown() or false""", ns33)
 check("(1.24) right-clicking the minimap's Beautiful UI button opens move-frames mode (left-click still opens the settings)", r == (False, True, False), r)
 
+# ---------------------------------------------------------------- 34. 1.25: chat, cleaner
+L34, ns34 = boot(saved="{schema = 2, setupDone = true}", before="ChatFrameMenuButton = CreateFrame('Button', 'ChatFrameMenuButton', UIParent)")
+r = lua(L34, """local CH = NS.chat; local f = __chatFilters.CHAT_MSG_CHANNEL
+local _, m, au, la, ch = f(nil, 'CHAT_MSG_CHANNEL', 'WTS portal', 'Cay', '', '2. Trade - English 54', '', '', 0, 2, 'Trade')
+local _, _, _, _, ch2 = f(nil, 'CHAT_MSG_CHANNEL', 'hi', 'Mira', '', '5. MyGuildChan', '', '', 0, 5, 'MyGuildChan')
+NS.set('chat', 'short', false); local off = select(1, f(nil, 'CHAT_MSG_CHANNEL', 'hi', 'Mira', '', '1. General - Orgrimmar')); NS.set('chat', 'short', true)
+return m, au, ch, ch2, off, CH.shortName('1. General - Orgrimmar'), CH.shortName('4. LookingForGroup')""", ns34)
+check("(1.25) Short channel names: [2. Trade - English 54] shows as [T], a custom channel keeps its name, off leaves them", r == ("WTS portal", "Cay", "T", "5. MyGuildChan", False, "G", "LFG"), r)
+r = lua(L34, """local CH = NS.chat; local hidden = ChatFrameMenuButton:GetParent() == NS.hidden
+NS.set('chat', 'buttons', true); local back = ChatFrameMenuButton:GetParent() == UIParent; NS.set('chat', 'buttons', false)
+local eb, card = ChatFrame1EditBox, CH.cards[1]
+eb:Show(); CH.fitCard(1); local open = card.points[2][2] == eb
+eb:Hide(); CH.fitCard(1); local shut = card.points[2][2] == ChatFrame1
+return hidden, back, open, shut, card.points[1][5], CH.tabs[1].buiLine ~= nil, NS.lastError""", ns34)
+check("(1.25) the chat's side buttons hide (Side buttons gives them back); one card holds the tabs, the lines and the typing box while it's open",
+      r == (True, True, True, True, 30, True, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
