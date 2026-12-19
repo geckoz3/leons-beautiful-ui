@@ -62,23 +62,142 @@ function S.character(d, f)
       end
     end
   end
-  -- the tabs under the window: flat, the chosen one in the theme's colour
-  for i = 1, 5 do
+  -- (1.30.1) the tabs: Forever puts them in a column of round icon buttons beside the window, other clients under it.
+  -- Their frame art fades (named pieces and any texture that isn't the icon, the text or the hover), each gets a slate
+  -- square, the chosen one a bar in the theme's colour, and they're raised over the panes that open beside the window
+  -- (Reputation's detail pane covered them, so they couldn't be clicked). Their place is never changed.
+  for i = 1, 6 do
     local tn = "CharacterFrameTab" .. i
     local tab = rawget(_G, tn)
-    if type(tab) == "table" then
-      for _, k in ipairs(S.TAB_ART) do S.fade(d, rawget(tab, k) or rawget(_G, tn .. k), d.key .. tn .. k) end
-      if not rawget(tab, "buiCard") then
-        local c = CreateFrame("Frame", nil, tab)
-        c:SetPoint("TOPLEFT", 4, -2); c:SetPoint("BOTTOMRIGHT", -4, 4)
-        c:SetFrameLevel(math.max(0, (tab:GetFrameLevel() or 1) - 1))
-        K.dress(c, K.C.card, 0.96, K.C.edge, 4)
-        NS.skin.lift(c, 4, true)
-        rawset(tab, "buiCard", c)
-        table.insert(d.backs, c)
+    if type(tab) == "table" and tab.CreateTexture then S.charTab(d, tab, tn, i) end
+  end
+  -- (1.30.1) the panes inside the window (Reputation, Skills, Honor, Currency...) and the detail panes beside it
+  for _, n in ipairs(S.CHAR_PANES) do
+    local p = rawget(_G, n)
+    if type(p) == "table" and p.CreateTexture then S.pane(d, p, n) end
+  end
+  for _, n in ipairs(S.CHAR_SIDE) do
+    local p = rawget(_G, n)
+    if type(p) == "table" and p.CreateTexture then S.sideCard(d, p, n) end
+  end
+  if f.HookScript and not rawget(f, "buiTabs") then
+    rawset(f, "buiTabs", true)
+    f:HookScript("OnShow", function() S.tabState(d) end)
+  end
+  local hs = rawget(_G, "hooksecurefunc")
+  if hs and rawget(_G, "PanelTemplates_SetTab") and not S.tabHook then
+    S.tabHook = true
+    hs("PanelTemplates_SetTab", function(fr) if fr == f then S.tabState(d) end end)
+  end
+  S.tabState(d)
+end
+S.CHAR_PANES = {"PaperDollFrame", "PetPaperDollFrame", "ReputationFrame", "SkillFrame", "HonorFrame", "PVPFrame",
+  "TokenFrame", "CharacterStatsPane", "ReputationListScrollFrame", "SkillListScrollFrame", "SkillDetailScrollFrame"}
+S.CHAR_SIDE = {"ReputationDetailFrame", "TokenFramePopup"}
+S.ICON_KEYS = {"Icon", "icon", "TabIcon"}
+-- is this texture a tab's icon? named so, or drawn in the ARTWORK layer
+function S.isIcon(tab, r)
+  for _, k in ipairs(S.ICON_KEYS) do if rawget(tab, k) == r then return true end end
+  return r.GetDrawLayer and r:GetDrawLayer() == "ARTWORK"
+end
+function S.charTab(d, tab, tn, i)
+  local K = NS.kit
+  for _, k in ipairs(S.TAB_ART) do S.fade(d, rawget(tab, k) or rawget(_G, tn .. k), d.key .. tn .. k) end
+  local w, h = tab:GetWidth() or 0, tab:GetHeight() or 0
+  local square = w > 0 and math.abs(w - h) <= 10
+  if tab.GetRegions then
+    local n = 0
+    for _, r in ipairs({tab:GetRegions()}) do
+      n = n + 1
+      if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then
+        local layer = r.GetDrawLayer and r:GetDrawLayer()
+        if square and S.isIcon(tab, r) then
+          if r.SetTexCoord then r:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+        elseif layer ~= "HIGHLIGHT" and layer ~= "ARTWORK" or square and layer ~= "HIGHLIGHT" then
+          S.fade(d, r, d.key .. tn .. "r" .. n)
+        end
       end
     end
   end
+  if not rawget(tab, "buiCard") then
+    local c = CreateFrame("Frame", nil, tab)
+    if square then c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+    else c:SetPoint("TOPLEFT", 4, -2); c:SetPoint("BOTTOMRIGHT", -4, 4) end
+    c:SetFrameLevel(math.max(0, (tab:GetFrameLevel() or 1) - 1))
+    K.dress(c, square and K.C.deep or K.C.card, 0.96, K.C.edge, square and 8 or 4)
+    NS.skin.lift(c, square and 8 or 4, true)
+    c.sel = c:CreateTexture(nil, "OVERLAY")
+    if square then c.sel:SetPoint("TOPLEFT", 0, -4); c.sel:SetPoint("BOTTOMLEFT", 0, 4); c.sel:SetWidth(2)
+    else c.sel:SetPoint("BOTTOMLEFT", 6, 0); c.sel:SetPoint("BOTTOMRIGHT", -6, 0); c.sel:SetHeight(2) end
+    local lc = K.C.line
+    c.sel:SetColorTexture(lc[1], lc[2], lc[3], 1)
+    c.sel:Hide()
+    c.square, c.index = square, i
+    rawset(tab, "buiCard", c)
+    table.insert(d.backs, c)
+    if tab.HookScript then tab:HookScript("OnClick", function() S.tabState(d) end) end
+  end
+  d.tabs = d.tabs or {}
+  if not d.tabSeen then d.tabSeen = {} end
+  if not d.tabSeen[tab] then d.tabSeen[tab] = true; table.insert(d.tabs, tab) end
+end
+-- the chosen tab gets its bar, and every tab sits over the side panes so it can be clicked
+function S.tabState(d)
+  local f = rawget(_G, "CharacterFrame")
+  if not (f and d.tabs) then return end
+  local sel = rawget(f, "selectedTab")
+  local top = (f.GetFrameLevel and f:GetFrameLevel() or 1)
+  for _, n in ipairs(S.CHAR_SIDE) do
+    local p = rawget(_G, n)
+    if type(p) == "table" and p.GetFrameLevel then top = math.max(top, p:GetFrameLevel() or 0) end
+  end
+  for i, tab in ipairs(d.tabs) do
+    local c = rawget(tab, "buiCard")
+    if c then c.sel:SetShown(sel == c.index) end
+    if tab.GetFrameLevel and (tab:GetFrameLevel() or 0) <= top + 1 then
+      NS.LK.safe(nil, function()
+        tab:SetFrameLevel(top + 3)
+        if c then c:SetFrameLevel(top + 2) end
+      end)
+    end
+  end
+end
+-- a pane inside the window: its frame art fades so the window's card shows through
+function S.pane(d, p, n)
+  local key = d.key .. n .. ":"
+  S.art(d, p, key)
+  for _, ik in ipairs(S.INSETS) do
+    local inset = rawget(p, ik) or rawget(_G, n .. ik)
+    if type(inset) == "table" then S.art(d, inset, key .. ik) end
+  end
+  if p.GetRegions then
+    local i = 0
+    for _, r in ipairs({p:GetRegions()}) do
+      i = i + 1
+      if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetDrawLayer and S.LAYERS[r:GetDrawLayer() or ""] then
+        S.fade(d, r, key .. "region" .. i)
+      end
+    end
+  end
+  if p.GetChildren then
+    for _, ch in ipairs({p:GetChildren()}) do
+      if type(ch) == "table" and not (ch.GetObjectType and ch:GetObjectType() == "StatusBar") then S.art(d, ch, key .. tostring(ch) .. ":") end
+    end
+  end
+end
+-- a pane that opens beside the window (Reputation's detail): its art fades and it gets a card of its own
+function S.sideCard(d, p, n)
+  local K = NS.kit
+  S.pane(d, p, n)
+  if rawget(p, "buiCard") then return end
+  local c = CreateFrame("Frame", nil, p)
+  c:SetPoint("TOPLEFT", 0, 0); c:SetPoint("BOTTOMRIGHT", 0, 0)
+  K.dress(c, K.C.card, 0.96, K.C.edge, 12)
+  NS.skin.lift(c, 12, true)
+  c:SetFrameLevel(math.max(0, (p:GetFrameLevel() or 1) - 1))
+  if p.HookScript then p:HookScript("OnShow", function() c:SetFrameLevel(math.max(0, (p:GetFrameLevel() or 1) - 1)) end) end
+  rawset(p, "buiCard", c)
+  table.insert(d.backs, c)
 end
 -- fade one piece of a window's art and remember it, so turning the window back on fades the same pieces
 function S.fade(d, obj, key)
