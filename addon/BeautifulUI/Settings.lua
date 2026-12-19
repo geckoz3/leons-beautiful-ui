@@ -379,15 +379,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -190, -200}, target = {"CENTER", "CENTER", 190, -200}, tot = {"CENTER", "CENTER", 370, -200},
     focus = {"CENTER", "CENTER", 190, -120}, pet = {"CENTER", "CENTER", -230, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -250}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -250}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -210}, reminders = {"CENTER", "CENTER", 0, 110}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

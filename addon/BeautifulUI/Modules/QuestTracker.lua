@@ -23,6 +23,7 @@ function Q.find()
   return nil
 end
 -- the card behind the tracker, a little larger than it, and its own background art faded
+Q.ROW = 20
 function Q.dress(f)
   local K = NS.kit
   for _, k in ipairs({"NineSlice", "Bg", "Background"}) do
@@ -32,7 +33,8 @@ function Q.dress(f)
   local head = rawget(f, "Header") or rawget(f, "HeaderMenu")
   if type(head) == "table" and type(rawget(head, "Background")) == "table" then NS.hideBit(head.Background, "quest:headerBackground") end
   local card = CreateFrame("Frame", nil, f)
-  card:SetPoint("TOPLEFT", f, "TOPLEFT", -10, 8)
+  -- (1.26.1) a title row of its own above the game's header, so the count never sits on "All Objectives"
+  card:SetPoint("TOPLEFT", f, "TOPLEFT", -10, 8 + Q.ROW)
   card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 8, -8)
   K.dress(card, K.C.card, 0.82, K.C.edge, 8)
   NS.skin.lift(card, 8)
@@ -42,7 +44,10 @@ function Q.dress(f)
   -- (1.18) how many quests you have of the most you can hold, at the card's top right
   card.count = NS.unitText(card, 11)
   local m = K.C.mute; card.count:SetTextColor(m[1], m[2], m[3])
-  card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -9); card.count:SetJustifyH("RIGHT")
+  card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -8); card.count:SetJustifyH("RIGHT")
+  card.title = K.text(card, 12, K.C.line, K.BOLD)
+  card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -8)
+  card.title:SetText(L["Quests"])
   Q.count()
   Q.cardShow()
 end

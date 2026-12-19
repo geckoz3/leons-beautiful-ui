@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.26.1 (2026-12-19)
+
+- **Fixed:** the quest tracker's count (37/40) sat on top of the game's "All Objectives" header. The card now has a
+  title row of its own above the header, "Quests" at the left and the count at the right, and the tracker sits 20
+  lower in every layout so the card clears the minimap (`Q.dress` in QuestTracker.lua put the count inside the
+  header's row). Reload UI is enough.
+
 ## 1.26.0 (2026-12-19)
 
 The character window, all the way in the slate look, from your 10:45 screenshot ("This window does not blend well at
