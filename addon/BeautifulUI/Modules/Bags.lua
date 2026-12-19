@@ -1535,7 +1535,9 @@ NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
     B.on = true
     B.spot = CreateFrame("Frame", "BeautifulUI_BagSpot", UIParent)
     B.spot:SetSize(B.SPOT[1], B.SPOT[2])
-    NS.mover.add(B.spot, "bags", L["Bags"], "bags", {real = function() return {B.win.bags} end})
+    -- (1.27.1) no box in move-frames mode while the bag window is ours: it moves by its own title (the lock in its header)
+    NS.mover.add(B.spot, "bags", L["Bags"], "bags", {real = function() return {B.win.bags} end,
+      shown = function() return B.mode ~= "window" end})
     if B.startWindow() then B.mode = "window"
     else
       B.mode = "restyle"

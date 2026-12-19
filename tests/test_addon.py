@@ -956,11 +956,11 @@ check("with the side bars off, at the layout's own place", r == (-20, -24), r)
 r = lua(L28, "OpenAllBags(); local w = NS.bags.win.bags; ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth() == w:GetWidth(), NS.bags.spot:GetHeight() == w:GetHeight(), w:GetWidth() > 400, NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
 check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (True, True, True, 240, 560), r)
 r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local out = {}
-for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'bar1', 'bar4', 'tooltip', 'quests', 'bags'}) do
+for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'bar1', 'bar4', 'tooltip', 'quests'}) do
   local e = M.byId[id]; if not (e and e.box and e.box.pv and e.box.pv.shown ~= false) then out[#out+1] = id end
 end
-local mm = M.byId.minimap.box; return table.concat(out, ','), mm.pv, mm.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha()""", ns28)
-check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a slate fill)", r == ("", False, 1, 0), r)
+local mm = M.byId.minimap.box; return table.concat(out, ','), mm.pv, mm.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha(), M.byId.bags.box.shown""", ns28)
+check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a slate fill); (1.27.1) no bags box (the bag window moves by its title)", r == ("", False, 1, 0, False), r)
 r = lua(L28, """local M = NS.mover
 local a1, a2, a3, a4 = M.byId.player.frame:GetAlpha(), ObjectiveTrackerFrame:GetAlpha(), M.byId.raid.box:IsShown(), M.byId.party.box:IsShown()
 M.group = 'raid25'; M.syncBoxes()
