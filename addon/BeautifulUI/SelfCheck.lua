@@ -354,6 +354,16 @@ add("heals", "Incoming heals and boss frames", function()
   return (inc or abs) and "pass" or "warn", string.format("incoming heals call: %s; shields call: %s; heal band width: %s; boss frames: %d (%s)",
     inc and "yes" or "no", abs and "yes" or "no", tostring(w), #NS.uf.bossFrames, NS.get("unitframes", "bosses") and "on" or "off")
 end)
+add("xpbars", "Experience, reputation and the pet", function()
+  need(NS.bars and NS.bars.on and NS.bars.xp and NS.bars.xp.frames.xp, "the action bars are off")
+  local X = NS.bars.xp
+  local fac = X.faction()
+  local fn = function(n) return NS.LK.fn(n) and "yes" or "no" end
+  return "pass", string.format("experience shows: %s; reputation shows: %s; watched faction: %s; UnitXP: %s; GetXPExhaustion: %s; GetWatchedFactionInfo: %s; C_Reputation: %s; GetPetHappiness: %s; colour picker: %s",
+    tostring(X.shows("xp")), tostring(X.shows("rep")), fac and "yes" or "none", fn("UnitXP"), fn("GetXPExhaustion"), fn("GetWatchedFactionInfo"),
+    NS.api("Reputation", "GetWatchedFactionData") and "yes" or "no", fn("GetPetHappiness"),
+    rawget(_G, "ColorPickerFrame") and (ColorPickerFrame.SetupColorPickerAndShow and "new" or "old") or "none")
+end)
 add("reminders", "Buff reminders", function()
   need(NS.reminders and NS.reminders.on, "buff reminders are off")
   local R = NS.reminders

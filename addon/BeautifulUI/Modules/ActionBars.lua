@@ -78,6 +78,7 @@ end
 -- Positions are in the screen's units, so the stack grows with Quick > Scale. The bottom bars start a little higher
 -- where the game's micro menu and bags still sit along the bottom.
 function AB.base() return AB.modern() and 18 or 48 end
+local XP -- (1.35) the experience and reputation strips, below
 local function scaled(v) return v * (NS.get("quick", "scale") or 1) end
 -- the extra bars that show, in order: they stack above the bottom bars
 function AB.extras()
@@ -87,10 +88,12 @@ function AB.extras()
 end
 function AB.stacked() return AB.rows() + #AB.extras() end
 -- the top of the bottom bars (and the extra bars above them), in screen units from the bottom of the screen
-function AB.top()
+function AB.barsTop()
   local s = AB.size()
   return AB.base() + scaled(AB.stacked() * (s + AB.GAP) - AB.GAP)
 end
+-- (1.35) and above the experience and reputation strips while they show there
+function AB.top() return AB.barsTop() + (XP and XP.room() or 0) end
 function AB.width(d)
   local s = AB.size(d)
   return d.n * (s + AB.GAP) - AB.GAP
@@ -524,6 +527,158 @@ function AB.giveMenus()
   end
 end
 
+-- ---------------------------------------------------------------- (1.35) experience and reputation over the bars
+-- Two slim strips (XP.H tall) the width of the main bar, stacked right above the bottom bars: experience in purple
+-- with your rested part in soft blue past it and a tick every tenth, then the faction you watch in its standing's
+-- colour. Their words show under the mouse only. At the top level the reputation strip takes the experience one's
+-- place. Each moves on its own in move-frames mode, and they follow the action bars' Show and Also hide.
+XP = {H = 8, GAP = 3, frames = {}}
+AB.xp = XP
+XP.PURPLE, XP.RESTED = {0.6, 0.38, 0.88}, {0.3, 0.55, 0.95}
+function XP.maxLevel()
+  local m = NS.V(rawget(_G, "GetMaxPlayerLevel"))
+  if type(m) ~= "number" then m = rawget(_G, "MAX_PLAYER_LEVEL") end
+  return type(m) == "number" and m or 60
+end
+function XP.atMax()
+  local lv = NS.V(UnitLevel, "player")
+  return (type(lv) == "number" and lv >= XP.maxLevel()) or (NS.V(rawget(_G, "IsXPUserDisabled")) and true or false)
+end
+-- the faction you watch: name, standing (1-8), low, high, value; nil when you watch none
+function XP.faction()
+  local get = NS.api("Reputation", "GetWatchedFactionData")
+  if get then
+    local d = NS.V(get)
+    if type(d) == "table" and d.name then
+      return d.name, d.reaction, d.currentReactionThreshold or 0, d.nextReactionThreshold or 1, d.currentStanding or 0
+    end
+  end
+  local name, standing, lo, hi, v = NS.V(rawget(_G, "GetWatchedFactionInfo"))
+  if type(name) == "string" and name ~= "" then return name, standing, lo, hi, v end
+  return nil
+end
+-- which strip shows what: the experience strip shows reputation at the top level
+function XP.shows(which)
+  if which == "xp" then
+    if XP.atMax() then return NS.get("actionbars", "rep") and XP.faction() ~= nil and "rep" or false end
+    return NS.get("actionbars", "xp") and "xp" or false
+  end
+  if XP.atMax() then return false end
+  return NS.get("actionbars", "rep") and XP.faction() ~= nil and "rep" or false
+end
+-- the room the strips take over the bars, while they sit in their own places
+function XP.room()
+  if not AB.on then return 0 end
+  local n = 0
+  for _, id in ipairs({"xp", "rep"}) do
+    local f = XP.frames[id]
+    if f and XP.shows(id) and NS.profile().pos[id] == nil then n = n + 1 end
+  end
+  return n > 0 and scaled(n * (XP.H + XP.GAP)) or 0
+end
+NS.posFor.xp = function() if AB.on then return {"BOTTOM", "BOTTOM", 0, AB.barsTop() + scaled(XP.GAP)} end end
+NS.posFor.rep = function()
+  if not AB.on then return nil end
+  local up = AB.barsTop() + scaled(XP.GAP)
+  if XP.shows("xp") then up = up + scaled(XP.H + XP.GAP) end
+  return {"BOTTOM", "BOTTOM", 0, up}
+end
+function XP.make(id, label)
+  local K = NS.kit
+  local f = CreateFrame("Frame", "BeautifulUI_" .. (id == "xp" and "XP" or "Rep"), UIParent)
+  f:SetFrameStrata("LOW")
+  f.id, f.kind = id, false
+  K.dress(f, K.C.card, 0.9, K.C.edge, 4)
+  f.rested = NS.makeBar(f)
+  f.rested:SetPoint("TOPLEFT", 1, -1); f.rested:SetPoint("BOTTOMRIGHT", -1, 1)
+  f.rested:SetStatusBarColor(XP.RESTED[1], XP.RESTED[2], XP.RESTED[3], 0.55)
+  f.rested.bg:SetColorTexture(0, 0, 0, 0)
+  f.bar = NS.makeBar(f)
+  f.bar:SetPoint("TOPLEFT", 1, -1); f.bar:SetPoint("BOTTOMRIGHT", -1, 1)
+  f.bar:SetFrameLevel((f.rested:GetFrameLevel() or 1) + 1)
+  f.bar.bg:SetColorTexture(0, 0, 0, 0)
+  f.ticks = {}
+  for i = 1, 9 do
+    local t = f.bar:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(0, 0, 0, 0.45); t:SetWidth(1)
+    t:SetPoint("TOP"); t:SetPoint("BOTTOM")
+    f.ticks[i] = t
+  end
+  -- the words: over the strip while the mouse is on it
+  f.tip = CreateFrame("Frame", nil, f)
+  f.tip:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 2); f.tip:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", 0, 2); f.tip:SetHeight(16)
+  f.text = NS.unitText(f.tip, 11)
+  f.text:SetPoint("LEFT", 2, 0)
+  f.right = NS.unitText(f.tip, 11)
+  f.right:SetPoint("RIGHT", -2, 0); f.right:SetJustifyH("RIGHT")
+  f.tip:Hide()
+  f:EnableMouse(true)
+  f:SetScript("OnEnter", function(self) self.tip:Show() end)
+  f:SetScript("OnLeave", function(self) self.tip:Hide() end)
+  NS.scaleFrame(f)
+  XP.frames[id] = f
+  NS.mover.add(f, id, L[label], "actionbars", {shown = function() return XP.shows(id) and true or false end})
+  NS.fader.add(f, function() return NS.get("actionbars", "show") end, nil, "actionbars")
+  return f
+end
+local function num(n)
+  local f = rawget(_G, "BreakUpLargeNumbers")
+  if f then local ok, s = pcall(f, n); if ok and s then return s end end
+  return tostring(math.floor(n + 0.5))
+end
+function XP.layout(f)
+  local w = AB.width(AB.byId.bar1)
+  f:SetSize(w, XP.H)
+  for i, t in ipairs(f.ticks) do t:ClearAllPoints(); t:SetPoint("TOP", f.bar, "TOPLEFT", (w - 2) * i / 10, 0); t:SetPoint("BOTTOM", f.bar, "BOTTOMLEFT", (w - 2) * i / 10, 0) end
+end
+function XP.fill(f)
+  local what = XP.shows(f.id)
+  f.kind = what
+  f:SetShown(what and true or false)
+  if not what then return end
+  if what == "xp" then
+    local cur, max = NS.V(UnitXP, "player"), NS.V(UnitXPMax, "player")
+    local rest = NS.V(rawget(_G, "GetXPExhaustion"))
+    if type(cur) ~= "number" or type(max) ~= "number" or max <= 0 then cur, max = 0, 1 end
+    rest = type(rest) == "number" and rest or 0
+    f.bar:SetMinMaxValues(0, max); f.bar:SetValue(cur)
+    f.bar:Paint(XP.PURPLE[1], XP.PURPLE[2], XP.PURPLE[3]); f.bar.bg:SetColorTexture(0, 0, 0, 0)
+    f.rested:SetMinMaxValues(0, max); f.rested:SetValue(math.min(max, cur + rest)); f.rested:SetShown(rest > 0)
+    for _, t in ipairs(f.ticks) do t:Show() end
+    local lv = NS.V(UnitLevel, "player") or 0
+    f.text:SetText(string.format(L["Level %d"], lv))
+    local parts = {string.format("%d%%", math.floor(cur / max * 100))}
+    if rest > 0 then table.insert(parts, string.format(L["%d%% rested"], math.floor(rest / max * 100))) end
+    table.insert(parts, string.format(L["%s to go"], num(max - cur)))
+    f.right:SetText(table.concat(parts, " · "))
+  else
+    local name, standing, lo, hi, v = XP.faction()
+    lo, hi, v = tonumber(lo) or 0, tonumber(hi) or 1, tonumber(v) or 0
+    local span, got = math.max(1, hi - lo), math.max(0, v - lo)
+    f.bar:SetMinMaxValues(0, span); f.bar:SetValue(math.min(span, got))
+    local fc = rawget(_G, "FACTION_BAR_COLORS") and FACTION_BAR_COLORS[standing]
+    if fc then f.bar:Paint(fc.r, fc.g, fc.b) else f.bar:Paint(0.3, 0.75, 0.4) end
+    f.bar.bg:SetColorTexture(0, 0, 0, 0)
+    f.rested:Hide()
+    for _, t in ipairs(f.ticks) do t:Hide() end
+    local word = rawget(_G, "FACTION_STANDING_LABEL" .. tostring(standing))
+    f.text:SetText(type(word) == "string" and string.format("%s, %s", name, word) or name)
+    f.right:SetText(string.format("%s / %s", num(got), num(span)))
+  end
+end
+function XP.update()
+  for _, f in pairs(XP.frames) do XP.layout(f); XP.fill(f) end
+  NS.mover.placeAll()
+end
+function XP.build()
+  XP.make("xp", "Experience bar")
+  XP.make("rep", "Reputation bar")
+  for _, e in ipairs({"PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "UPDATE_FACTION", "PLAYER_ENTERING_WORLD"}) do
+    NS.on(e, function() if AB.on then XP.update() end end)
+  end
+  XP.update()
+end
+
 NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
   enable = function()
     for _, d in ipairs(AB.DEF) do
@@ -538,6 +693,7 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
     AB.on = true
     AB.buildMenus()
     AB.layoutAll()
+    XP.build()
     NS.on("UPDATE_BINDINGS", function() NS.later(0, function() AB.restyleAll() end) end)
   end,
   disable = function()
@@ -563,5 +719,6 @@ NS.on("BUI_SET", function(mod, key)
   if key == "menus" then if NS.get("actionbars", "menus") then AB.buildMenus(); NS.mover.placeAll() else AB.giveMenus() end
   elseif key == "keybinds" then AB.restyleAll()
   elseif key == "macros" then AB.restyleAll("macro")
-  elseif key == "size" or key == "rows" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll() end
+  elseif key == "size" or key == "rows" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll(); XP.update()
+  elseif key == "xp" or key == "rep" then XP.update() end
 end)

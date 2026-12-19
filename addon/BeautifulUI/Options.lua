@@ -98,6 +98,20 @@ local function tipOn(frame, title, text)
   frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 end
 O.tipOn = tipOn
+-- (1.35) the game's colour picker: pick(r, g, b) as the colour changes, and with the old colour on Cancel
+function O.pickColour(r, g, b, pick)
+  local cp = rawget(_G, "ColorPickerFrame")
+  if not cp then return false end
+  local function now() local nr, ng, nb = cp:GetColorRGB(); if nr then pick(nr, ng, nb) end end
+  local function cancel() pick(r, g, b) end
+  if cp.SetupColorPickerAndShow then
+    return pcall(cp.SetupColorPickerAndShow, cp, {r = r, g = g, b = b, hasOpacity = false, swatchFunc = now, cancelFunc = cancel})
+  end
+  cp.func, cp.cancelFunc, cp.hasOpacity, cp.previousValues = now, cancel, false, {r, g, b}
+  if cp.SetColorRGB then cp:SetColorRGB(r, g, b) end
+  if ShowUIPanel then ShowUIPanel(cp) else cp:Show() end
+  return true
+end
 -- a setting's control in parent at (x, y), w wide; returns the y under it and the control (with :Sync())
 function O.control(parent, K, d, x, y, w)
   local get = function() return NS.get(d.mod, d.key) end
@@ -133,6 +147,43 @@ function O.control(parent, K, d, x, y, w)
     else c = K.dropdown(parent, math.min(w, 220), opts, get, set) end
     c:SetPoint("TOPLEFT", x, y)
     return y - 32, c
+  elseif d.kind == "swatches" then
+    -- (1.35) two colour squares per bar (left end, right end); a click opens the game's colour picker
+    c = CreateFrame("Frame", nil, parent)
+    c.parts = {}
+    for i, o in ipairs(d.choices) do
+      local key = o[1]
+      local rowY = -(i - 1) * 24
+      local t = K.text(c, 12, K.C.text); t:SetPoint("TOPLEFT", 0, rowY - 4); t:SetText(L[o[2]])
+      for e = 0, 1 do
+        local sw = CreateFrame("Button", nil, c)
+        sw:SetSize(34, 18); sw:SetPoint("TOPLEFT", 110 + e * 42, rowY)
+        K.dress(sw, K.C.deep, 1, K.C.edge, 4)
+        sw.fill = sw:CreateTexture(nil, "ARTWORK"); sw.fill:SetPoint("TOPLEFT", 3, -3); sw.fill:SetPoint("BOTTOMRIGHT", -3, 3)
+        sw.key, sw.at = key, e * 3
+        function sw:Sync()
+          local col = NS.uf and NS.uf.swatch and NS.uf.swatch(self.key) or {1, 1, 1, 1, 1, 1}
+          self.fill:SetColorTexture(col[self.at + 1], col[self.at + 2], col[self.at + 3], 1)
+        end
+        sw:SetScript("OnClick", function(self)
+          local col = NS.uf.swatch(self.key)
+          O.pickColour(col[self.at + 1], col[self.at + 2], col[self.at + 3], function(r, g, b)
+            local all = NS.LK.copy(get() or {})
+            local cur = {unpack(NS.uf.swatch(self.key))}
+            cur[self.at + 1], cur[self.at + 2], cur[self.at + 3] = r, g, b
+            all[self.key] = cur
+            set(all)
+          end)
+        end)
+        tipOn(sw, L[o[2]], tip)
+        sw:Sync()
+        table.insert(c.parts, sw)
+      end
+    end
+    c:SetSize(w, #d.choices * 24)
+    function c:Sync() for _, t in ipairs(self.parts) do t:Sync() end end
+    c:SetPoint("TOPLEFT", x, y)
+    return y - #d.choices * 24 - 6, c
   elseif d.kind == "flags" then
     -- (1.34) several rules at once: a toggle each, two to a row; the value is their sum
     c = CreateFrame("Frame", nil, parent)
