@@ -263,7 +263,7 @@ opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game 
 
 -- ---------------------------------------------------------------- Quest tracker (1.8)
 opt({mod = "questtracker", key = "enabled", kind = "toggle", default = true, card = "Quest tracker", label = "Quest tracker", reload = true,
-  tip = "The game's quest tracker on a card in Beautiful UI's look, at a spot of its own. Its quests, clicks and collapse button stay the game's."})
+  tip = "Your quests on a card in Beautiful UI's look, at a spot of its own: by zone, or the game's own tracker."})
 opt({mod = "questtracker", key = "place", kind = "choice", default = "spot", card = "Quest tracker", label = "Where",
   tip = "At its own spot under the minimap (move-frames mode moves it), or where the game puts it (from the game's next layout change, or after Reload UI).",
   choices = {{"spot", "Its own spot"}, {"game", "The game's place"}}})
@@ -272,6 +272,12 @@ opt({mod = "questtracker", key = "combat", kind = "choice", default = "fade", ca
   choices = {{"show", "Show"}, {"fade", "Fade"}, {"hide", "Hide"}}})
 opt({mod = "questtracker", key = "card", kind = "toggle", default = true, card = "Quest tracker", label = "Card behind it",
   tip = "A slate card behind the tracker. Off: the quests float on the screen as the game draws them."})
+opt({mod = "questtracker", key = "grouped", kind = "toggle", default = true, card = "Quest tracker", label = "Group by zone", reload = true,
+  tip = "Your quests under their zone, the zone you're in open and the others folded (click a zone to open or fold it). Off: the game's own tracker."})
+opt({mod = "questtracker", key = "levels", kind = "toggle", default = true, card = "Quest tracker", label = "Level colours",
+  tip = "Each quest's level in the game's difficulty colours: red too hard, orange hard, yellow even, green easy, grey no experience."})
+opt({mod = "questtracker", key = "steps", kind = "choice", default = "dim", card = "Quest tracker", label = "Finished steps",
+  tip = "Steps you've done, ticked and dimmed so the open ones lead, or hidden.", choices = {{"dim", "Dim"}, {"hide", "Hide"}}})
 
 -- ---------------------------------------------------------------- Buff reminders (1.9)
 opt({mod = "reminders", key = "enabled", kind = "toggle", default = true, card = "Buff reminders", label = "Buff reminders", reload = true,
