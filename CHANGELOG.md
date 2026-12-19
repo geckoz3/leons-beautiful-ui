@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.32.0 (2026-12-19)
+
+Incoming heals, shields and boss frames, board 8 of the redesign (round 2). Reload UI is enough.
+
+- **Unit frames > Incoming heals and shields** (new, on, Bars card): every health bar, party and raid too, shows heals
+  on their way in soft green right after the health, then shields (Power Word: Shield and the like) in a light band.
+  Heal the one with nothing coming. Amounts the game hides in a fight still draw.
+- **Boss frames** (new, on, Boss frames card): up to five boss frames stacked in one block, each with the boss's
+  level, name, Boss tag, health and its cast under it. They show only while a boss is in an encounter. Move the block
+  in move-frames mode; Size makes them small, medium or large.
+
 ## 1.31.0 (2026-12-19)
 
 The quest tracker by zone, board 7 of the redesign (round 2). Reload UI is enough.

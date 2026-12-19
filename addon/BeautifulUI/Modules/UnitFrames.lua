@@ -183,6 +183,38 @@ end
 -- ---------------------------------------------------------------- one frame
 -- UF.button builds a secure unit button with its bars and text; what it reads (its size, whether it has a power bar,
 -- its health text) comes from the frame's own functions, so party frames can follow their own settings.
+-- ---------------------------------------------------------------- (1.32) heals on the way and shields
+-- A status bar as wide as the health bar, starting where the health (or the heal before it) ends, with the same
+-- maximum: its fill is the amount at the bar's own scale. The amounts go straight into the widget, so a value the
+-- game hides in a fight still draws. The health bar clips what runs past its end.
+UF.HEAL = {0.35, 0.9, 0.55}
+function UF.predictBar(health, after, c, a)
+  local b = CreateFrame("StatusBar", nil, health)
+  b:SetStatusBarTexture(WHITE)
+  b:SetStatusBarColor(c[1], c[2], c[3], a)
+  b:SetMinMaxValues(0, 1); b:SetValue(0)
+  b:SetFrameLevel((health:GetFrameLevel() or 1) + 1)
+  pcall(function()
+    b:SetPoint("TOPLEFT", after, "TOPRIGHT", 0, 0); b:SetPoint("BOTTOMLEFT", after, "BOTTOMRIGHT", 0, 0)
+  end)
+  if health.SetClipsChildren then pcall(health.SetClipsChildren, health, true) end
+  return b
+end
+function UF.predict(f)
+  if not f.heal then return end
+  local on = NS.get("unitframes", "heals")
+  local max = NS.raw(UnitHealthMax, f.unit)
+  local w = f.health.GetWidth and f.health:GetWidth()
+  local inc = on and NS.raw(rawget(_G, "UnitGetIncomingHeals"), f.unit) or nil
+  local abs = on and NS.raw(rawget(_G, "UnitGetTotalAbsorbs"), f.unit) or nil
+  for _, p in ipairs({{f.heal, inc}, {f.shield, abs}}) do
+    local b, v = p[1], p[2]
+    if type(w) == "number" and w > 0 then b:SetWidth(w) end
+    if max ~= nil then pcall(b.SetMinMaxValues, b, 0, max) end
+    if not pcall(b.SetValue, b, v or 0) then b:SetValue(0) end
+    b:SetShown(on and true or false)
+  end
+end
 function UF.button(unit, id, parent)
   local K = NS.kit
   local C = K.C
@@ -205,6 +237,9 @@ function UF.button(unit, id, parent)
   f.glow = NS.skin.glow(f, 12, 4)
   f.pulses = false
   f.health = NS.makeBar(f)
+  -- (1.32) heals on the way and shields, drawn on the health bar right after its fill
+  f.heal = UF.predictBar(f.health, f.health:GetStatusBarTexture(), UF.HEAL, 0.5)
+  f.shield = UF.predictBar(f.health, f.heal:GetStatusBarTexture(), {1, 1, 1}, 0.4)
   f.power = NS.makeBar(f)
   f.over = CreateFrame("Frame", nil, f)
   f.over:SetAllPoints()
@@ -238,7 +273,8 @@ function UF.button(unit, id, parent)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
   for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_THREAT_SITUATION_UPDATE"}) do
+      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
+      "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED"}) do
     if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
   end
   f:SetScript("OnShow", function(self) UF.update(self) end)
@@ -436,6 +472,7 @@ function UF.update(f)
   if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
   if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
   UF.healthText(f.htext, unit, f.hmode())
+  UF.predict(f)
   if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
   if f.auraRow then UF.auraUpdate(f) end
   UF.alert(f)
@@ -458,6 +495,8 @@ function UF.onEvent(f, e, u)
     if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
     if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
     UF.healthText(f.htext, f.unit, f.hmode())
+    UF.predict(f)
+  elseif e == "UNIT_HEAL_PREDICTION" or e == "UNIT_ABSORB_AMOUNT_CHANGED" then UF.predict(f)
   elseif e == "UNIT_POWER_UPDATE" or e == "UNIT_MAXPOWER" then
     if f.power:IsShown() then
       local pmax, pcur = NS.raw(UnitPowerMax, f.unit), NS.raw(UnitPower, f.unit)
@@ -794,6 +833,55 @@ function UF.setCast()
   if UF.tcast then UF.tcast.off = not enemy; if UF.tcast.off then UF.tcast:Hide() end end
   if UF.fcast then UF.fcast.off = not (enemy and NS.get("unitframes", "focus")); if UF.fcast.off then UF.fcast:Hide() end end
 end
+-- ---------------------------------------------------------------- (1.32) boss frames
+-- Up to five, stacked in one block you move as one, each with the header (level, name, Boss), its health and its cast
+-- under it. They show while their boss exists (the game's unit watch), so only in an encounter.
+UF.BOSS = {S = {180, 30}, M = {210, 36}, L = {240, 42}}
+UF.BOSS_N = 5
+function UF.bosses()
+  local h = CreateFrame("Frame", "BeautifulUI_Bosses", UIParent)
+  UF.bossHolder, UF.bossFrames = h, {}
+  NS.scaleFrame(h)
+  for i = 1, UF.BOSS_N do
+    local unit = "boss" .. i
+    local f = UF.button(unit, unit, h)
+    f.header = function() return true end
+    f.showPower = function() return false end
+    f.dims = function() local s = UF.BOSS[NS.get("unitframes", "bossSize")] or UF.BOSS.M; return s[1], s[2] + UF.HEAD end
+    f.pmode = function() return "none" end
+    f.bcast = UF.castBar(unit, unit .. "cast", f)
+    UF.frames[unit] = f
+    UF.bossFrames[i] = f
+    UF.layout(f)
+  end
+  UF.bossPlace()
+  UF.bossWatch()
+  NS.mover.add(h, "bosses", L["Boss frames"], "unitframes", {shown = function() return NS.get("unitframes", "bosses") end})
+  NS.on("INSTANCE_ENCOUNTER_ENGAGE_UNIT", function() for _, f in ipairs(UF.bossFrames) do UF.update(f) end end)
+end
+-- each frame's place in the block: one under the other, room for its cast bar between them
+function UF.bossPlace()
+  NS.LK.safe("uf bosses", function()
+    local w, hh = UF.bossFrames[1].dims()
+    local step = hh + 22
+    UF.bossHolder:SetSize(w, step * UF.BOSS_N - 22)
+    for i, f in ipairs(UF.bossFrames) do
+      f:ClearAllPoints(); f:SetPoint("TOPLEFT", UF.bossHolder, "TOPLEFT", 0, -(i - 1) * step)
+    end
+  end)
+end
+function UF.bossWatch()
+  local on = NS.get("unitframes", "bosses")
+  NS.LK.safe("uf boss watch", function()
+    for _, f in ipairs(UF.bossFrames) do
+      if on then if RegisterUnitWatch then RegisterUnitWatch(f) end
+      else
+        if UnregisterUnitWatch then UnregisterUnitWatch(f) end
+        f:Hide()
+      end
+    end
+  end)
+end
 local function shownIf(key) return function() return NS.get("unitframes", key) end end
 NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
   enable = function()
@@ -805,6 +893,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     UF.cast = UF.castBar("player", "castbar")
     UF.tcast = UF.castBar("target", "targetcast", UF.frames.target)
     UF.fcast = UF.castBar("focus", "focuscast", UF.frames.focus)
+    UF.bosses()
     local orig = UF.castStart
     UF.castStart = function(f, ch) if f.off then f:Hide(); return false end return orig(f, ch) end
     for _, n in ipairs(UF.GAME) do NS.hideGame(n) end
@@ -835,5 +924,7 @@ NS.on("BUI_SET", function(mod, key)
   elseif key == "tot" or key == "pet" then UF.setWatch(key)
   elseif key == "focus" then UF.setWatch(key); UF.setCast()
   elseif key == "cast" or key == "targetCast" then UF.setCast()
+  elseif key == "bosses" then UF.bossWatch()
+  elseif key == "bossSize" then for _, f in ipairs(UF.bossFrames) do UF.layout(f) end; UF.bossPlace()
   else UF.updateAll() end
 end)
