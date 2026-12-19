@@ -1199,6 +1199,22 @@ NS.set('unitframes', 'powerText', 'value')
 return shown, txt ~= nil and txt ~= '', h >= 11, off, NS.lastError""", ns38)
 check("(1.30) the player's power bar shows its number, tall enough to read; None hides it", r == (True, True, True, False, None), r)
 
+# ---------------------------------------------------------------- 42. 1.30.1: Forever's icon tabs and the Reputation panes
+L42, ns42 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFrame:SetFrameLevel(5)
+CharacterFrameTab2 = CreateFrame('Button', 'CharacterFrameTab2', CharacterFrame); CharacterFrameTab2:SetSize(40, 40); CharacterFrameTab2:SetFrameLevel(6)
+__rim = CharacterFrameTab2:CreateTexture(nil, 'OVERLAY'); __back = CharacterFrameTab2:CreateTexture(nil, 'BACKGROUND')
+__icon = CharacterFrameTab2:CreateTexture(nil, 'ARTWORK'); __hl = CharacterFrameTab2:CreateTexture(nil, 'HIGHLIGHT')
+CharacterFrame.selectedTab = 2
+ReputationFrame = CreateFrame('Frame', 'ReputationFrame', CharacterFrame); __repArt = ReputationFrame:CreateTexture(nil, 'BORDER')
+ReputationDetailFrame = CreateFrame('Frame', 'ReputationDetailFrame', ReputationFrame); ReputationDetailFrame:SetFrameLevel(12)
+ReputationDetailFrame.NineSlice = CreateFrame('Frame', nil, ReputationDetailFrame)""")
+r = lua(L42, """local t = CharacterFrameTab2; local c = rawget(t, 'buiCard')
+return __rim:GetAlpha(), __back:GetAlpha(), __icon:GetAlpha(), __hl:GetAlpha(), c ~= nil and c.square, c and c.sel.shown,
+  t:GetFrameLevel() > ReputationDetailFrame:GetFrameLevel(), __repArt:GetAlpha(), ReputationDetailFrame.NineSlice:GetAlpha(),
+  rawget(ReputationDetailFrame, 'buiCard') ~= nil, NS.lastError""", ns42)
+check("(1.30.1) Forever's round tabs: rim and back fade, icon and hover stay, slate square with the chosen one marked, raised over Reputation's detail pane; the panes' art fades and the detail pane gets a card",
+      r == (0, 0, 1, 1, True, True, True, 0, 0, True, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

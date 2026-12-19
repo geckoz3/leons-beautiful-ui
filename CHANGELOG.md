@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.30.1 (2026-12-19)
+
+- **Game windows > Character**: the tab buttons beside the window are now slate squares with their icons cropped, the
+  chosen tab marked with a bar in your theme's colour, instead of the game's round red frames. The Reputation, Skills,
+  Honor and Currency panes lose their own borders and backgrounds so the window's card shows through, and
+  Reputation's detail pane gets a card of its own.
+- **Fixed:** the tabs couldn't be clicked while Reputation's detail pane was open, because the pane sat over them.
+  `S.tabState` (Skins.lua) now raises the tabs above the panes beside the window; their place doesn't change.
+
 ## 1.30.0 (2026-12-19)
 
 - **Look > Example**: the Look page now shows a small example beside the options (a unit frame, a bar and a card) that

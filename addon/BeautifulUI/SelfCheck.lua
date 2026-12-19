@@ -273,7 +273,24 @@ add("skins", "Game windows", function()
     elseif NS.get("skins", w.key) then table.insert(missing, w.key .. " (tried " .. table.concat(w.names, ", ") .. ")") end
   end
   if not S.done.CharacterFrame and NS.get("skins", "character") then return "fail", "CharacterFrame wasn't found" end
-  return "pass", "restyled: " .. table.concat(parts, "; ") .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
+  -- (1.30.1) the character tabs: size and each texture's layer, so the tab look can be checked against Forever's
+  local tabs = {}
+  for i = 1, 6 do
+    local t = rawget(_G, "CharacterFrameTab" .. i)
+    if type(t) == "table" and t.GetWidth then
+      local ls = {}
+      if t.GetRegions then
+        for _, r in ipairs({t:GetRegions()}) do
+          if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then
+            table.insert(ls, tostring(r.GetDrawLayer and r:GetDrawLayer() or "?") .. "=" .. tostring(NS.V(r.GetTexture, r) or "-"))
+          end
+        end
+      end
+      table.insert(tabs, string.format("%d %dx%d lvl %s [%s]", i, t:GetWidth() or 0, t:GetHeight() or 0,
+        tostring(t.GetFrameLevel and t:GetFrameLevel()), table.concat(ls, " ")))
+    end
+  end
+  return "pass", "restyled: " .. table.concat(parts, "; ") .. "; character tabs: " .. (#tabs > 0 and table.concat(tabs, "; ") or "none") .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
 end)
 add("bags", "Bags", function()
   need(NS.bags and NS.bags.on, "bags are off")
