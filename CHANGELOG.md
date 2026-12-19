@@ -3,6 +3,36 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.12.0 (2026-12-19)
+
+A bag window of Beautiful UI's own, in place of the game's restyled one-bag window. After installing, Reload UI is
+enough: no new files.
+
+- **Sections or one grid**: your items in sections (new items, gear, consumables, trade goods, quest items, junk and
+  other), each folding when you click its title, or every slot in one big grid. Switch in the window's header or on
+  the Bags page (**View**). In sections, one empty slot stands for all of them with how many are free: drop an item
+  on it to put it in your bags.
+- **Slots**: the item level in the corner of gear, a green arrow on gear with a higher item level than what you wear
+  there (only gear you can wear; where Leon's Academy marks an item, its mark shows instead), each slot edged in its
+  item's quality colour, and grey junk faded. Each has its own switch on the Bags page.
+- **Header**: search by name, section or quality (what doesn't match fades); Sort (the game tidies your bags); the
+  view switch; your equipped bags (hover one to light its slots, drag a bag on or off); how many slots are free.
+- **Footer**: your gold (hover it for every character's and the total), what your junk is worth, and **Sell junk** at
+  a merchant.
+- **Bank**: opens in a window of the same kind beside your bags, with its own Sort. Away from a banker, the **Bank**
+  button shows it as you last left it.
+- **Your other characters**: the menu at the top of the window shows any character's bags and bank as you last saw
+  them, with their gold; **Forget** drops a character you deleted.
+- **Counts in tooltips**: item tooltips say how many each of your characters has, in their bags and their bank.
+- The item buttons on your own bags are the game's own, so clicking, using, moving and selling items work as before,
+  and Leon's Academy's bag marks show on them. On a client that can't make them, the 1.7 bags (the game's one-bag
+  window restyled) stay, and the self-check says so.
+- **Bags page**: View, Slots across, Bank, Counts in tooltips, Item level, Upgrade arrows, Quality edges and Fade junk.
+  One bag, Where and Free slots are gone: the window is always one window at its own spot (move-frames mode moves
+  it), with free slots in its header.
+- **Self-check**: which item buttons this client made, which of the game's windows were hidden, how new items and the
+  tooltip counts work here, and how many characters are remembered.
+- **Guide**: the Bags area rewritten for the new window.
 ## 1.11.0 (2026-12-19)
 
 Move-frames mode shows what you're moving. Reload UI after installing is enough.

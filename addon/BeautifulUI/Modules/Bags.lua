@@ -1,23 +1,1055 @@
--- Leon's Beautiful UI: bags (1.7). The game's bags as one bag in the Soft Slate look: the game's own combined bag
--- window (its "one bag" setting) on a card, every slot a slate square edged in its item's quality colour, grey junk
--- faded, a strip under it with your free slots and a Sort button, and the window at a spot of its own that moves in
--- move-frames mode. The bank gets the same card and its own Sort button.
--- The item buttons stay the game's (never copied), so using, moving and selling items work as before, and other
--- addons' marks on them stay (Leon's Academy's bag marks among them). Art is faded with NS.hideBit (prefix "bag:");
--- the game's windows get their card through the game windows code (NS.skins.dress), which works whether or not that
--- part is on.
+-- Leon's Beautiful UI: bags (1.7, rebuilt in 1.12). Our own bag window in the Soft Slate look, in place of the
+-- game's: items in sections (new items, gear, consumables, trade goods, quest items, junk, other; each folds) or one
+-- big grid, item level on gear, an arrow on gear that beats what you wear, slots edged in their item's quality, and a
+-- header with search, Sort, the view switch, your equipped bags, free slots, gold and the junk's worth (Sell junk at a
+-- merchant). The bank opens in a window of the same kind. Every character's bags and bank are remembered, so any of
+-- them can be looked at from any other, and item tooltips count what each character has.
+-- The item buttons on your own bags are the game's own (made from its item button template, on a frame whose ID is
+-- the bag, each button's ID its slot), so clicking, using, moving, selling and other addons' marks work as on the
+-- game's bags (Leon's Academy's bag marks among them: the game's SetItemButtonDesaturated runs on every refresh).
+-- Another character's items are pictures only (tooltip and chat link).
+-- The game's bag windows and bank stay where they are, moved under a hidden frame (NS.hideGame): the game still opens
+-- and closes them, and our windows follow. When this client can't make item buttons, the 1.7 way is kept: the game's
+-- one-bag window restyled (B.mode = "restyle").
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
-local B = {on = false, slots = {}, how = false, combined = false}
+local B = {on = false, slots = {}, how = false, combined = false, mode = nil, btns = {}, holders = {}, win = {},
+  eq = {}, counts = {}, known = nil, atBank = false, atMerchant = false}
 NS.bags = B
 B.SPOT = {360, 440}
 B.COMBINED = "ContainerFrameCombinedBags"
 B.NUM_BAGS = 4
+B.SLOT, B.GAP, B.PAD, B.TOP, B.FOOT = 37, 4, 10, 98, 34
+B.TEMPLATE = "ContainerFrameItemButtonTemplate"
+B.BANK_TEMPLATE = "BankItemButtonGenericTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+B.SECTIONS = {{"new", "New items"}, {"gear", "Gear"}, {"consumable", "Consumables"}, {"trade", "Trade goods"},
+  {"quest", "Quest items"}, {"junk", "Junk"}, {"other", "Other"}}
+B.LABEL = {}
+for _, s in ipairs(B.SECTIONS) do B.LABEL[s[1]] = s[2] end
+-- where gear goes on you (inventory slot numbers), for the upgrade arrow
+B.EQUIP = {INVTYPE_HEAD = {1}, INVTYPE_NECK = {2}, INVTYPE_SHOULDER = {3}, INVTYPE_CHEST = {5}, INVTYPE_ROBE = {5},
+  INVTYPE_WAIST = {6}, INVTYPE_LEGS = {7}, INVTYPE_FEET = {8}, INVTYPE_WRIST = {9}, INVTYPE_HAND = {10},
+  INVTYPE_FINGER = {11, 12}, INVTYPE_TRINKET = {13, 14}, INVTYPE_CLOAK = {15}, INVTYPE_WEAPON = {16},
+  INVTYPE_2HWEAPON = {16}, INVTYPE_WEAPONMAINHAND = {16}, INVTYPE_WEAPONOFFHAND = {17}, INVTYPE_SHIELD = {17},
+  INVTYPE_HOLDABLE = {17}, INVTYPE_RANGED = {18}, INVTYPE_RANGEDRIGHT = {18}, INVTYPE_THROWN = {18}, INVTYPE_RELIC = {18}}
+-- the heaviest armour each class wears at 40 and up (1 cloth, 2 leather, 3 mail, 4 plate); mail and plate wearers
+-- wear one kind lighter before 40
+B.ARMOR = {WARRIOR = 4, PALADIN = 4, HUNTER = 3, SHAMAN = 3, ROGUE = 2, DRUID = 2, PRIEST = 1, MAGE = 1, WARLOCK = 1}
+B.SHIELD = {WARRIOR = true, PALADIN = true, SHAMAN = true}
 
--- ---------------------------------------------------------------- one slot
--- a slate square behind the game's item button, edged in the item's quality colour (green and up)
+-- a call from a C_ table, else the old global of the same name
+local function fn(sys, name) return NS.api(sys, name) or NS.LK.fn(name) end
+B.fn = fn
+
+-- ---------------------------------------------------------------- what's in a slot
+function B.bagList()
+  local n = tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or tonumber(rawget(_G, "NUM_BAG_SLOTS")) or B.NUM_BAGS
+  local o = {}
+  for b = 0, n do o[#o + 1] = b end
+  return o
+end
+function B.bankList()
+  local first = (tonumber(rawget(_G, "NUM_TOTAL_EQUIPPED_BAG_SLOTS")) or tonumber(rawget(_G, "NUM_BAG_SLOTS")) or B.NUM_BAGS) + 1
+  local n = tonumber(rawget(_G, "NUM_BANKBAGSLOTS")) or 6
+  local o = {-1}
+  for b = first, first + n - 1 do o[#o + 1] = b end
+  return o
+end
+function B.numSlots(bag)
+  local n = NS.V(fn("Container", "GetContainerNumSlots"), bag)
+  return type(n) == "number" and n or 0
+end
+function B.itemID(link)
+  if type(link) ~= "string" then return nil end
+  return tonumber(link:match("item:(%d+)"))
+end
+-- name, kind, item level and price from an item link (or id); works for any character's items
+function B.describe(it)
+  local key = it.link or it.id
+  if not it.id then it.id = B.itemID(it.link) end
+  if key then
+    local _, _, _, equipLoc, icon, classID, subID = NS.V(fn("Item", "GetItemInfoInstant"), key)
+    it.equipLoc, it.class, it.sub = equipLoc, classID, subID
+    it.icon = it.icon or icon
+    local name, _, q, ilvl, minLvl, _, _, _, _, icon2, price = NS.V(fn("Item", "GetItemInfo"), key)
+    it.name = name
+    it.quality = it.quality or q
+    it.minLevel = minLvl
+    it.price = type(price) == "number" and price or 0
+    it.icon = it.icon or icon2
+    local dil = NS.V(fn("Item", "GetDetailedItemLevelInfo"), key)
+    it.ilvl = type(dil) == "number" and dil or ilvl
+    if it.class == nil and it.name then it.class = select(12, NS.V(fn("Item", "GetItemInfo"), key)) end
+  end
+  if not it.name and type(it.link) == "string" then it.name = it.link:match("%[(.-)%]") end
+  it.name = it.name or ""
+  return it
+end
+-- one slot of your own bags or bank, read live (nil when empty)
+function B.read(bag, slot)
+  local info = NS.V(fn("Container", "GetContainerItemInfo"), bag, slot)
+  if type(info) ~= "table" then return nil end
+  local it = {bag = bag, slot = slot, link = info.hyperlink, id = info.itemID, icon = info.iconFileID,
+    count = info.stackCount or 1, quality = info.quality, locked = info.isLocked and true or false,
+    noValue = info.hasNoValue and true or false}
+  if not it.link and not it.id and not it.icon then return nil end
+  B.describe(it)
+  local qi = NS.V(fn("Container", "GetContainerItemQuestInfo"), bag, slot)
+  it.quest = type(qi) == "table" and (qi.isQuestItem or qi.questID) and true or false
+  it.new = B.isNew(bag, slot, it.link)
+  return it
+end
+-- which section an item goes in
+function B.kind(it)
+  if it.new then return "new" end
+  if it.quality == 0 and not it.quest then return "junk" end
+  if it.quest or it.class == 12 then return "quest" end
+  if (it.class == 2 or it.class == 4) and B.EQUIP[it.equipLoc or ""] then return "gear" end
+  if it.class == 0 or it.class == 6 then return "consumable" end
+  if it.class == 7 or it.class == 5 or it.class == 3 or it.class == 8 or it.class == 9 then return "trade" end
+  return "other"
+end
+-- new since you last looked: the game's own new-item flags, else what wasn't in your bags when you last closed them
+function B.isNew(bag, slot, link)
+  local api = NS.api("NewItems", "IsNewItem")
+  if api then return NS.V(api, bag, slot) and true or false end
+  if not B.known or not link then return false end
+  return not B.known[link]
+end
+function B.learn(clearGame)
+  B.known = B.known or {}
+  for _, bag in ipairs(B.bagList()) do
+    for slot = 1, B.numSlots(bag) do
+      local info = NS.V(fn("Container", "GetContainerItemInfo"), bag, slot)
+      if type(info) == "table" and info.hyperlink then B.known[info.hyperlink] = true end
+    end
+  end
+  local clear = clearGame and NS.api("NewItems", "ClearAll")
+  if clear then pcall(clear) end
+end
+
+-- ---------------------------------------------------------------- upgrades
+function B.equipped(slot)
+  if B.eq[slot] ~= nil then return B.eq[slot] or nil end
+  local link = NS.V(rawget(_G, "GetInventoryItemLink"), "player", slot)
+  local v = 0
+  if link then
+    v = NS.V(fn("Item", "GetDetailedItemLevelInfo"), link)
+    if type(v) ~= "number" then v = select(4, NS.V(fn("Item", "GetItemInfo"), link)) end
+  end
+  B.eq[slot] = type(v) == "number" and v or false
+  return B.eq[slot] or nil
+end
+-- can this character wear it at all: armour kind, shields, weapons the game says you can't use, required level
+function B.canWear(it)
+  local _, cls = NS.V(UnitClass, "player")
+  local lvl = NS.V(UnitLevel, "player") or 60
+  if it.minLevel and type(it.minLevel) == "number" and lvl < it.minLevel then return false end
+  if it.class == 4 then
+    if it.equipLoc == "INVTYPE_SHIELD" and cls and not B.SHIELD[cls] then return false end
+    if it.sub and it.sub >= 1 and it.sub <= 4 and it.equipLoc ~= "INVTYPE_CLOAK" then
+      local best = B.ARMOR[cls or ""]
+      if best then
+        if lvl < 40 and best >= 3 then best = best - 1 end
+        if it.sub ~= best then return false end
+      end
+    end
+  end
+  if it.class == 2 and it.id then
+    local can = NS.api("PlayerInfo", "CanUseItem")
+    if can and NS.V(can, it.id) == false then return false end
+  end
+  return true
+end
+function B.isUpgrade(it)
+  local slots = B.EQUIP[it.equipLoc or ""]
+  if not (slots and type(it.ilvl) == "number" and (it.class == 2 or it.class == 4)) then return false end
+  if not B.canWear(it) then return false end
+  local low
+  for _, s in ipairs(slots) do
+    local e = B.equipped(s)
+    if e == nil then return false end
+    if not low or e < low then low = e end
+  end
+  return low ~= nil and it.ilvl > low
+end
+
+-- ---------------------------------------------------------------- every character's bags, remembered
+-- BeautifulUIDB.inv["Name - Realm"] = {name, realm, class, money, t, bags = {[bag] = {size, [slot] = {link, count}}},
+-- bank = (the same), bankT}: for the whole account, beside the profiles
+function B.inv()
+  local d = NS.DB()
+  if type(d.inv) ~= "table" then d.inv = {} end
+  return d.inv
+end
+function B.me() return NS.charName() end
+function B.store()
+  local key = B.me()
+  if not key then return nil end
+  local inv = B.inv()
+  local e = inv[key]
+  if type(e) ~= "table" then e = {}; inv[key] = e end
+  local _, cls = NS.V(UnitClass, "player")
+  e.name = NS.V(UnitName, "player") or e.name
+  e.realm = NS.V(GetRealmName) or e.realm
+  e.class = cls or e.class
+  return e, key
+end
+function B.snap(which)
+  local e, key = B.store()
+  if not e then return end
+  local out = {}
+  for _, bag in ipairs(which == "bank" and B.bankList() or B.bagList()) do
+    local n = B.numSlots(bag)
+    local t = {size = n}
+    for slot = 1, n do
+      local info = NS.V(fn("Container", "GetContainerItemInfo"), bag, slot)
+      if type(info) == "table" and info.hyperlink then t[slot] = {info.hyperlink, info.stackCount or 1} end
+    end
+    out[bag] = t
+  end
+  e[which] = out
+  if which == "bank" then e.bankT = NS.now() end
+  local m = NS.V(rawget(_G, "GetMoney"))
+  if type(m) == "number" then e.money = m end
+  e.t = NS.now()
+  B.counts[key] = nil
+end
+-- how many of each item one character has: {[itemID] = {in bags, in the bank}}, kept until their bags change
+function B.countsOf(key)
+  local c = B.counts[key]
+  if c then return c end
+  c = {}
+  local e = B.inv()[key]
+  if type(e) == "table" then
+    for i, which in ipairs({"bags", "bank"}) do
+      for _, t in pairs(type(e[which]) == "table" and e[which] or {}) do
+        if type(t) == "table" then
+          for slot, v in pairs(t) do
+            local id = type(slot) == "number" and type(v) == "table" and B.itemID(v[1])
+            if id then
+              c[id] = c[id] or {0, 0}
+              c[id][i] = c[id][i] + (tonumber(v[2]) or 1)
+            end
+          end
+        end
+      end
+    end
+  end
+  B.counts[key] = c
+  return c
+end
+-- the characters for the window's menu: this one first, then the rest by name
+function B.chars()
+  local me = B.me()
+  local out = {}
+  for key, e in pairs(B.inv()) do
+    if type(e) == "table" then
+      local label = e.name or key
+      if e.realm and e.realm ~= NS.V(GetRealmName) then label = key end
+      table.insert(out, {key, label, key == me})
+    end
+  end
+  table.sort(out, function(a, b) if a[3] ~= b[3] then return a[3] end return a[2] < b[2] end)
+  if #out == 0 and me then out[1] = {me, NS.V(UnitName, "player") or me, true} end
+  return out
+end
+function B.classColour(cls)
+  local c = cls and rawget(_G, "RAID_CLASS_COLORS") and RAID_CLASS_COLORS[cls]
+  if c then return c.r, c.g, c.b end
+  return 1, 1, 1
+end
+function B.forget(key)
+  if not key or key == B.me() then return end
+  B.inv()[key] = nil
+  B.counts[key] = nil
+  for _, w in pairs(B.win) do if rawget(w, "char") == key then w.char = nil; if w:IsShown() then B.draw(w) end end end
+end
+
+-- ---------------------------------------------------------------- tooltips: what each character has
+function B.tipLines(tt, id)
+  if not (B.on and NS.get("bags", "counts") and type(id) == "number" and tt and tt.AddDoubleLine) then return 0 end
+  local rows, total = {}, 0
+  for _, ch in ipairs(B.chars()) do
+    local c = B.countsOf(ch[1])[id]
+    if c and c[1] + c[2] > 0 then
+      table.insert(rows, {ch, c})
+      total = total + c[1] + c[2]
+    end
+  end
+  if #rows == 0 then return 0 end
+  tt:AddLine(" ")
+  for _, r in ipairs(rows) do
+    local parts = {}
+    if r[2][1] > 0 then table.insert(parts, string.format(L["bags %d"], r[2][1])) end
+    if r[2][2] > 0 then table.insert(parts, string.format(L["bank %d"], r[2][2])) end
+    local e = B.inv()[r[1][1]] or {}
+    local cr, cg, cb = B.classColour(e.class)
+    tt:AddDoubleLine(r[1][2], (r[2][1] + r[2][2]) .. " (" .. table.concat(parts, ", ") .. ")", cr, cg, cb, 1, 1, 1)
+  end
+  if #rows > 1 then tt:AddDoubleLine(L["Total"], tostring(total), 0.7, 0.7, 0.7, 1, 1, 1) end
+  return #rows
+end
+function B.onTip(tt, data)
+  if B.inTip then return end
+  local id = type(data) == "table" and data.id or nil
+  if id ~= nil and NS.issecret(id) then return end
+  if not id and tt and tt.GetItem then
+    local ok, _, link = pcall(tt.GetItem, tt)
+    if ok then id = B.itemID(link) end
+  end
+  B.inTip = true
+  pcall(B.tipLines, tt, id)
+  B.inTip = false
+end
+function B.hookTips()
+  local P = rawget(_G, "TooltipDataProcessor")
+  local E = rawget(_G, "Enum") and Enum.TooltipDataType
+  if P and P.AddTooltipPostCall and E and E.Item then
+    P.AddTooltipPostCall(E.Item, function(tt, data) if tt == GameTooltip or tt == rawget(_G, "ItemRefTooltip") then B.onTip(tt, data) end end)
+    B.tipHow = "data processor"
+    return
+  end
+  for _, name in ipairs({"GameTooltip", "ItemRefTooltip"}) do
+    local tt = rawget(_G, name)
+    if type(tt) == "table" and tt.HookScript then pcall(tt.HookScript, tt, "OnTooltipSetItem", function(self) B.onTip(self) end) end
+  end
+  B.tipHow = "script hooks"
+end
+
+-- ---------------------------------------------------------------- the item buttons
+-- a frame per bag, its ID the bag: the game's item buttons read their bag from it
+function B.holder(bag, parent)
+  local h = B.holders[bag]
+  if not h then
+    h = CreateFrame("Frame", nil, parent)
+    h:SetID(bag)
+    h:SetAllPoints(parent)
+    h.bag = bag
+    B.holders[bag] = h
+  end
+  return h
+end
+-- the game's own item button for one slot, made once (nil when this client can't make one)
+function B.button(bag, slot, parent)
+  B.btns[bag] = B.btns[bag] or {}
+  local btn = B.btns[bag][slot]
+  if btn then return btn end
+  local h = B.holder(bag, parent)
+  local name = "BeautifulUIBag" .. (bag < 0 and ("M" .. -bag) or tostring(bag)) .. "Slot" .. slot
+  local tpls = bag == -1 and {B.BANK_TEMPLATE, B.TEMPLATE} or {B.TEMPLATE}
+  for _, tpl in ipairs(tpls) do
+    for _, kind in ipairs({"ItemButton", "Button"}) do
+      if not btn then
+        local ok, b = pcall(CreateFrame, kind, name, h, tpl)
+        if ok and b then btn = b; B.made = B.made or {}; B.made[bag == -1 and "bank" or "bags"] = tpl end
+      end
+    end
+  end
+  if not btn then return nil end
+  btn:SetID(slot)
+  if btn.SetBagID then pcall(btn.SetBagID, btn, bag) end
+  btn.buiBag, btn.buiSlot = bag, slot
+  B.decorate(btn, name)
+  -- the bank's own slots: the game's bank tooltip, should this client's item button not know them
+  if bag == -1 and btn.HookScript then
+    btn:HookScript("OnEnter", function(self)
+      if not (GameTooltip and GameTooltip.NumLines) or (NS.V(GameTooltip.NumLines, GameTooltip) or 0) > 0 then return end
+      local inv = NS.V(rawget(_G, "BankButtonIDToInvSlotID"), self:GetID())
+      if inv then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetInventoryItem("player", inv); GameTooltip:Show() end
+    end)
+  end
+  B.btns[bag][slot] = btn
+  return btn
+end
+-- our dress on any item button (the game's, or a picture of another character's item): a slate square edged in the
+-- item's quality colour, item level, upgrade arrow; the game's own frame art faded
+function B.decorate(btn, name)
+  local K = NS.kit
+  local d = {}
+  btn.bui = d
+  btn:SetSize(B.SLOT, B.SLOT)
+  local nt = btn.GetNormalTexture and btn:GetNormalTexture()
+  if nt and nt.SetAlpha then nt:SetAlpha(0) end
+  local ib = rawget(btn, "IconBorder")
+  if type(ib) == "table" and ib.SetAlpha then ib:SetAlpha(0) end
+  d.edge = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+  d.edge:SetPoint("TOPLEFT", -1, 1); d.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  d.edge:SetTexture(WHITE)
+  d.edge:SetColorTexture(K.C.edge[1], K.C.edge[2], K.C.edge[3], 1)
+  d.bg = btn:CreateTexture(nil, "BACKGROUND", nil, -7)
+  d.bg:SetAllPoints()
+  d.bg:SetColorTexture(K.C.deep[1], K.C.deep[2], K.C.deep[3], 1)
+  d.icon = rawget(btn, "icon") or rawget(btn, "Icon") or (name and rawget(_G, name .. "IconTexture"))
+  if not d.icon then
+    d.icon = btn:CreateTexture(nil, "ARTWORK")
+    d.icon:SetAllPoints()
+    d.own = true
+  end
+  if d.icon.SetTexCoord then d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+  d.count = rawget(btn, "Count") or (name and rawget(_G, name .. "Count"))
+  if not d.count then
+    d.count = btn:CreateFontString(nil, "OVERLAY")
+    d.count:SetFont(K.BOLD, 11, "OUTLINE")
+    d.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    d.ownCount = true
+  end
+  d.cd = rawget(btn, "Cooldown") or (name and rawget(_G, name .. "Cooldown"))
+  d.ilvl = btn:CreateFontString(nil, "OVERLAY")
+  d.ilvl:SetFont(K.BOLD, 10, "OUTLINE")
+  d.ilvl:SetPoint("TOPRIGHT", -2, -2)
+  d.ilvl:SetJustifyH("RIGHT")
+  d.up = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+  d.up:SetSize(14, 14)
+  d.up:SetPoint("TOPLEFT", 1, -1)
+  d.up:SetTexture("Interface\\Buttons\\Arrow-Up-Up")
+  d.up:SetVertexColor(0.31, 0.88, 0.63, 1)
+  d.up:Hide()
+  return d
+end
+-- draw one item (it, or nil for an empty slot) on a button; live = one of your own slots
+function B.fill(btn, it, live, w)
+  local d = btn.bui
+  local K = NS.kit
+  btn.item = it
+  d.icon:SetTexture(it and it.icon or nil)
+  if d.own then d.icon:SetShown(it ~= nil) end
+  local n = it and it.count or 0
+  if live and rawget(_G, "SetItemButtonCount") and not d.ownCount then SetItemButtonCount(btn, n)
+  else d.count:SetText(n > 1 and tostring(n) or ""); d.count:Show() end
+  -- quality edge, then the new mark (the accent) in one big grid
+  local r, g, b = K.C.edge[1], K.C.edge[2], K.C.edge[3]
+  local q = it and it.quality
+  if NS.get("bags", "quality") and type(q) == "number" and q >= 2 then
+    local c = rawget(_G, "ITEM_QUALITY_COLORS") and ITEM_QUALITY_COLORS[q]
+    if c then r, g, b = c.r, c.g, c.b end
+  end
+  if it and it.new and NS.get("bags", "view") == "grid" then r, g, b = K.C.line[1], K.C.line[2], K.C.line[3] end
+  d.edge:SetColorTexture(r, g, b, 1)
+  local junk = NS.get("bags", "junk") and q == 0 and it ~= nil
+  local grey = (it and it.locked) or junk
+  if live and rawget(_G, "SetItemButtonDesaturated") then SetItemButtonDesaturated(btn, grey and true or false)
+  elseif d.icon.SetDesaturated then d.icon:SetDesaturated(grey and true or false) end
+  d.icon:SetAlpha(junk and 0.5 or 1)
+  d.junk = junk
+  -- item level on gear
+  local gear = it and B.EQUIP[it.equipLoc or ""] and (it.class == 2 or it.class == 4)
+  if NS.get("bags", "ilvl") and gear and type(it.ilvl) == "number" and it.ilvl > 1 then
+    d.ilvl:SetText(tostring(it.ilvl))
+    local c = rawget(_G, "ITEM_QUALITY_COLORS") and type(q) == "number" and ITEM_QUALITY_COLORS[q]
+    if c then d.ilvl:SetTextColor(c.r, c.g, c.b) else d.ilvl:SetTextColor(1, 1, 1) end
+  else d.ilvl:SetText("") end
+  -- the upgrade arrow: only for what this character could put on, and not where Leon's Academy has put its own mark
+  local up = NS.get("bags", "upgrade") and it and (w == nil or w.mine) and B.isUpgrade(it) or false
+  local mark = rawget(btn, "leonsMark")
+  if up and type(mark) == "table" and mark.IsShown and mark:IsShown() then up = false end
+  d.up:SetShown(up and true or false)
+  d.isUp = up and true or false
+  -- cooldowns on your own items
+  if live and d.cd and rawget(_G, "CooldownFrame_Set") then
+    local start, dur, en = NS.V(fn("Container", "GetContainerItemCooldown"), btn.buiBag, btn.buiSlot)
+    if start then pcall(CooldownFrame_Set, d.cd, start, dur, en) end
+  end
+end
+-- a picture of another character's item: hover for its tooltip, shift-click to link it
+function B.picture(w, i)
+  w.pics = w.pics or {}
+  local b = w.pics[i]
+  if b then return b end
+  b = CreateFrame("Button", nil, w.content)
+  B.decorate(b)
+  b:SetScript("OnEnter", function(self)
+    local it = rawget(self, "item")
+    if not (it and it.link and GameTooltip) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetHyperlink(it.link)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnClick", function(self)
+    local h = rawget(_G, "HandleModifiedItemClick")
+    local it = rawget(self, "item")
+    if it and it.link and h then pcall(h, it.link) end
+  end)
+  w.pics[i] = b
+  return b
+end
+
+-- ---------------------------------------------------------------- what a window shows
+-- live: your own bags (or the bank while you're at it); else what was remembered
+function B.entries(w)
+  local list = w.kind == "bank" and B.bankList() or B.bagList()
+  local out = {}
+  if w.live then
+    for _, bag in ipairs(list) do
+      for slot = 1, B.numSlots(bag) do table.insert(out, {bag = bag, slot = slot, it = B.read(bag, slot)}) end
+    end
+    return out
+  end
+  local e = B.inv()[rawget(w, "char") or B.me() or ""]
+  local data = type(e) == "table" and e[w.kind] or nil
+  if type(data) ~= "table" then return out, true end
+  for _, bag in ipairs(list) do
+    local t = data[bag]
+    if type(t) == "table" then
+      for slot = 1, tonumber(t.size) or 0 do
+        local v = t[slot]
+        local it = type(v) == "table" and B.describe({link = v[1], count = tonumber(v[2]) or 1}) or nil
+        table.insert(out, {bag = bag, slot = slot, it = it})
+      end
+    end
+  end
+  return out
+end
+function B.freeSlots(list)
+  local free, total = 0, 0
+  local nf = fn("Container", "GetContainerNumFreeSlots")
+  for _, bag in ipairs(list or B.bagList()) do
+    local f = NS.V(nf, bag)
+    if type(f) == "number" then free = free + f end
+    total = total + B.numSlots(bag)
+  end
+  return free, total
+end
+function B.junkValue()
+  local v, n = 0, 0
+  for _, bag in ipairs(B.bagList()) do
+    for slot = 1, B.numSlots(bag) do
+      local it = B.read(bag, slot)
+      if it and it.quality == 0 and not it.noValue and (it.price or 0) > 0 then
+        v = v + it.price * (it.count or 1)
+        n = n + 1
+      end
+    end
+  end
+  return v, n
+end
+function B.matches(it, q)
+  if q == "" then return true end
+  if not it then return false end
+  if (it.name or ""):lower():find(q, 1, true) then return true end
+  local k = B.kind(it)
+  if k:find(q, 1, true) or L[B.LABEL[k]]:lower():find(q, 1, true) then return true end
+  local qd = type(it.quality) == "number" and rawget(_G, "ITEM_QUALITY" .. it.quality .. "_DESC")
+  if type(qd) == "string" and qd:lower():find(q, 1, true) then return true end
+  return false
+end
+function B.sorter(a, b)
+  local x, y = a.it, b.it
+  if (x.quality or 0) ~= (y.quality or 0) then return (x.quality or 0) > (y.quality or 0) end
+  if (x.ilvl or 0) ~= (y.ilvl or 0) then return (x.ilvl or 0) > (y.ilvl or 0) end
+  if x.name ~= y.name then return x.name < y.name end
+  if a.bag ~= b.bag then return a.bag < b.bag end
+  return a.slot < b.slot
+end
+-- folded sections, for the whole account
+function B.folded()
+  local d = NS.DB()
+  if type(d.bagFold) ~= "table" then d.bagFold = {} end
+  return d.bagFold
+end
+
+-- ---------------------------------------------------------------- drawing a window
+function B.draw(w)
+  local me = B.me()
+  w.mine = (rawget(w, "char") == nil or rawget(w, "char") == me)
+  w.live = w.mine and (w.kind == "bags" or B.atBank)
+  local entries, none = B.entries(w)
+  -- everything off first: the buttons and pictures this window showed last time
+  for b in pairs(w.used or {}) do b:Hide() end
+  w.used = {}
+  for _, h in ipairs(w.heads or {}) do h:Hide() end
+  local cols = math.floor(tonumber(NS.get("bags", "columns")) or 12)
+  local S, G = B.SLOT, B.GAP
+  local y, pics, nh = 0, 0, 0
+  local q = (w.search and w.search:GetText() or ""):lower()
+  w.shown = {}
+  local function put(e, col)
+    local btn
+    if w.live then btn = B.button(e.bag, e.slot, w.content)
+    else pics = pics + 1; btn = B.picture(w, pics) end
+    if not btn then return end
+    B.fill(btn, e.it, w.live, w)
+    btn:ClearAllPoints()
+    btn:SetPoint("TOPLEFT", w.content, "TOPLEFT", col * (S + G), y)
+    btn.buiMatch = B.matches(e.it, q)
+    btn:Show()
+    w.used[btn] = true
+    table.insert(w.shown, {btn = btn, e = e})
+  end
+  local function head(key, label, n)
+    nh = nh + 1
+    local h = B.head(w, nh)
+    h.key = key
+    local folded = key and B.folded()[key]
+    h.t:SetText((key and (folded and "+  " or "-  ") or "") .. string.upper(label) .. "  (" .. n .. ")")
+    h:ClearAllPoints()
+    h:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, y)
+    h:SetWidth(cols * (S + G) - G)
+    h:Show()
+    y = y - 20
+    return folded
+  end
+  local function rows(list)
+    for i, e in ipairs(list) do
+      local col = (i - 1) % cols
+      if col == 0 and i > 1 then y = y - (S + G) end
+      put(e, col)
+    end
+    if #list > 0 then y = y - (S + G) end
+  end
+  if NS.get("bags", "view") == "grid" then
+    rows(entries)
+  else
+    local by, empty = {}, {}
+    for _, e in ipairs(entries) do
+      if e.it then
+        local k = B.kind(e.it)
+        by[k] = by[k] or {}
+        table.insert(by[k], e)
+      else table.insert(empty, e) end
+    end
+    for _, s in ipairs(B.SECTIONS) do
+      local list = by[s[1]]
+      if list and #list > 0 then
+        local folded = head(s[1], L[s[2]], #list)
+        if not folded then table.sort(list, B.sorter); rows(list) end
+        y = y - 4
+      end
+    end
+    -- free slots: one empty slot of the game's (drop an item on it to put it in your bags), with how many are free
+    if #empty > 0 then
+      head(nil, L["Free slots"], #empty)
+      put(empty[1], 0)
+      w.freeTile = w.shown[#w.shown].btn
+      w.freeTile.bui.count:SetText(tostring(#empty))
+      w.freeTile.bui.count:Show()
+      y = y - (S + G)
+    end
+  end
+  w.none = none and true or false
+  if w.emptyText then w.emptyText:SetShown(none and true or false) end
+  local width = math.max(cols * (S + G) - G + 2 * B.PAD, w.kind == "bags" and 426 or 360)
+  local h = B.TOP + math.max(-y, none and 40 or S) + 8 + B.FOOT
+  w.contentH = -y
+  w:SetSize(width, h)
+  w.content:SetSize(width - 2 * B.PAD, math.max(1, -y))
+  -- the spot takes the bag window's size, so its box in move-frames mode matches it
+  if w.kind == "bags" and B.spot then B.fit(w) end
+  B.header(w)
+  B.dim(w)
+end
+-- a section's title: click to fold or open it
+function B.head(w, i)
+  w.heads = w.heads or {}
+  local h = w.heads[i]
+  if h then return h end
+  local K = NS.kit
+  h = CreateFrame("Button", nil, w.content)
+  h:SetHeight(18)
+  h.t = K.text(h, 10, K.C.mute, K.BOLD)
+  h.t:SetPoint("LEFT", 2, 0)
+  h.line = K.tex(h, "ARTWORK", K.C.edge)
+  h.line:SetHeight(1)
+  h.line:SetPoint("BOTTOMLEFT", 0, 1); h.line:SetPoint("BOTTOMRIGHT", 0, 1)
+  h:SetScript("OnClick", function(self)
+    if not rawget(self, "key") then return end
+    local f = B.folded()
+    local k = rawget(self, "key")
+    f[k] = (not f[k]) or nil
+    B.draw(w)
+  end)
+  w.heads[i] = h
+  return h
+end
+-- search and the bag bar's highlight: what doesn't match fades
+function B.dim(w)
+  for _, s in ipairs(w.shown or {}) do
+    local a = s.btn.buiMatch and 1 or 0.2
+    if rawget(w, "hlBag") ~= nil and s.e.bag ~= rawget(w, "hlBag") then a = 0.2 end
+    s.btn:SetAlpha(a)
+  end
+end
+
+-- ---------------------------------------------------------------- the header and footer
+function B.bagIcon(bag)
+  if bag == 0 then return "Interface\\Buttons\\Button-Backpack-Up", nil end
+  local inv = NS.V(fn("Container", "ContainerIDToInventoryID"), bag)
+  local tex = inv and NS.V(rawget(_G, "GetInventoryItemTexture"), "player", inv)
+  return tex, inv
+end
+function B.bagBar(w)
+  local K = NS.kit
+  w.bagBtns = w.bagBtns or {}
+  local list = w.kind == "bank" and B.bankList() or B.bagList()
+  local x = 0
+  for i, bag in ipairs(list) do
+    local b = w.bagBtns[i]
+    if not b then
+      b = CreateFrame("Button", nil, w)
+      b:SetSize(22, 22)
+      K.dress(b, K.C.deep, 1, K.C.edge, 4)
+      b.icon = b:CreateTexture(nil, "ARTWORK")
+      b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+      b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      b:SetScript("OnEnter", function(self)
+        w.hlBag = self.bag; B.dim(w)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        if rawget(self, "inv") and NS.V(rawget(_G, "GetInventoryItemLink"), "player", rawget(self, "inv")) then GameTooltip:SetInventoryItem("player", rawget(self, "inv"))
+        else GameTooltip:AddLine(self.bag == 0 and L["Backpack"] or (self.bag == -1 and L["Bank"] or L["Empty bag slot"])) end
+        GameTooltip:Show()
+      end)
+      b:SetScript("OnLeave", function() w.hlBag = nil; B.dim(w); if GameTooltip then GameTooltip:Hide() end end)
+      b:SetScript("OnClick", function(self)
+        local pick = rawget(_G, "PickupBagFromSlot")
+        if rawget(self, "inv") and pick and w.live then pcall(pick, rawget(self, "inv")) end
+      end)
+      b:SetScript("OnReceiveDrag", function(self)
+        local put = rawget(_G, "PutItemInBag")
+        if rawget(self, "inv") and put and w.live then pcall(put, rawget(self, "inv")) end
+      end)
+      w.bagBtns[i] = b
+    end
+    b.bag = bag
+    local tex, inv = B.bagIcon(bag)
+    if bag == -1 then tex = "Interface\\Icons\\INV_Misc_Bag_10_Blue" end
+    b.inv = inv
+    b.icon:SetTexture(tex)
+    b.icon:SetShown(tex ~= nil)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", w, "TOPLEFT", B.PAD + x, -68)
+    b:SetShown(w.live and true or false)
+    x = x + 26
+  end
+end
+function B.header(w)
+  local K = NS.kit
+  local me = B.me()
+  local e = B.inv()[rawget(w, "char") or me or ""] or {}
+  w.title:SetText(w.kind == "bank" and L["Bank"] or L["Bags"])
+  w.who.opts = {}
+  for _, c in ipairs(B.chars()) do table.insert(w.who.opts, {c[1], c[2]}) end
+  w.who:Sync()
+  w.view:Sync()
+  local width = w:GetWidth() or 426
+  w.search:SetWidth(math.max(100, width - 2 * B.PAD - w.toolsW - 8))
+  B.bagBar(w)
+  -- free slots (live), or when this was seen (another character, or your bank away from it)
+  if w.live then
+    local free, total = B.freeSlots(w.kind == "bank" and B.bankList() or B.bagList())
+    w.free:SetText(string.format(L["%d of %d free"], free, total))
+  elseif w.none then w.free:SetText("")
+  else
+    local t = w.kind == "bank" and e.bankT or e.t
+    w.free:SetText(string.format(L["Seen %s"], NS.ago(t)))
+  end
+  w.sort:SetUsable(w.live and true or false, L["Only your own bags, and the bank while you're at it, can be sorted."])
+  -- footer: gold, and in your bags the junk's worth with Sell junk at a merchant
+  local money = w.mine and NS.V(rawget(_G, "GetMoney")) or e.money
+  w.gold:SetText(NS.money(type(money) == "number" and money or 0))
+  if w.kind == "bags" and w.live then
+    local v, n = B.junkValue()
+    w.junk:SetText(n > 0 and string.format(L["Junk: %s"], NS.money(v)) or L["No junk"])
+    w.sell:SetShown(B.atMerchant and n > 0)
+  else
+    w.junk:SetText("")
+    w.sell:Hide()
+  end
+  w.forget:SetShown(not w.mine)
+  w.emptyText:SetText(w.kind == "bank" and L["Visit a banker once on this character and the bank shows here."] or L["Log in on this character once and its bags show here."])
+end
+-- one of our two windows: "bags" or "bank"
+function B.build(kind)
+  local K = NS.kit
+  local C = K.C
+  local w = CreateFrame("Frame", kind == "bank" and "BeautifulUI_Bank" or "BeautifulUI_Bags", UIParent)
+  w.kind = kind
+  w.used, w.heads, w.shown, w.pics, w.bagBtns, w.none, w.live, w.mine = {}, {}, {}, {}, {}, false, false, true
+  w:SetFrameStrata("MEDIUM")
+  if w.SetToplevel then w:SetToplevel(true) end
+  if w.SetClampedToScreen then w:SetClampedToScreen(true) end
+  w:EnableMouse(true)
+  w:SetSize(426, 300)
+  K.dress(w, C.card, 0.97, C.edge, 12)
+  w:Hide()
+  NS.scaleFrame(w)
+  w.title = K.text(w, 14, C.line, K.BOLD)
+  w.title:SetPoint("TOPLEFT", B.PAD + 2, -12)
+  w.close = K.button(w, "x", 22, 22)
+  w.close:SetPoint("TOPRIGHT", -6, -6)
+  w.close:SetScript("OnClick", function() w:Hide() end)
+  w.who = K.dropdown(w, 160, {}, function() return rawget(w, "char") or B.me() end, function(v)
+    w.char = (v ~= B.me()) and v or nil
+    B.draw(w)
+  end)
+  w.who:SetPoint("TOPRIGHT", w.close, "TOPLEFT", -6, 0)
+  w.who.tip = L["Look at another character's bags and bank."]
+  -- row two: search, the view switch, Sort (and Bank in the bags window)
+  w.search = K.edit(w, 160)
+  w.search:SetPoint("TOPLEFT", B.PAD, -38)
+  w.search.box:SetMaxLetters(40)
+  w.search.box:SetScript("OnTextChanged", function()
+    local q = (w.search:GetText() or ""):lower()
+    for _, s in ipairs(w.shown or {}) do s.btn.buiMatch = B.matches(rawget(s.btn, "item"), q) end
+    B.dim(w)
+  end)
+  K.clear(w.search, w.search.box)
+  w.hint = K.text(w.search, 11, C.mute)
+  w.hint:SetPoint("LEFT", 9, 0)
+  w.hint:SetText(L["Search"])
+  w.search.box:SetScript("OnEditFocusGained", function() w.hint:Hide() end)
+  w.search.box:SetScript("OnEditFocusLost", function() w.hint:SetShown((w.search:GetText() or "") == "") end)
+  local tools = {}
+  w.view = K.seg(w, {{"sections", L["Sections"], L["Your items in sections: new, gear, consumables, trade goods, quest items, junk and the rest. Click a section's title to fold it."]},
+    {"grid", L["One grid"], L["Every slot in one big grid, in bag order."]}},
+    function() return NS.get("bags", "view") end, function(v) NS.set("bags", "view", v) end, 66)
+  table.insert(tools, w.view)
+  w.sort = K.button(w, L["Sort"], 50, 22)
+  w.sort.tip = kind == "bank" and L["Tidy your bank: the game sorts it by kind and quality."] or L["Tidy your bags: the game sorts them by kind and quality."]
+  w.sort:SetScript("OnClick", function() if kind == "bank" then B.sortBank() else B.sort() end end)
+  table.insert(tools, w.sort)
+  if kind == "bags" then
+    w.bank = K.button(w, L["Bank"], 50, 22)
+    w.bank.tip = L["Your bank in the same kind of window: live at a banker, else as you last left it."]
+    w.bank:SetScript("OnClick", function() B.toggleBank(rawget(w, "char")) end)
+    table.insert(tools, w.bank)
+  end
+  local right, tw = -B.PAD, 0
+  for i = #tools, 1, -1 do
+    local t = tools[i]
+    t:ClearAllPoints()
+    t:SetPoint("TOPRIGHT", w, "TOPRIGHT", right, -39)
+    local tw1 = t:GetWidth() or 50
+    right = right - tw1 - 6
+    tw = tw + tw1 + 6
+  end
+  w.toolsW = tw
+  -- row three: the bag bar, and free slots
+  w.free = K.text(w, 11, C.mute)
+  w.free:SetPoint("TOPRIGHT", -B.PAD - 2, -73)
+  w.free:SetJustifyH("RIGHT")
+  w.content = CreateFrame("Frame", nil, w)
+  w.content:SetPoint("TOPLEFT", B.PAD, -B.TOP)
+  w.emptyText = K.text(w.content, 11, C.mute)
+  w.emptyText:SetPoint("TOPLEFT", 2, -4)
+  w.emptyText:SetWidth(330); w.emptyText:SetWordWrap(true)
+  w.emptyText:Hide()
+  -- footer
+  w.foot = K.tex(w, "ARTWORK", C.edge)
+  w.foot:SetHeight(1)
+  w.foot:SetPoint("BOTTOMLEFT", B.PAD, B.FOOT); w.foot:SetPoint("BOTTOMRIGHT", -B.PAD, B.FOOT)
+  w.goldBox = CreateFrame("Frame", nil, w)
+  w.goldBox:SetSize(140, 22)
+  w.goldBox:SetPoint("BOTTOMLEFT", B.PAD, 6)
+  w.gold = K.text(w.goldBox, 12, C.text, K.BOLD)
+  w.gold:SetPoint("LEFT", 2, 0)
+  w.goldBox:EnableMouse(true)
+  w.goldBox:SetScript("OnEnter", function(self) B.goldTip(self) end)
+  w.goldBox:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  w.junk = K.text(w, 11, C.mute)
+  w.junk:SetPoint("LEFT", w.goldBox, "RIGHT", 4, 0)
+  w.sell = K.button(w, L["Sell junk"], 78, 22, true)
+  w.sell:SetPoint("BOTTOMRIGHT", -B.PAD + 2, 6)
+  w.sell.tip = L["Sell every grey item in your bags to this merchant."]
+  w.sell:SetScript("OnClick", function() B.sellJunk() end)
+  w.sell:Hide()
+  w.forget = K.button(w, L["Forget"], 64, 22)
+  w.forget:SetPoint("BOTTOMRIGHT", -B.PAD + 2, 6)
+  w.forget.tip = L["Forget this character's bags and bank (for a character you deleted)."]
+  w.forget:SetScript("OnClick", function() B.forget(rawget(w, "char")) end)
+  w.forget:Hide()
+  w:SetScript("OnHide", function() B.closed(w) end)
+  table.insert(UISpecialFrames, w:GetName())
+  B.win[kind] = w
+  return w
+end
+-- gold on every character, on the gold's tooltip
+function B.goldTip(owner)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+  GameTooltip:AddLine(L["Gold"])
+  local total = 0
+  for _, c in ipairs(B.chars()) do
+    local e = B.inv()[c[1]] or {}
+    local m = c[3] and NS.V(rawget(_G, "GetMoney")) or e.money
+    if type(m) == "number" then
+      local r, g, b = B.classColour(e.class)
+      GameTooltip:AddDoubleLine(c[2], NS.money(m), r, g, b, 1, 1, 1)
+      total = total + m
+    end
+  end
+  GameTooltip:AddDoubleLine(L["Total"], NS.money(total), 0.7, 0.7, 0.7, 1, 1, 1)
+  GameTooltip:Show()
+end
+
+-- ---------------------------------------------------------------- opening and closing
+-- the game's bag windows: still opened and closed by the game (under a hidden frame), and ours follow them
+function B.windows()
+  local out = {}
+  local c = rawget(_G, B.COMBINED)
+  if type(c) == "table" then table.insert(out, c) end
+  for i = 1, 13 do
+    local f = rawget(_G, "ContainerFrame" .. i)
+    if type(f) == "table" then table.insert(out, f) end
+  end
+  return out
+end
+function B.gameOpen()
+  for _, f in ipairs(B.windows()) do if f.IsShown and f:IsShown() then return true end end
+  return false
+end
+function B.sync()
+  if B.syncing or B.mode ~= "window" then return end
+  local w = B.win.bags
+  if not w then return end
+  local want = B.gameOpen()
+  if want and not w:IsShown() then B.open()
+  elseif not want and w:IsShown() then B.syncing = true; w:Hide(); B.syncing = false end
+end
+function B.open()
+  local w = B.win.bags
+  B.draw(w)
+  w:Show()
+end
+-- a window closed (the x, Escape, or the game closing the bags): the game closes its own too, and what you've seen
+-- stops being new
+function B.closed(w)
+  if w.kind == "bags" then
+    if not B.syncing then
+      B.syncing = true
+      local close = rawget(_G, "CloseAllBags")
+      if close then pcall(close) end
+      B.syncing = false
+    end
+    B.learn(true)
+    w.char = nil
+  elseif w.kind == "bank" then
+    if B.atBank and w.live and not B.syncing then
+      local close = rawget(_G, "CloseBankFrame")
+      if close then pcall(close) end
+    end
+    w.char = nil
+  end
+end
+function B.toggleBank(char)
+  local w = B.win.bank
+  if not w then return end
+  if w:IsShown() and rawget(w, "char") == char then w:Hide(); return end
+  w.char = char
+  B.draw(w)
+  w:Show()
+end
+function B.bankOpened()
+  B.atBank = true
+  B.snap("bank")
+  if not (B.mode == "window" and NS.get("bags", "bank")) then return B.bankRestyle() end
+  local w = B.win.bank
+  w.char = nil
+  B.draw(w)
+  w:Show()
+end
+function B.bankClosed()
+  B.atBank = false
+  local w = B.win.bank
+  if w and w:IsShown() and w.live then B.syncing = true; w:Hide(); B.syncing = false end
+end
+function B.place()
+  local w = B.win.bags
+  if w then
+    w:ClearAllPoints()
+    w:SetPoint("BOTTOMRIGHT", B.spot, "BOTTOMRIGHT", 0, 0)
+  end
+  local bk = B.win.bank
+  if bk and w then
+    bk:ClearAllPoints()
+    bk:SetPoint("BOTTOMRIGHT", w, "BOTTOMLEFT", -10, 0)
+  end
+end
+-- a change in your bags: everything once, a moment later (many changes come at once)
+function B.dirty()
+  if B.pending then return end
+  B.pending = true
+  NS.later(0.05, function() B.pending = false; B.refresh() end)
+end
+function B.refresh()
+  if not B.on then return end
+  B.eq = {}
+  B.snap("bags")
+  if B.atBank then B.snap("bank") end
+  if B.mode == "window" then
+    for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
+  else B.updateAll() end
+end
+
+-- only the cooldowns, on the slots on show (they change often in a fight)
+function B.cooldowns()
+  local set = rawget(_G, "CooldownFrame_Set")
+  if not (B.on and B.mode == "window" and set) then return end
+  for _, w in pairs(B.win) do
+    if w:IsShown() and w.live then
+      for _, sh in ipairs(w.shown) do
+        local d = sh.btn.bui
+        if d.cd and sh.e.it then
+          local start, dur, en = NS.V(fn("Container", "GetContainerItemCooldown"), sh.e.bag, sh.e.slot)
+          if start then pcall(set, d.cd, start, dur, en) end
+        end
+      end
+    end
+  end
+end
+
+-- ---------------------------------------------------------------- Sort and Sell junk
+function B.sort()
+  if NS.LK.inCombat() then NS.say(L["Bags can't be sorted in a fight."]); return end
+  local s = fn("Container", "SortBags")
+  if s then pcall(s) end
+  B.sorted = (B.sorted or 0) + 1
+end
+function B.sortBank()
+  if NS.LK.inCombat() or not B.atBank then return end
+  local s = fn("Container", "SortBankBags")
+  if s then pcall(s) end
+  B.bankSorted = (B.bankSorted or 0) + 1
+end
+-- every grey item to the merchant: the game's own call when it has one, else ten at a time so the server keeps up
+function B.sellJunk()
+  if not B.atMerchant then return end
+  if NS.LK.inCombat() then NS.say(L["Junk can't be sold in a fight."]); return end
+  local v, n = B.junkValue()
+  if n == 0 then return end
+  local all = NS.api("MerchantFrame", "SellAllJunkItems")
+  if all then pcall(all)
+  else
+    local q = {}
+    for _, bag in ipairs(B.bagList()) do
+      for slot = 1, B.numSlots(bag) do
+        local it = B.read(bag, slot)
+        if it and it.quality == 0 and not it.noValue and (it.price or 0) > 0 then table.insert(q, {bag, slot}) end
+      end
+    end
+    B.sellQueue = q
+    B.sellNext()
+  end
+  NS.say(string.format(L["Sold %d junk items for %s."], n, NS.money(v)))
+end
+function B.sellNext()
+  local q = B.sellQueue
+  local use = fn("Container", "UseContainerItem")
+  if not (q and use and B.atMerchant) then B.sellQueue = nil; return end
+  for _ = 1, 10 do
+    local e = table.remove(q, 1)
+    if not e then break end
+    pcall(use, e[1], e[2])
+  end
+  if #q > 0 then NS.later(0.3, B.sellNext) else B.sellQueue = nil end
+end
+
+-- ---------------------------------------------------------------- the 1.7 way, for a client that can't make item buttons
+-- the game's one-bag window restyled: every slot a slate square edged in its item's quality, junk faded, a strip
+-- under it with free slots and Sort, the window at our spot
 function B.slot(btn)
   local s = B.slots[btn]
   if s then return s end
@@ -37,13 +1069,11 @@ function B.slot(btn)
   B.slots[btn] = s
   return s
 end
--- what's in the slot: its quality (nil when empty or hidden)
 function B.quality(btn)
   local bag = btn.GetBagID and btn:GetBagID() or (btn.GetParent and btn:GetParent() and btn:GetParent():GetID())
   local slot = btn.GetID and btn:GetID()
   if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
-  local get = NS.api("Container", "GetContainerItemInfo")
-  local info = get and NS.V(get, bag, slot)
+  local info = NS.V(fn("Container", "GetContainerItemInfo"), bag, slot)
   if type(info) == "table" then return info.quality end
   return nil
 end
@@ -64,9 +1094,6 @@ function B.paint(btn)
   end
   s.junk = junk
 end
-
--- ---------------------------------------------------------------- the game's bag windows and their buttons
--- the item buttons of one of the game's bag windows: the modern way (EnumerateValidItems), else by name
 function B.buttons(f)
   local out = {}
   if f.EnumerateValidItems then
@@ -83,50 +1110,14 @@ function B.buttons(f)
   end
   return out
 end
-function B.windows()
-  local out = {}
-  local c = rawget(_G, B.COMBINED)
-  if type(c) == "table" then table.insert(out, c) end
-  for i = 1, 13 do
-    local f = rawget(_G, "ContainerFrame" .. i)
-    if type(f) == "table" then table.insert(out, f) end
-  end
-  return out
-end
--- dress a bag window (once) and paint its slots (each time the game fills it)
 function B.update(f)
-  if not B.on then return end
+  if not B.on or B.mode ~= "restyle" then return end
   local name = f.GetName and f:GetName() or tostring(f)
   if NS.skins and NS.skins.dress then NS.skins.dress({key = "bags"}, name, f) end
   for _, btn in ipairs(B.buttons(f)) do B.paint(btn) end
   if f == rawget(_G, B.COMBINED) or f == rawget(_G, "ContainerFrame1") then B.footer(f) end
 end
 function B.updateAll() for _, f in ipairs(B.windows()) do if f.IsShown and f:IsShown() then B.update(f) end end end
--- how the game tells us a bag window was filled: a method of the window (modern) or the older global function
-function B.hook()
-  local hooked = false
-  for _, f in ipairs(B.windows()) do
-    if f.UpdateItems then hooksecurefunc(f, "UpdateItems", function(self) B.update(self) end); hooked = true end
-    if f.HookScript then f:HookScript("OnShow", function(self) B.update(self) end) end
-  end
-  if rawget(_G, "ContainerFrame_Update") then hooksecurefunc("ContainerFrame_Update", function(self) B.update(self) end); hooked = true end
-  B.how = hooked and (rawget(_G, "ContainerFrame_Update") and "ContainerFrame_Update" or "UpdateItems") or "on show only"
-end
-
--- ---------------------------------------------------------------- the strip under the bags: free slots and Sort
-function B.freeSlots()
-  local free, total = 0, 0
-  local nf = NS.api("Container", "GetContainerNumFreeSlots")
-  local ns = NS.api("Container", "GetContainerNumSlots")
-  for bag = 0, B.NUM_BAGS do
-    local f = nf and NS.V(nf, bag)
-    local t = ns and NS.V(ns, bag)
-    if type(f) == "number" then free = free + f end
-    if type(t) == "number" then total = total + t end
-  end
-  return free, total
-end
--- a slim strip under the bag window: your free slots, and Sort
 function B.footer(f)
   local K = NS.kit
   if not B.foot then
@@ -147,24 +1138,9 @@ function B.footer(f)
   ft:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3)
   ft:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -3)
   local free, total = B.freeSlots()
-  ft.free:SetText(NS.get("bags", "free") and string.format(L["%d of %d free"], free, total) or "")
+  ft.free:SetText(string.format(L["%d of %d free"], free, total))
   ft:Show()
 end
-function B.sort()
-  if NS.LK.inCombat() then NS.say(L["Bags can't be sorted in a fight."]); return end
-  local s = NS.api("Container", "SortBags") or rawget(_G, "SortBags")
-  if s then pcall(s) end
-  B.sorted = (B.sorted or 0) + 1
-end
-function B.sortBank()
-  if NS.LK.inCombat() then return end
-  local s = NS.api("Container", "SortBankBags") or rawget(_G, "SortBankBags")
-  if s then pcall(s) end
-  B.bankSorted = (B.bankSorted or 0) + 1
-end
-
--- ---------------------------------------------------------------- one bag, and where it sits
--- the game's own one-bag setting (its combined bag window); nil when this client hasn't got it
 function B.cvar(v)
   local C = rawget(_G, "C_CVar")
   local get, set = C and C.GetCVar or rawget(_G, "GetCVar"), C and C.SetCVar or rawget(_G, "SetCVar")
@@ -172,9 +1148,8 @@ function B.cvar(v)
   if v ~= nil and set then pcall(set, "combinedBags", v and "1" or "0") end
   return NS.V(get, "combinedBags") == "1"
 end
--- the one-bag window at Beautiful UI's spot (moved in move-frames mode), after the game places its bag windows
-function B.place()
-  if not B.on or NS.get("bags", "place") ~= "spot" then return end
+function B.placeGame()
+  if not B.on or B.mode ~= "restyle" then return end
   local f = rawget(_G, B.COMBINED)
   if type(f) ~= "table" or not (f.IsShown and f:IsShown()) then return end
   f:ClearAllPoints()
@@ -186,11 +1161,9 @@ function B.fit(f)
   local w, h = f.GetWidth and f:GetWidth(), f.GetHeight and f:GetHeight()
   if type(w) == "number" and type(h) == "number" and w > 40 and h > 40 then B.spot:SetSize(w, h) end
 end
-
--- ---------------------------------------------------------------- the bank
-function B.bank()
+function B.bankRestyle()
   local f = rawget(_G, "BankFrame")
-  if not (B.on and NS.get("bags", "bank") and type(f) == "table") then return end
+  if not (B.on and B.mode == "restyle" and NS.get("bags", "bank") and type(f) == "table") then return end
   if NS.skins and NS.skins.dress then NS.skins.dress({key = "bank"}, "BankFrame", f) end
   for i = 1, 28 do
     local btn = rawget(_G, "BankFrameItem" .. i)
@@ -207,29 +1180,82 @@ function B.bank()
   B.bankSort:Show()
   B.bankDone = true
 end
+function B.hookRestyle()
+  local hooked = false
+  for _, f in ipairs(B.windows()) do
+    if f.UpdateItems then hooksecurefunc(f, "UpdateItems", function(self) B.update(self) end); hooked = true end
+    if f.HookScript then f:HookScript("OnShow", function(self) B.update(self) end) end
+  end
+  if rawget(_G, "ContainerFrame_Update") then hooksecurefunc("ContainerFrame_Update", function(self) B.update(self) end); hooked = true end
+  B.how = hooked and (rawget(_G, "ContainerFrame_Update") and "ContainerFrame_Update" or "UpdateItems") or "on show only"
+  B.combined = B.cvar(true)
+  if rawget(_G, "UpdateContainerFrameAnchors") then hooksecurefunc("UpdateContainerFrameAnchors", B.placeGame) end
+  local c = rawget(_G, B.COMBINED)
+  if type(c) == "table" and c.HookScript then c:HookScript("OnShow", B.placeGame) end
+end
+
+-- ---------------------------------------------------------------- starting
+B.OPENERS = {"OpenAllBags", "CloseAllBags", "ToggleAllBags", "ToggleBackpack", "OpenBackpack", "CloseBackpack",
+  "ToggleBag", "OpenBag", "CloseBag"}
+function B.startWindow()
+  B.build("bags")
+  B.build("bank")
+  -- can this client make the game's item buttons? (the first slot of the backpack, made now)
+  if not B.button(0, 1, B.win.bags.content) then return false end
+  B.place()
+  for _, f in ipairs(B.windows()) do
+    local name = f.GetName and f:GetName()
+    if name then NS.hideGame(name) end
+    if f.Show then hooksecurefunc(f, "Show", B.sync) end
+    if f.Hide then hooksecurefunc(f, "Hide", B.sync) end
+  end
+  local hooked = {}
+  for _, n in ipairs(B.OPENERS) do
+    if type(rawget(_G, n)) == "function" then hooksecurefunc(n, B.sync); table.insert(hooked, n) end
+  end
+  B.how = #hooked > 0 and table.concat(hooked, ", ") or "the windows' Show and Hide"
+  if NS.get("bags", "bank") then NS.hideGame("BankFrame") end
+  return true
+end
 
 NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
   enable = function()
     B.on = true
-    if NS.get("bags", "oneBag") then B.combined = B.cvar(true) else B.combined = B.cvar(false) end
     B.spot = CreateFrame("Frame", "BeautifulUI_BagSpot", UIParent)
     B.spot:SetSize(B.SPOT[1], B.SPOT[2])
-    NS.mover.add(B.spot, "bags", L["Bags"], "bags", {shown = function() return NS.get("bags", "place") == "spot" end})
-    B.hook()
-    if rawget(_G, "UpdateContainerFrameAnchors") then hooksecurefunc("UpdateContainerFrameAnchors", B.place) end
-    local c = rawget(_G, B.COMBINED)
-    if type(c) == "table" and c.HookScript then c:HookScript("OnShow", B.place) end
-    NS.on("BAG_UPDATE_DELAYED", B.updateAll)
-    NS.on("BANKFRAME_OPENED", B.bank)
-    NS.on("PLAYERBANKSLOTS_CHANGED", B.bank)
-    B.updateAll()
+    NS.mover.add(B.spot, "bags", L["Bags"], "bags")
+    if B.startWindow() then B.mode = "window"
+    else
+      B.mode = "restyle"
+      for _, w in pairs(B.win) do w:Hide() end
+      B.hookRestyle()
+    end
+    B.hookTips()
+    NS.on("BAG_UPDATE_DELAYED", B.dirty)
+    NS.on("BAG_UPDATE", B.dirty)
+    NS.on("ITEM_LOCK_CHANGED", B.dirty)
+    NS.on("BAG_UPDATE_COOLDOWN", B.cooldowns)
+    NS.on("GET_ITEM_INFO_RECEIVED", B.dirty)
+    NS.on("PLAYER_EQUIPMENT_CHANGED", B.dirty)
+    NS.on("PLAYER_MONEY", B.dirty)
+    NS.on("BANKFRAME_OPENED", B.bankOpened)
+    NS.on("BANKFRAME_CLOSED", B.bankClosed)
+    NS.on("PLAYERBANKSLOTS_CHANGED", function() if B.mode == "restyle" then B.bankRestyle() else B.dirty() end end)
+    NS.on("MERCHANT_SHOW", function() B.atMerchant = true; B.dirty() end)
+    NS.on("MERCHANT_CLOSED", function() B.atMerchant = false; B.sellQueue = nil; B.dirty() end)
+    NS.on("PLAYER_LOGOUT", function() pcall(B.snap, "bags") end)
+    -- what's in your bags at login isn't new (the game's own new-item flags stay until you close your bags)
+    B.learn(false)
+    B.snap("bags")
+    B.refresh()
   end,
   disable = function() NS.showBits("bag:") end,
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "bags" or not B.on then return end
-  if key == "oneBag" then B.combined = B.cvar(NS.get("bags", "oneBag")) end
-  if key == "place" then if NS.mover and NS.mover.on then NS.mover.syncBoxes() end; B.place() end
-  if key == "bank" and B.bankSort and not NS.get("bags", "bank") then B.bankSort:Hide() end
-  B.updateAll()
+  if key == "bank" and B.mode == "window" then
+    if NS.get("bags", "bank") then NS.hideGame("BankFrame") else NS.giveBack("BankFrame"); if B.win.bank then B.win.bank:Hide() end end
+  end
+  if key == "bank" and B.mode == "restyle" and B.bankSort and not NS.get("bags", "bank") then B.bankSort:Hide() end
+  B.refresh()
 end)

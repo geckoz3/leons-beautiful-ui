@@ -380,20 +380,66 @@ MailFrame.NineSlice = CreateFrame("Frame", nil, MailFrame)
 SpellBookFrame = CreateFrame("Frame", "SpellBookFrame", UIParent)
 SpellBookFrame.NineSlice = CreateFrame("Frame", nil, SpellBookFrame)
 
--- ---------------------------------------------------------------- 1.7: bags and the bank
--- the game's one-bag window, the modern way: its item buttons come from EnumerateValidItems and UpdateItems fills it.
--- Bag 0 slot 1: an epic, slot 2: grey junk, slot 3: empty. 16 slots in all, 5 free.
-__bagItems = {[0] = {[1] = {quality = 4}, [2] = {quality = 0}}}
+-- ---------------------------------------------------------------- 1.7 and 1.12: bags and the bank
+-- Bag 0 (16 slots, 5 free): slot 1 an epic plate chest (item level 70), slot 2 three grey fangs (junk, 50c each),
+-- slot 3 empty, slot 4 five potions, slot 5 a quest item, slot 6 a cloth robe (item level 80, not for a paladin).
+-- The bank (bag -1): slot 1 a green ring. The paladin wears a chest of item level 60.
+local function link(id, name) return "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r" end
+__items = {
+  [1001] = {"Lionheart Breastplate", 4, 70, 50, 4, 4, "INVTYPE_CHEST", 5000, 132000},
+  [1002] = {"Broken Fang", 0, 5, 1, 15, 0, "", 50, 133000},
+  [1003] = {"Healing Potion", 1, 25, 15, 0, 1, "", 100, 134000},
+  [1004] = {"Torn Map", 1, 1, 1, 12, 0, "", 0, 135000},
+  [1005] = {"Silk Robe", 3, 80, 50, 4, 1, "INVTYPE_ROBE", 900, 136000},
+  [1006] = {"Band of Mirrors", 2, 58, 50, 4, 0, "INVTYPE_FINGER", 700, 137000},
+  [1010] = {"Old Chestguard", 3, 60, 50, 4, 4, "INVTYPE_CHEST", 400, 138000},
+}
+__links = {}
+for id, d in pairs(__items) do __links[id] = link(id, d[1]) end
+local function item(id, n) local d = __items[id]; return {hyperlink = __links[id], itemID = id, iconFileID = d[9], stackCount = n or 1, quality = d[2]} end
+__bagItems = {[0] = {[1] = item(1001), [2] = item(1002, 3), [4] = item(1003, 5), [5] = item(1004), [6] = item(1005)},
+  [-1] = {[1] = item(1006)}}
+__bagSlots = {[0] = 16, [-1] = 28}
+__questItems = {[0] = {[5] = true}}
+local function idOf(x) if type(x) == "number" then return x end return tonumber(tostring(x):match("item:(%d+)")) end
+function GetItemInfo(x)
+  local id = idOf(x); local d = id and __items[id]
+  if not d then return nil end
+  return d[1], __links[id], d[2], d[3], d[4], "", "", 20, d[7], d[9], d[8], d[5], d[6]
+end
+function GetItemInfoInstant(x)
+  local id = idOf(x); local d = id and __items[id]
+  if not d then return nil end
+  return id, "", "", d[7], d[9], d[5], d[6]
+end
+__equipped = {[5] = 1010}
+function GetInventoryItemLink(unit, slot) local id = __equipped[slot]; return id and __links[id] or nil end
 __cvars = {combinedBags = "0"}
 C_CVar = {GetCVar = function(k) return __cvars[k] end, SetCVar = function(k, v) __cvars[k] = v end}
-__sorted, __bankSorted = 0, 0
+__sorted, __bankSorted, __used = 0, 0, {}
 C_Container = {
   GetContainerItemInfo = function(bag, slot) return __bagItems[bag] and __bagItems[bag][slot] end,
   GetContainerNumFreeSlots = function(bag) return bag == 0 and 5 or 0 end,
-  GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+  GetContainerNumSlots = function(bag) return __bagSlots[bag] or 0 end,
+  GetContainerItemQuestInfo = function(bag, slot) return {isQuestItem = __questItems[bag] and __questItems[bag][slot] or false} end,
+  UseContainerItem = function(bag, slot) table.insert(__used, bag .. ":" .. slot) end,
   SortBags = function() __sorted = __sorted + 1 end,
   SortBankBags = function() __bankSorted = __bankSorted + 1 end,
 }
+-- item buttons keep their bag and slot; the game's item button templates can be taken away (__noItemButtons)
+function Obj:SetID(v) rawset(self, "_id", v) end
+function Obj:GetID() return rawget(self, "_id") end
+function Obj:SetBagID(v) rawset(self, "_bag", v) end
+function Obj:GetBagID() return rawget(self, "_bag") or (self:GetParent() and self:GetParent():GetID()) end
+function Obj:GetTexture() return rawget(self, "file") end
+function Obj:SetAllPoints(rel) rawset(self, "_all", rel or true) end
+local mockCreate = CreateFrame
+function CreateFrame(kind, name, parent, template)
+  if __noItemButtons and (template == "ContainerFrameItemButtonTemplate" or template == "BankItemButtonGenericTemplate") then error("unknown template") end
+  return mockCreate(kind, name, parent, template)
+end
+__desat = {}
+function SetItemButtonDesaturated(btn, v) __desat[btn] = v and true or false end
 ContainerFrameCombinedBags = CreateFrame("Frame", "ContainerFrameCombinedBags", UIParent)
 ContainerFrameCombinedBags.NineSlice = CreateFrame("Frame", nil, ContainerFrameCombinedBags)
 __bagButtons = {}
@@ -411,14 +457,19 @@ function ContainerFrameCombinedBags:EnumerateValidItems() local i = 0; return fu
 function ContainerFrameCombinedBags:UpdateItems() end
 function Obj:SetDesaturated(v) rawset(self, "_desat", v) end
 function UpdateContainerFrameAnchors() ContainerFrameCombinedBags:ClearAllPoints(); ContainerFrameCombinedBags:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -100, 100) end
+-- the game opens and closes its bag window (under our hidden frame, when our window is on)
+function OpenAllBags() ContainerFrameCombinedBags:Show() end
+function CloseAllBags() ContainerFrameCombinedBags:Hide() end
+function ToggleAllBags() if ContainerFrameCombinedBags:IsShown() then CloseAllBags() else OpenAllBags() end end
+function CloseBankFrame() __bankClosed = (__bankClosed or 0) + 1 end
 ITEM_QUALITY_COLORS[4] = {r = 0.64, g = 0.21, b = 0.93}; ITEM_QUALITY_COLORS[2] = {r = 0.12, g = 1, b = 0}
+ITEM_QUALITY_COLORS[3] = {r = 0, g = 0.44, b = 0.87}; ITEM_QUALITY_COLORS[0] = {r = 0.62, g = 0.62, b = 0.62}; ITEM_QUALITY_COLORS[1] = {r = 1, g = 1, b = 1}
 BankFrame = CreateFrame("Frame", "BankFrame", UIParent)
 BankFrame.NineSlice = CreateFrame("Frame", nil, BankFrame)
 BankFrameItem1 = CreateFrame("Button", "BankFrameItem1", BankFrame)
 function BankFrameItem1:GetBagID() return -1 end
 function BankFrameItem1:GetID() return 1 end
 BankFrameItem1.icon = BankFrameItem1:CreateTexture()
-__bagItems[-1] = {[1] = {quality = 2}}
 
 -- ---------------------------------------------------------------- 1.8: the quest tracker
 -- the modern tracker: a border, a header with its own background, placed by the game at the right of the screen

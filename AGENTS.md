@@ -49,7 +49,7 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - **Sharing a profile** (`NS.profiles.export` / `import`, Profiles.lua): our own writer and reader (never `loadstring`),
   and an import keeps only settings and places this version knows (`PR.clean`).
 - Saved data: `BeautifulUIDB` = `{schema, profiles = {[name] = {mods = {[module] = {[key] = value}}, pos = {[frame] =
-  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win, setupDone}`. Only changed settings are stored
+  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win, setupDone, inv, bagFold}`. Only changed settings are stored
   (`NS.set` drops a default), so new defaults reach everyone. A schema change adds `NS.MIGRATIONS[n]`.
 - **Undo** (`NS.undo`, end of Settings.lua): `NS.set` records each change; anything else that changes the profile
   (positions, the theme and picture menus, Reset this profile) pushes its own step. Several changes made by one click
@@ -60,6 +60,11 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - **Modules** register with `NS.module(key, {name, order, enable, disable, other, since})`. A module with `since` is a
   placeholder for a later release. Turning one on or off applies after Reload UI: an off module builds nothing and never
   touches the game's frame. Each frame a module draws calls `NS.scaleFrame` and `NS.mover.add`.
+- **Bags** (1.12, Bags.lua) draw our own window, but every slot of your own bags is the game's item button
+  (`ContainerFrameItemButtonTemplate` on a frame whose ID is the bag), so clicks, selling and other addons' marks keep
+  working; the game's bag windows and bank stay under `NS.hidden` and our windows follow their opening and closing.
+  Every character's bags and bank are saved for the whole account in `BeautifulUIDB.inv` (folded sections in
+  `bagFold`), outside the profiles. A client that can't make the buttons keeps the 1.7 restyle (`B.mode`).
 - **Unit buttons** are built once (`NS.uf.button` in UnitFrames.lua) and read their size, power bar, level and health
   text through their own functions (`f.dims`, `f.showPower`, `f.showLevel`, `f.hmode`), so party and raid frames
   reuse them with their own settings. Raid frames follow the party's health, range, debuff and Show choices.

@@ -753,31 +753,83 @@ L19, ns19 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mo
 r = lua(L19, "return __merchantArt[1]:GetAlpha(), NS.skins.done.MerchantFrame, CharacterFrame.NineSlice:GetAlpha()", ns19)
 check("one window off from the start: that one is left alone, the others restyled", r == (1, None, 0), r)
 
-# ---------------------------------------------------------------- 26. 1.7: bags
+# ---------------------------------------------------------------- 26. 1.7 and 1.12: bags
 L20, ns20 = boot(saved="{schema = 2, setupDone = true}")
-r = lua(L20, """ContainerFrameCombinedBags:Show(); local B = NS.bags; local s1, s2, s3 = B.slots[__bagButtons[1]], B.slots[__bagButtons[2]], B.slots[__bagButtons[3]]
-local e1, e3 = s1.edge.rgba, s3.edge.rgba; local C = NS.kit.C.edge
-return NS.modules.bags.state, __cvars.combinedBags, ContainerFrameCombinedBags.NineSlice:GetAlpha(), __bagButtons[1].NormalTexture:GetAlpha(),
-  e1[1], e3[1] == C[1], __bagButtons[2].icon:GetAlpha(), __bagButtons[2].icon._desat, __bagButtons[1].icon:GetAlpha()""", ns20)
-check("bags: one bag (the game's setting), the window's art faded, each slot a slate square; an epic edged purple, empty slots plain, junk faded",
-      r == ("on", "1", 0, 0, 0.64, True, 0.45, True, 1), r)
-r = lua(L20, "local ft = NS.bags.foot; return ft:GetParent() == ContainerFrameCombinedBags, ft.free:GetText(), ft.points[1][1], ft.points[1][3]", ns20)
-check("a strip under the bags: 5 of 16 free", r == (True, "5 of 16 free", "TOPLEFT", "BOTTOMLEFT"), r)
-r = lua(L20, "local b = NS.bags.foot.sort; b.scripts.OnClick(b); local a = __sorted; __combat = true; b.scripts.OnClick(b); __combat = false; return a, __sorted", ns20)
+r = lua(L20, """local B = NS.bags; return NS.modules.bags.state, B.mode, ContainerFrameCombinedBags:GetParent() == NS.hidden, BankFrame:GetParent() == NS.hidden,
+  __cvars.combinedBags, B.win.bags:IsShown()""", ns20)
+check("bags: our own window takes over; the game's bag window and bank wait under a hidden frame, its one-bag setting untouched", r == ("on", "window", True, True, "0", False), r)
+r = lua(L20, """OpenAllBags(); local B = NS.bags; local b = B.btns[0][1]
+return B.win.bags:IsShown(), rawget(b, '_template'), b:GetParent():GetID(), b:GetID(), b:GetBagID(), b:GetParent() ~= B.win.bags""", ns20)
+check("opening the bags (the game's own call) shows our window; each slot is the game's item button, on a frame whose ID is its bag",
+      r == (True, "ContainerFrameItemButtonTemplate", 0, 1, 0, True), r)
+r = lua(L20, """local w = NS.bags.win.bags; local o = {}; for _, h in ipairs(w.heads) do if h:IsShown() then o[#o+1] = h.t:GetText() end end; return table.concat(o, ' | ')""", ns20)
+check("sections: gear, consumables, quest items, junk, then the free slots", r == "-  GEAR  (2) | -  CONSUMABLES  (1) | -  QUEST ITEMS  (1) | -  JUNK  (1) | FREE SLOTS  (11)", r)
+r = lua(L20, """local B = NS.bags; local chest, fang, robe = B.btns[0][1], B.btns[0][2], B.btns[0][6]
+return chest.bui.edge.rgba[1], chest.bui.ilvl:GetText(), chest.bui.up:IsShown(), robe.bui.ilvl:GetText(), robe.bui.up:IsShown(),
+  __desat[fang], fang.bui.icon:GetAlpha(), __desat[chest], chest.bui.icon:GetTexture()""", ns20)
+check("slots: the epic chest edged purple with item level 70 and an upgrade arrow (it beats the 60 you wear); the cloth robe has no arrow; junk greyed through the game's call",
+      r == (0.64, "70", True, "80", False, True, 0.5, False, 132000), r)
+r = lua(L20, """local B = NS.bags; local chest = B.btns[0][1]; chest.leonsMark = chest:CreateTexture(); chest.leonsMark:Show(); B.draw(B.win.bags)
+local a = chest.bui.up:IsShown(); chest.leonsMark:Hide(); B.draw(B.win.bags); return a, chest.bui.up:IsShown()""", ns20)
+check("where Leon's Academy has put its mark, our arrow stands aside", r == (False, True), r)
+r = lua(L20, """local w = NS.bags.win.bags; w.search.box:SetText('potion'); w.search.box:GetScript('OnTextChanged')(w.search.box)
+local B = NS.bags; local a, b = B.btns[0][4]:GetAlpha(), B.btns[0][1]:GetAlpha(); w.search.box:SetText(''); w.search.box:GetScript('OnTextChanged')(w.search.box)
+return a, b, B.btns[0][1]:GetAlpha()""", ns20)
+check("search: what doesn't match fades, and comes back when the box is empty", r == (1, 0.2, 1), r)
+r = lua(L20, """local w = NS.bags.win.bags; local B = NS.bags; w.heads[1].scripts.OnClick(w.heads[1]); local hidden = not B.btns[0][1]:IsShown()
+local f = NS.DB().bagFold.gear; local t = w.heads[1].t:GetText(); w.heads[1].scripts.OnClick(w.heads[1]); return hidden, f, t, B.btns[0][1]:IsShown()""", ns20)
+check("a section folds when you click its title (remembered), and opens again", r == (True, True, "+  GEAR  (2)", True), r)
+r = lua(L20, """local B = NS.bags; NS.set('bags', 'view', 'grid'); local w = B.win.bags; local n = 0; for b in pairs(w.used) do n = n + 1 end
+local heads = 0; for _, h in ipairs(w.heads) do if h:IsShown() then heads = heads + 1 end end; NS.set('bags', 'view', 'sections'); return n, heads""", ns20)
+check("one big grid: every slot, no sections", r == (16, 0), r)
+r = lua(L20, """__bagItems[0][3] = {hyperlink = __links[1006], itemID = 1006, iconFileID = 137000, stackCount = 1, quality = 2}; __fire('BAG_UPDATE_DELAYED'); __runTimers()
+local w = NS.bags.win.bags; local first = w.heads[1].t:GetText(); w:Hide(); w.scripts.OnHide(w); local closed = ContainerFrameCombinedBags:IsShown()
+OpenAllBags(); local again = w.heads[1].t:GetText(); return first, closed, w:IsShown(), again""", ns20)
+check("a new item has its own section at the top until you close your bags (closing ours closes the game's too)", r == ("-  NEW ITEMS  (1)", False, True, "-  GEAR  (3)"), r)
+r = lua(L20, """local w = NS.bags.win.bags; return w.free:GetText(), w.junk:GetText(), w.gold:GetText() ~= '', w.sell:IsShown()""", ns20)
+check("header and footer: 5 of 16 free, the junk's worth (3 fangs, 1s 50c), gold; no Sell junk away from a merchant",
+      r == ("5 of 16 free", "Junk: 1|cffc7c7cfs|r 50|cffeda55fc|r", True, False), r)
+r = lua(L20, """__fire('MERCHANT_SHOW'); __runTimers(); local w = NS.bags.win.bags; local shown = w.sell:IsShown(); w.sell.scripts.OnClick(w.sell)
+return shown, table.concat(__used, ','), __msgs[#__msgs]:find('Sold 1 junk items', 1, true) ~= nil""", ns20)
+check("at a merchant, Sell junk sells the grey items", r == (True, "0:2", True), r)
+r = lua(L20, """local s = NS.bags.win.bags.sort; s.scripts.OnClick(s); local a = __sorted; __combat = true; s.scripts.OnClick(s); __combat = false; return a, __sorted""", ns20)
 check("Sort tidies the bags, but not in a fight", r == (1, 1), r)
-r = lua(L20, "UpdateContainerFrameAnchors(); local p = ContainerFrameCombinedBags.points[1]; return p[1], p[2] == NS.bags.spot, NS.mover.byId.bags ~= nil, NS.bags.spot.points[1][1]", ns20)
-check("the one-bag window goes to its own spot after the game places it; the spot moves in move-frames mode", r == ("BOTTOMRIGHT", True, True, "BOTTOMRIGHT"), r)
-r = lua(L20, "NS.set('bags', 'place', 'game'); UpdateContainerFrameAnchors(); local p = ContainerFrameCombinedBags.points[1]; NS.set('bags', 'place', 'spot'); return p[2] == UIParent", ns20)
-check("Where: the game's place leaves it where the game puts it", r is True, r)
-r = lua(L20, """NS.set('bags', 'junk', false); local a = __bagButtons[2].icon:GetAlpha(); NS.set('bags', 'quality', false); local e = NS.bags.slots[__bagButtons[1]].edge.rgba[1]
-NS.set('bags', 'oneBag', false); local cv = __cvars.combinedBags; NS.set('bags', 'free', false); local f = NS.bags.foot.free:GetText()
-NS.set('bags', 'junk', true); NS.set('bags', 'quality', true); NS.set('bags', 'oneBag', true); NS.set('bags', 'free', true); return a, e == NS.kit.C.edge[1], cv, f""", ns20)
-check("Fade junk, Quality edges, One bag and Free slots each turn off at once", r == (1, True, "0", ""), r)
-r = lua(L20, "__fire('BANKFRAME_OPENED'); local b = NS.bags.bankSort; b.scripts.OnClick(b); return BankFrame.NineSlice:GetAlpha(), NS.bags.slots[BankFrameItem1].edge.rgba[2], __bankSorted", ns20)
-check("the bank: the same card, a green item edged green, and its own Sort", r == (0, 1, 1), r)
-r = lua(L20, "NS.ui.open('bags'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'bags' then return NS.ui.pages.bags.failed, c.status end end", ns20)
-check("the Bags page builds and its self-check passes", r == (None, "pass"), r)
+r = lua(L20, """local B = NS.bags; local b = B.btns[0][4]; b.Cooldown = CreateFrame('Cooldown', nil, b); b.bui.cd = b.Cooldown; __cds = {}
+function CooldownFrame_Set(cd, s, d, e) __cds[cd] = {s, d} end; C_Container.GetContainerItemCooldown = function(bag, slot) if slot == 4 then return 100, 120, 1 end return 0, 0, 1 end
+__fire('BAG_UPDATE_COOLDOWN'); local c = __cds[b.Cooldown]; CooldownFrame_Set = nil; C_Container.GetContainerItemCooldown = nil; return c[1], c[2]""", ns20)
+check("a potion's cooldown shows on its slot", r == (100, 120), r)
+r = lua(L20, """local w = NS.bags.win.bags; local bb = w.bagBtns[2]; bb.scripts.OnEnter(bb); local a, b = NS.bags.btns[0][1]:GetAlpha(), w.bagBtns[2]:IsShown()
+bb.scripts.OnLeave(bb); return a, b, NS.bags.btns[0][1]:GetAlpha(), #w.bagBtns""", ns20)
+check("the bag bar: the backpack and four bag slots; hovering one lights its slots only (the backpack's fade)", r == (0.2, True, 1, 5), r)
+r = lua(L20, """__fire('BANKFRAME_OPENED'); local B = NS.bags; local w = B.win.bank; local ring = B.btns[-1][1]; local s = w.sort; s.scripts.OnClick(s)
+local e = NS.DB().inv['Leon - Forever']; return w:IsShown(), w.live, rawget(ring, '_template'), ring.bui.edge.rgba[2], __bankSorted, e.bank[-1][1][1] == __links[1006], w.points[1][2] == B.win.bags""", ns20)
+check("the bank opens in a window of the same kind beside the bags, live, with Sort; what's in it is remembered",
+      r == (True, True, "BankItemButtonGenericTemplate", 1, 1, True, True), r)
+r = lua(L20, """__fire('BANKFRAME_CLOSED'); local B = NS.bags; local w = B.win.bank; local gone = not w:IsShown(); B.win.bags.bank.scripts.OnClick(B.win.bags.bank)
+return gone, w:IsShown(), w.live, w.pics[1]:IsShown(), w.pics[1].bui.ilvl:GetText(), w.free:GetText(), w.sort:IsEnabled()""", ns20)
+check("away from the bank, the Bank button shows it as you left it (pictures of the items, not sortable)", r == (True, True, False, True, "58", "Seen just now", False), r)
+r = lua(L20, """BeautifulUIDB.inv['Mira - Forever'] = {name = 'Mira', realm = 'Forever', class = 'PALADIN', money = 50000, t = 1797000000 - 3 * 86400,
+  bags = {[0] = {size = 4, [1] = {__links[1006], 2}, [3] = {__links[1003], 4}}}}
+local B = NS.bags; local w = B.win.bags; local opts = {}; B.draw(w); for _, o in ipairs(w.who.opts) do opts[#opts+1] = o[2] end
+w.who.scripts.OnClick(w.who); NS.kit.plainMenu.rows[2].scripts.OnClick(NS.kit.plainMenu.rows[2])
+local n = 0; for b in pairs(w.used) do n = n + 1 end
+return table.concat(opts, ','), rawget(w, 'char'), w.live, n, w.free:GetText(), w.forget:IsShown(), w.gold:GetText(), B.btns[0][1]:IsShown()""", ns20)
+check("the menu shows another character's bags as last seen (pictures), their gold, and Forget",
+      r == ("Leon,Mira", "Mira - Forever", False, 3, "Seen 3 days ago", True, "5|cffffd35ag|r", False), r)
+r = lua(L20, """GameTooltip.lines = nil; NS.bags.onTip(GameTooltip, {id = 1006}); return table.concat(GameTooltip.lines, ' / ')""", ns20)
+check("tooltips count an item on every character, bags and bank", r == "  / Leon || 2 (bags 1, bank 1) / Mira || 2 (bags 2) / Total || 4", r)
+r = lua(L20, """local w = NS.bags.win.bags; w.forget.scripts.OnClick(w.forget); return BeautifulUIDB.inv['Mira - Forever'], rawget(w, 'char'), w.live""", ns20)
+check("Forget drops a character, and the window goes back to yours", r == (None, None, True), r)
+r = lua(L20, "NS.ui.open('bags'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'bags' then return NS.ui.pages.bags.failed, c.status, c.msg end end", ns20)
+check("the Bags page builds and its self-check passes", r[:2] == (None, "pass"), r)
 check("no errors from bags", ns20.lastError is None, ns20.lastError)
+L20b, ns20b = boot(saved="{schema = 2, setupDone = true}", before="__noItemButtons = true")
+r = lua(L20b, """ContainerFrameCombinedBags:Show(); local B = NS.bags; local s1, s2 = B.slots[__bagButtons[1]], B.slots[__bagButtons[2]]
+return B.mode, __cvars.combinedBags, ContainerFrameCombinedBags:GetParent() == NS.hidden, s1.edge.rgba[1], __bagButtons[2].icon:GetAlpha(), B.foot.free:GetText()""", ns20b)
+check("a client without the game's item buttons keeps the 1.7 way: the game's one-bag window restyled", r == ("restyle", "1", False, 0.64, 0.45, "5 of 16 free"), r)
+r = lua(L20b, "local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'bags' then return c.status end end", ns20b)
+check("and the self-check says so (a warning)", r == "warn", r)
+check("no errors from the 1.7 way", ns20b.lastError is None, ns20b.lastError)
 L21, ns21 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {bags = {enabled = false}}, pos = {}}}}")
 r = lua(L21, "ContainerFrameCombinedBags:Show(); return NS.modules.bags.state, __cvars.combinedBags, ContainerFrameCombinedBags.NineSlice:GetAlpha(), next(NS.bags.slots)", ns21)
 check("bags off: the game's bags and its one-bag setting are left alone", r == ("off", "0", 1, None), r)
@@ -852,8 +904,8 @@ r = lua(L28, "return NS.bags.spot.points[1][4], NS.quests.spot.points[1][4], NS.
 check("with the side bars on, the bags, the quest tracker and the tooltip spot sit left of them", r == (-100, -104, -100), r)
 r = lua(L28, "NS.set('actionbars', 'side', false); local a, b = NS.bags.spot.points[1][4], NS.quests.spot.points[1][4]; NS.set('actionbars', 'side', true); return a, b", ns28)
 check("with the side bars off, at the layout's own place", r == (-20, -24), r)
-r = lua(L28, "ContainerFrameCombinedBags:SetSize(330, 380); ContainerFrameCombinedBags:Show(); UpdateContainerFrameAnchors(); ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth(), NS.bags.spot:GetHeight(), NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
-check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (330, 380, 240, 560), r)
+r = lua(L28, "OpenAllBags(); local w = NS.bags.win.bags; ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth() == w:GetWidth(), NS.bags.spot:GetHeight() == w:GetHeight(), w:GetWidth() > 400, NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
+check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (True, True, True, 240, 560), r)
 r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local out = {}
 for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'raid', 'bar1', 'bar4', 'tooltip', 'quests', 'bags'}) do
   local e = M.byId[id]; if not (e and e.box and e.box.pv and e.box.pv.shown ~= false) then out[#out+1] = id end
