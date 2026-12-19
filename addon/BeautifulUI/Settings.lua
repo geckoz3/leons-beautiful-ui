@@ -13,7 +13,7 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
-  chat = 6, bags = 9, skins = 25}
+  chat = 10, bags = 9, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -208,6 +208,12 @@ opt({mod = "chat", key = "links", kind = "toggle", default = true, card = "Chat"
   tip = "Web addresses in chat become links: click one to copy it."})
 opt({mod = "chat", key = "copy", kind = "toggle", default = true, card = "Chat", label = "Copy button",
   tip = "A small button at each window's top right puts its recent lines in a box to copy from."})
+opt({mod = "chat", key = "short", kind = "toggle", default = true, card = "Chat", label = "Short channel names",
+  tip = "Channel names in a letter or two: [T] for Trade, [G] for General, [LFG] for Looking for group."})
+opt({mod = "chat", key = "buttons", kind = "toggle", default = false, card = "Chat", label = "Side buttons",
+  tip = "The game's buttons beside the chat: the chat menu, channels, voice and the scroll buttons. Off keeps the chat clean."})
+opt({mod = "chat", key = "tabs", kind = "toggle", default = true, card = "Chat", label = "Tabs always shown",
+  tip = "The tabs stay readable instead of fading out when the mouse leaves the chat."})
 opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",
   tip = "Lines fade out of the window after a while, as the game does. Off: they stay until they scroll away."})
 
