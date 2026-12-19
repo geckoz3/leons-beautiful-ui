@@ -467,7 +467,7 @@ T.GUIDE = {
     {"5. One for each character", "Profiles: every character shares one layout until you make a new profile for one of them."},
   }},
   {"Settings window", "Opens with /bui; Escape closes it.", {
-    {"Pages", "Quick for the layout and what's on, Look, a page for each part of the screen, Profiles and this Guide."},
+    {"Pages", "Quick for the layout and what's on, Look, a page for each part of the screen, Profiles and this Guide. A page taller than the window scrolls with the mouse wheel."},
     {"Cards", "Each card holds a few choices. Hover a choice's name for what it does."},
     {"More", "A card's rarer choices sit behind More."},
     {"Reset", "A card's Reset puts its choices back to their defaults."},

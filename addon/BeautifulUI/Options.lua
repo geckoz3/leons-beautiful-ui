@@ -9,7 +9,7 @@ local L = NS.L
 local O = {}
 NS.options = O
 
-local UI = NS.LK.window(NS, {frameName = "BeautifulUIFrame", W = 940, H = 600, SIDE = 176,
+local UI = NS.LK.window(NS, {frameName = "BeautifulUIFrame", W = 960, H = 680, SIDE = 196,
   hint = "/bui help for commands. Drag the header to move this window.",
   pos = function() return NS.DB().win.pos end, savePos = function(p) NS.DB().win.pos = p end,
   buttons = {
@@ -88,6 +88,7 @@ function O.control(parent, K, d, x, y, w)
     c = K.toggle(parent, label, get, set)
     c:SetPoint("TOPLEFT", x, y)
     c:SetWidth(w)
+    if c.t then c.t:SetPoint("RIGHT", c, "RIGHT", 0, 0) end -- a long label stays inside the card
     tipOn(c, L[d.label], tip)
     return y - 26, c
   end
@@ -206,6 +207,7 @@ function O.cardsPage(pf, K, cards)
     end
     table.insert(built, c)
   end
+  pf.cards = built
   O.layout(built, colW)
   return built
 end
@@ -221,6 +223,8 @@ function O.layout(built, colW)
     c:SetPoint("TOPLEFT", (col - 1) * (colW + 10), -cols[col])
     cols[col] = cols[col] + h + 10
   end
+  -- the page scrolls when its cards are taller than the window's body
+  if built[1] then UI.fit(built[1]:GetParent(), math.max(cols[1], cols[2]) - 10) end
 end
 local function defsOf(mod, card)
   local out = {}
@@ -278,8 +282,8 @@ UI.addPage("quick", L["Quick"], function(pf, K)
         O.setupNote:SetText(string.format(L["Done: the %s layout. Move frames to fine-tune it, or Undo."], L[NS.PRESETS[layout].name]))
         O.syncAll()
       end)
-      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 32); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
-      return y - 54
+      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 34); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
+      return y - 34 - 2 * math.ceil(11 * 1.25)
     end},
     {"Layout", defsOf("quick")},
     {"Modules", nil, build = function(c, K2, y, w)
@@ -287,7 +291,8 @@ UI.addPage("quick", L["Quick"], function(pf, K)
       for _, key in ipairs(NS.moduleOrder) do
         local m = NS.modules[key]
         local n = K2.text(c, 12, m.since and C.mute or C.text, K2.BOLD); n:SetPoint("TOPLEFT", 14, y); n:SetText(L[m.name])
-        local s = K2.text(c, 11, C.mute); s:SetPoint("TOPLEFT", 170, y); s:SetWidth(w - 160)
+        -- the state on one line, between the name and the toggle
+        local s = K2.text(c, 11, C.mute); s:SetPoint("TOPLEFT", 170, y); s:SetWidth(w - 156 - 28)
         local t
         if not m.since and NS.SETTING[key .. ".enabled"] then
           t = K2.toggle(c, "", function() return NS.get(key, "enabled") end, function(v) NS.set(key, "enabled", v); O.syncAll() end)
