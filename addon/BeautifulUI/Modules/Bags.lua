@@ -1315,7 +1315,7 @@ NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
     B.on = true
     B.spot = CreateFrame("Frame", "BeautifulUI_BagSpot", UIParent)
     B.spot:SetSize(B.SPOT[1], B.SPOT[2])
-    NS.mover.add(B.spot, "bags", L["Bags"], "bags")
+    NS.mover.add(B.spot, "bags", L["Bags"], "bags", {real = function() return {B.win.bags} end})
     if B.startWindow() then B.mode = "window"
     else
       B.mode = "restyle"

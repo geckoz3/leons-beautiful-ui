@@ -83,6 +83,8 @@ function MV.unlock()
   MV.on = true
   MV.build(K)
   MV.drawGrid()
+  MV.group = MV.group or ((NS.V(IsInRaid) and "raid40") or "party")
+  if MV.groupSeg then MV.groupSeg:Sync() end
   for _, e in ipairs(MV.list) do MV.makeBox(e) end
   MV.syncBoxes()
   MV.frame:Show()
@@ -92,6 +94,7 @@ function MV.unlock()
 end
 function MV.lock()
   MV.on = false
+  MV.ghostAll(false)
   if MV.frame then MV.frame:Hide() end
   if MV.card then MV.card:Hide() end
   for _, e in ipairs(MV.list) do if e.box then e.box:Hide() end end
@@ -115,22 +118,28 @@ function MV.build(K)
   f.dim:SetAllPoints()
   f.lines = {}
   MV.frame = f
-  local bar = K.card(f, 720, 76, C.card)
+  local bar = K.card(f, 900, 76, C.card)
   bar.solid = true
   bar:SetPoint("TOP", 0, -60)
   bar:SetFrameStrata("FULLSCREEN_DIALOG")
   local t = K.text(bar, 16, C.line, K.BOLD); t:SetPoint("TOPLEFT", 14, -12); t:SetText(L["Move frames"])
   local h = K.text(bar, 11, C.mute); h:SetPoint("TOPLEFT", 14, -34); h:SetWidth(330); h:SetWordWrap(true)
   h:SetText(L["Drag a frame. Arrow keys nudge it (Shift: 10). Point at it for its name, click it for its settings."])
+  h:SetWidth(300)
   local done = K.button(bar, L["Done"], 80, 28, true); done:SetPoint("RIGHT", -12, 0)
   done:SetScript("OnClick", function() MV.lock() end)
   MV.undoBtn = K.button(bar, L["Undo"], 70, 28); MV.undoBtn:SetPoint("RIGHT", done, "LEFT", -8, 0)
   MV.undoBtn:SetScript("OnClick", function() NS.undo.undo(); MV.syncBoxes() end)
   MV.syncUndo()
-  local gl = K.label(bar, L["Grid"]); gl:SetPoint("TOPLEFT", 360, -14)
+  -- (1.12.1) which group the previews show: one at a time, so the party and the raid never cover each other
+  local pl = K.label(bar, L["Preview"]); pl:SetPoint("TOPLEFT", 330, -14)
+  MV.groupSeg = K.seg(bar, {{"party", L["Party"]}, {"raid10", L["Raid 10"]}, {"raid25", "25"}, {"raid40", "40"}},
+    function() return MV.group end, function(v) MV.group = v; MV.syncBoxes() end, 52)
+  MV.groupSeg:SetPoint("TOPLEFT", 330, -30)
+  local gl = K.label(bar, L["Grid"]); gl:SetPoint("TOPLEFT", 556, -14)
   MV.gridSeg = K.seg(bar, {{0, L["Off"]}, {8, "8"}, {16, "16"}, {32, "32"}}, function() return NS.get("mover", "grid") end,
     function(v) NS.set("mover", "grid", v) end, 36)
-  MV.gridSeg:SetPoint("TOPLEFT", 360, -30)
+  MV.gridSeg:SetPoint("TOPLEFT", 556, -30)
   MV.bar = bar
 end
 -- the bar's Undo: usable while there's something to undo, its tip names the step
@@ -157,7 +166,7 @@ function MV.drawGrid()
     local l = f.lines[n]
     if not l then l = f:CreateTexture(nil, "BORDER"); f.lines[n] = l end
     local c = centre and K.C.line or {1, 1, 1}
-    l:SetColorTexture(c[1], c[2], c[3], centre and 0.5 or 0.07)
+    l:SetColorTexture(c[1], c[2], c[3], centre and 0.3 or 0.05)
     l:ClearAllPoints()
     if vertical then l:SetPoint("TOP", f, "TOP", off, 0); l:SetPoint("BOTTOM", f, "BOTTOM", off, 0); l:SetWidth(1)
     else l:SetPoint("LEFT", f, "LEFT", 0, off); l:SetPoint("RIGHT", f, "RIGHT", 0, off); l:SetHeight(1) end
@@ -178,7 +187,7 @@ function MV.makeBox(e)
   b:EnableMouse(true)
   b:RegisterForDrag("LeftButton")
   b:SetClampedToScreen(true)
-  b.fill = NS.skin.shape(b, "BACKGROUND", C.line, 0.18, 8)
+  b.fill = NS.skin.shape(b, "BACKGROUND", C.card, 0.55, 8)
   -- the outline sits on its own frame above the preview
   b.ov = CreateFrame("Frame", nil, b)
   b.ov:SetAllPoints()
@@ -256,20 +265,62 @@ function MV.syncBoxes()
       b:SetPoint("CENTER", UIParent, "CENTER", x, y)
       b.cy = y
       local lk = MV.locked(e)
+      local C = NS.kit.C
       b.t:SetText(lk and (e.label .. "  " .. L["(follows the minimap)"]) or e.label)
       b:SetAlpha(lk and 0.5 or 1)
       local sel = MV.selected == e
-      if b.edge then b.edge:SetColorTexture(1, 1, 1, sel and 1 or 0.6) end
+      if b.edge then
+        if sel then b.edge:SetColorTexture(C.line[1], C.line[2], C.line[3], 1) else b.edge:SetColorTexture(0.42, 0.48, 0.53, 0.9) end
+      end
       if b.EnableKeyboard then b:EnableKeyboard(sel and not lk) end
-      local show = MV.on and (not e.opts.shown or e.opts.shown()) and true or false
+      local show = MV.on and (not e.opts.shown or e.opts.shown()) and MV.groupShows(e) and true or false
       b:SetShown(show)
       -- a box with a preview needs no fill; the others (the minimap, the info bar, the reminders) show their frame
       local pv = show and MV.preview(e)
-      if b.fill then b.fill:SetAlpha(pv and 0 or 0.4) end
+      if b.fill then b.fill:SetAlpha(pv and 0 or 1) end
+      MV.ghost(e, pv and true or false)
       MV.syncTag(b)
     end
   end
 end
+
+-- (1.12.1) the party box shows with Preview: Party, the raid box with a raid size
+function MV.groupShows(e)
+  if e.id == "party" then return MV.group == "party" end
+  if e.id == "raid" then return MV.group ~= "party" end
+  return true
+end
+MV.GROUPS = {raid10 = 2, raid25 = 5, raid40 = 8}
+-- (1.12.1) while a box shows its preview, the real frame behind it fades out, so each frame shows once (alpha only;
+-- the mode is never open in combat). opts.real() names the frames to fade when they aren't the frame itself (the
+-- game's quest tracker, the tooltip, the bag windows). Each frame's alpha comes back when the mode closes.
+MV.ghosted = {}
+function MV.realOf(e)
+  if e.opts.real then
+    local ok, list = pcall(e.opts.real)
+    if ok and type(list) == "table" then return list end
+  end
+  return {e.frame}
+end
+function MV.ghost(e, on)
+  for _, f in ipairs(MV.realOf(e)) do
+    if type(f) == "table" and f.SetAlpha then
+      if on and MV.ghosted[f] == nil then
+        MV.ghosted[f] = (f.GetAlpha and f:GetAlpha()) or 1
+        f:SetAlpha(0)
+      elseif not on and MV.ghosted[f] ~= nil then
+        f:SetAlpha(MV.ghosted[f])
+        MV.ghosted[f] = nil
+      end
+    end
+  end
+end
+function MV.ghostAll(on)
+  for _, e in ipairs(MV.list) do MV.ghost(e, on) end
+  for f, a in pairs(MV.ghosted) do if f.SetAlpha then f:SetAlpha(a) end end
+  MV.ghosted = {}
+end
+function MV.isGhost(f) return MV.on and MV.ghosted[f] ~= nil end
 
 -- ---------------------------------------------------------------- previews: each box shows a sample of its frame
 -- While move-frames mode is open, each box draws a look-alike of its frame at its frame's size and scale: unit frames
@@ -429,7 +480,7 @@ function MV.PV.raid(p, e, w, h)
   local rows = NS.get("raid", "grow") == "rows"
   local o = {w = s[1], h = s[2], big = true, raid = true, power = NS.get("party", "power") and true or false,
     hmode = NS.get("party", "healthText")}
-  for g = 1, R.groups or 8 do
+  for g = 1, MV.GROUPS[MV.group] or R.groups or 8 do
     for k = 1, 5 do
       local x, y = (g - 1) * (s[1] + R.GAP), -(k - 1) * (s[2] + R.GAP)
       if rows then x, y = (k - 1) * (s[1] + R.GAP), -(g - 1) * (s[2] + R.GAP) end
@@ -494,6 +545,21 @@ function MV.PV.quests(p, e, w, h)
     {L["Another quest"], 12, gold, true, 3}, {L["- Linen gathered: 2/6"], 11, mute, false, 3}, {L["- Talk to the innkeeper"], 11, mute, false, 8},
     {L["A third quest"], 12, gold, true, 3}, {L["- Explore the old mine"], 11, mute, false, 8}}, 16, -34, w - 28)
 end
+-- (1.12.1) your own bags' pictures in order (what the window shows), or a short sample with empty slots after it
+function MV.bagIcons()
+  local out = {}
+  local CC = rawget(_G, "C_Container")
+  if not (CC and CC.GetContainerNumSlots and CC.GetContainerItemInfo) then return out end
+  for bag = 0, 4 do
+    local n = NS.V(CC.GetContainerNumSlots, bag)
+    for slot = 1, (type(n) == "number" and n or 0) do
+      local info = NS.V(CC.GetContainerItemInfo, bag, slot)
+      local tex = type(info) == "table" and info.iconFileID or nil
+      if tex ~= nil and not NS.issecret(tex) then table.insert(out, tex) end
+    end
+  end
+  return out
+end
 function MV.PV.bags(p, e, w, h)
   local K = NS.kit
   local f = CreateFrame("Frame", nil, p)
@@ -501,15 +567,18 @@ function MV.PV.bags(p, e, w, h)
   K.dress(f, K.C.card, 0.94, K.C.edge, 8)
   local s, gap, pad = 37, 4, 10
   local cols = math.max(1, math.floor((w - 2 * pad + gap) / (s + gap)))
-  local rows = math.max(1, math.floor((h - 2 * pad - 30 + gap) / (s + gap)))
+  local rows = math.max(1, math.floor((h - 2 * pad - 52 + gap) / (s + gap)))
   local free, total = 0, 0
   if NS.bags and NS.bags.freeSlots then free, total = NS.bags.freeSlots() end
+  local icons = MV.bagIcons()
+  local used = #icons
+  if used == 0 then for i = 1, 12 do icons[i] = MV.icon(i + 5) end; used = 12 end
   local n = cols * rows
   if total > 0 and total < n then n = total end
-  local used = total > 0 and (total - free) or math.floor(n * 0.4)
+  local hd = NS.unitText(f, 12, true); hd:SetPoint("TOPLEFT", pad, -pad); hd:SetText(L["Bags"])
   for i = 1, n do
-    local x, y = pad + ((i - 1) % cols) * (s + gap), -pad - math.floor((i - 1) / cols) * (s + gap)
-    MV.pvButton(f, x, y, s, i <= used and MV.icon(i + 5) or nil)
+    local x, y = pad + ((i - 1) % cols) * (s + gap), -pad - 22 - math.floor((i - 1) / cols) * (s + gap)
+    MV.pvButton(f, x, y, s, icons[i])
   end
   local t = NS.unitText(f, 11); t:SetPoint("BOTTOMLEFT", pad, 10)
   t:SetText(string.format(L["%d of %d free"], total > 0 and free or (n - used), total > 0 and total or n))
@@ -527,7 +596,8 @@ function MV.preview(e)
   local sig = table.concat({math.floor(w), math.floor(h), s, tostring(NS.get("look", "bars")), tostring(NS.get("unitframes", "power")),
     tostring(NS.get("unitframes", "healthText")), tostring(NS.get("unitframes", "level")), tostring(NS.get("party", "power")),
     tostring(NS.get("party", "healthText")), tostring(NS.get("party", "player")), tostring(NS.get("party", "grow")),
-    tostring(NS.get("raid", "grow")), tostring(NS.get("actionbars", "keybinds")), tostring(NS.get("questtracker", "card"))}, ":")
+    tostring(NS.get("raid", "grow")), tostring(NS.get("actionbars", "keybinds")), tostring(NS.get("questtracker", "card")),
+    tostring(MV.group)}, ":")
   if b.pv and b.pvSig == sig then return true end
   if b.pv then b.pv:Hide() end
   local p = CreateFrame("Frame", nil, b)

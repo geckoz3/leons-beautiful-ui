@@ -3,6 +3,21 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.12.2 (2026-12-19)
+
+Fixes from the move-frames screenshot, the first step of the redesign. Reload UI is enough.
+
+- **Move frames**: each frame now shows once. While you move frames, the real frame fades out behind its preview (the
+  quest tracker, the target of target, the tooltip and the bag window too) and comes back on Done.
+- **Move frames > Preview**: a new switch on the bar picks which group's frames show: Party, Raid 10, 25 or 40. The
+  party and raid previews no longer draw on top of each other.
+- **Move frames**: the grid is fainter, the two middle lines are softer, and boxes without a preview (the minimap,
+  buff reminders) sit on slate instead of a bright theme-coloured fill. The box you pick is outlined in your theme's
+  colour.
+- **Bags preview**: shows your own items, in order, under a Bags title, instead of a screen of repeated sample icons.
+- **Fixed:** names and numbers on unit, party and raid frames were hard or impossible to read on pale class colours
+  (Priest, Paladin, Rogue). The text now has a thin dark outline (`NS.unitText` in UnitFrames.lua).
+
 ## 1.12.1 (2026-12-19)
 
 Fixes from the first look at the new bag window in game. Reload UI is enough.

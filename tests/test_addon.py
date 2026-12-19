@@ -517,7 +517,7 @@ NS.set('unitframes', 'show', 'combat'); for i = 1, 6 do NS.fader.tick() end loca
 NS.set('unitframes', 'show', 'always'); return a, b, c""", ns5)
 check("Out of combat: the player frame fades in a fight; In combat: it shows with a target", r == (0, 1, 1), r)
 r = lua(L5, "NS.set('infobar', 'show', 'hover'); NS.set('party', 'show', 'hover'); NS.mover.unlock(); for i = 1, 6 do NS.fader.tick() end local a, b = NS.infobar.frame:GetAlpha(), NS.party.holder:GetAlpha(); NS.mover.lock(); NS.set('infobar', 'show', 'always'); NS.set('party', 'show', 'always'); return a, b", ns5)
-check("move-frames mode shows everything, whatever Show says (info bar and party too)", r == (1, 1), r)
+check("move-frames mode shows the info bar whatever Show says; the party fades behind its preview", r == (1, 0), r)
 r = lua(L5, "NS.set('actionbars', 'sideHover', false); local t = NS.LK.ticks['bui-fade']; NS.set('actionbars', 'sideHover', true); return t == nil", ns5)
 check("with every part on Always, nothing ticks", r is True, r)
 
@@ -926,11 +926,21 @@ check("with the side bars off, at the layout's own place", r == (-20, -24), r)
 r = lua(L28, "OpenAllBags(); local w = NS.bags.win.bags; ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth() == w:GetWidth(), NS.bags.spot:GetHeight() == w:GetHeight(), w:GetWidth() > 400, NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
 check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (True, True, True, 240, 560), r)
 r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local out = {}
-for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'raid', 'bar1', 'bar4', 'tooltip', 'quests', 'bags'}) do
+for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'bar1', 'bar4', 'tooltip', 'quests', 'bags'}) do
   local e = M.byId[id]; if not (e and e.box and e.box.pv and e.box.pv.shown ~= false) then out[#out+1] = id end
 end
 local mm = M.byId.minimap.box; return table.concat(out, ','), mm.pv, mm.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha()""", ns28)
-check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a faint fill)", r == ("", False, 0.4, 0), r)
+check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a slate fill)", r == ("", False, 1, 0), r)
+r = lua(L28, """local M = NS.mover
+local a1, a2, a3, a4 = M.byId.player.frame:GetAlpha(), ObjectiveTrackerFrame:GetAlpha(), M.byId.raid.box:IsShown(), M.byId.party.box:IsShown()
+M.group = 'raid25'; M.syncBoxes()
+local b1, b2, b3 = M.byId.raid.box:IsShown(), M.byId.party.box:IsShown(), M.byId.party.frame:GetAlpha()
+M.lock()
+local c1, c2, c3 = M.byId.player.frame:GetAlpha(), ObjectiveTrackerFrame:GetAlpha(), M.byId.party.frame:GetAlpha()
+M.group = 'party'; M.unlock()
+return a1, a2, a3, a4, b1, b2, b3, c1, c2, c3""", ns28)
+check("(1.12.1) the real frames fade behind their previews (the quest tracker too), one group shows at a time, and all come back on Done",
+      r == (0, 0, False, True, True, False, 1, 1, 1, 1), r)
 r = lua(L28, """local function texts(f, out) for _, t in ipairs(__fonts) do local p = t:GetParent(); while p do if p == f then out[#out+1] = t:GetText(); break end; p = p:GetParent() end end; return out end
 local M = NS.mover; local pl = table.concat(texts(M.byId.player.box.pv, {}), '|'); local tg = table.concat(texts(M.byId.target.box.pv, {}), '|')
 local q = table.concat(texts(M.byId.quests.box.pv, {}), '|'); local cast = table.concat(texts(M.byId.castbar.box.pv, {}), '|')

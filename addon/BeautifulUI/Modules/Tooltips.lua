@@ -178,7 +178,8 @@ NS.module("tooltips", {name = "Tooltips", order = 7, other = {"Tooltip"},
     T.anchor:SetSize(T.ANCHOR[1], T.ANCHOR[2])
     NS.scaleFrame(T.anchor)
     NS.mover.add(T.anchor, "tooltip", L["Tooltips"], "tooltips",
-      {shown = function() return NS.get("tooltips", "anchor") ~= "cursor" end})
+      {shown = function() return NS.get("tooltips", "anchor") ~= "cursor" end,
+        real = function() return {rawget(_G, "GameTooltip")} end})
     if rawget(_G, "GameTooltip_SetDefaultAnchor") then hooksecurefunc("GameTooltip_SetDefaultAnchor", T.anchorTip) end
     T.hookData()
     T.styleBar()

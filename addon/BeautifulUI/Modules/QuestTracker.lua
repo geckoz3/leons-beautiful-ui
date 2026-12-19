@@ -72,7 +72,8 @@ NS.module("questtracker", {name = "Quest tracker", order = 12, other = {"Quest",
     Q.dress(f)
     Q.spot = CreateFrame("Frame", "BeautifulUI_QuestSpot", UIParent)
     Q.spot:SetSize(Q.SPOT[1], Q.SPOT[2])
-    NS.mover.add(Q.spot, "quests", L["Quest tracker"], "questtracker", {shown = function() return NS.get("questtracker", "place") == "spot" end})
+    NS.mover.add(Q.spot, "quests", L["Quest tracker"], "questtracker", {shown = function() return NS.get("questtracker", "place") == "spot" end,
+      real = function() return {Q.frame} end})
     hooksecurefunc(f, "SetPoint", function() if not Q.placing then Q.place() end end)
     Q.place()
     NS.on("PLAYER_REGEN_DISABLED", function() Q.fight(true) end)
@@ -88,3 +89,5 @@ NS.on("BUI_SET", function(mod, key)
     Q.place()
   elseif key == "combat" then Q.fight(Q.fighting) end
 end)
+-- after move-frames mode, the tracker's alpha follows the fight again
+NS.on("BUI_MOVER", function(on) if not on and Q.on then Q.fight(Q.fighting) end end)
