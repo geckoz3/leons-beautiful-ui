@@ -450,6 +450,8 @@ local T = {
   ["Only your own bags, and the bank while you're at it, can be sorted."] = "Only your own bags, and the bank while you're at it, can be sorted.",
   ["Search"] = "Search",
   ["Sections"] = "Sections",
+  ["All items"] = "All items",
+  ["Your items in sections. Click a section's title to fold it."] = "Your items in sections. Click a section's title to fold it.",
   ["Seen %s"] = "Seen %s",
   ["Sell every grey item in your bags to this merchant."] = "Sell every grey item in your bags to this merchant.",
   ["Sell junk"] = "Sell junk",
@@ -658,7 +660,7 @@ T.GUIDE = {
     {"Where and how big", "Move the row in move-frames mode; small, medium or large icons, each named under it."},
   }},
   {"Bags", "Beautiful UI's own bag window in place of the game's (Bags page, /bui bags).", {
-    {"Sections or one grid", "New items, gear, consumables, trade goods, quest items, junk and other, each folding when you click its title; or every slot in one big grid. The switch is in the window's header."},
+    {"Sidebar", "On the left of the bag and bank windows. View: sections (new items, gear, consumables, trade goods, quest items, junk and other, each folding when you click its title) or every slot in one big grid. Show: all items, or one section alone, each with how many you have."},
     {"Header", "Search by name, kind or quality; Sort (the game tidies your bags); your equipped bags (hover one to light its slots); how many slots are free, with the reagent bag apart."},
     {"Slots", "Item level on gear, a green arrow on gear better than what you wear, each slot edged in its quality colour, grey junk faded. New items have their own section."},
     {"Gold and junk", "Your gold (hover it for every character's), what your junk is worth, and Sell junk at a merchant."},

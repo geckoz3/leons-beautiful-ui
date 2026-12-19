@@ -21,6 +21,10 @@ B.SPOT = {360, 440}
 B.COMBINED = "ContainerFrameCombinedBags"
 B.NUM_BAGS = 4
 B.SLOT, B.GAP, B.PAD, B.TOP, B.FOOT = 37, 4, 10, 98, 34
+-- the sidebar: its width (with the gap to the slots) and one row's height
+B.SIDE, B.ROW = 132, 22
+-- what each window shows from the sidebar this session: "all" or a section key
+B.filter = {}
 B.TEMPLATE = "ContainerFrameItemButtonTemplate"
 B.BANK_TEMPLATE = "BankItemButtonGenericTemplate"
 local WHITE = "Interface\\Buttons\\WHITE8X8"
@@ -639,6 +643,19 @@ function B.draw(w)
   w.mine = (rawget(w, "char") == nil or rawget(w, "char") == me)
   w.live = w.mine and (w.kind == "bags" or B.atBank)
   local entries, none = B.entries(w)
+  -- the sidebar's counts, then only the section it picked
+  local counts = {all = 0}
+  for _, e in ipairs(entries) do
+    if e.it then local k = B.kind(e.it); counts[k] = (counts[k] or 0) + 1; counts.all = counts.all + 1 end
+  end
+  local pick = B.filter[w.kind] or "all"
+  if pick ~= "all" and (counts[pick] or 0) == 0 then pick = "all"; B.filter[w.kind] = nil end
+  if pick ~= "all" then
+    local keep = {}
+    for _, e in ipairs(entries) do if e.it and B.kind(e.it) == pick then table.insert(keep, e) end end
+    entries = keep
+  end
+  w.counts, w.pick = counts, pick
   -- everything off first: the buttons and pictures this window showed last time
   for b in pairs(w.used or {}) do b:Hide() end
   w.used = {}
@@ -725,11 +742,11 @@ function B.draw(w)
   end
   w.none = none and true or false
   if w.emptyText then w.emptyText:SetShown(none and true or false) end
-  local width = math.max(cols * (S + G) - G + 2 * B.PAD, w.kind == "bags" and 426 or 360)
-  local h = B.TOP + math.max(-y, none and 40 or S) + 8 + B.FOOT
+  local width = math.max(cols * (S + G) - G + 2 * B.PAD + B.SIDE, w.kind == "bags" and 426 + B.SIDE or 360 + B.SIDE)
+  local h = B.TOP + math.max(-y, none and 40 or S, B.sideH or 0) + 8 + B.FOOT
   w.contentH = -y
   w:SetSize(width, h)
-  w.content:SetSize(width - 2 * B.PAD, math.max(1, -y))
+  w.content:SetSize(width - 2 * B.PAD - B.SIDE, math.max(1, -y))
   -- the spot takes the bag window's size, so its box in move-frames mode matches it
   if w.kind == "bags" and B.spot then B.fit(w) end
   B.header(w)
@@ -827,7 +844,7 @@ function B.header(w)
   w.who.opts = {}
   for _, c in ipairs(B.chars()) do table.insert(w.who.opts, {c[1], c[2]}) end
   w.who:Sync()
-  w.view:Sync()
+  B.sideSync(w)
   local width = w:GetWidth() or 426
   w.search:SetWidth(math.max(100, width - 2 * B.PAD - w.toolsW - 8))
   B.bagBar(w)
@@ -853,6 +870,74 @@ function B.header(w)
   end
   w.forget:SetShown(not w.mine)
   w.emptyText:SetText(w.kind == "bank" and L["Visit a banker once on this character and the bank shows here."] or L["Log in on this character once and its bags show here."])
+end
+-- the sidebar: how to view (sections or one grid), then all items or one section, each with its count
+B.SIDE_ROWS = {{"head", "View"}, {"view", "sections", "Sections", "Your items in sections. Click a section's title to fold it."},
+  {"view", "grid", "One grid", "Every slot in one big grid, in bag order."}, {"head", "Show"}, {"show", "all", "All items"}}
+for _, sec in ipairs(B.SECTIONS) do table.insert(B.SIDE_ROWS, {"show", sec[1], sec[2]}) end
+function B.side(w)
+  local K = NS.kit
+  local C = K.C
+  local f = CreateFrame("Frame", nil, w)
+  f:SetPoint("TOPLEFT", B.PAD, -B.TOP + 2)
+  f:SetWidth(B.SIDE - 12)
+  w.side, w.sideRows = f, {}
+  local y = 0
+  for _, d in ipairs(B.SIDE_ROWS) do
+    if d[1] == "head" then
+      if y < 0 then y = y - 8 end
+      local t = K.text(f, 10, C.mute, K.BOLD)
+      t:SetPoint("TOPLEFT", 6, y - 2)
+      t:SetText(string.upper(L[d[2]]))
+      y = y - 18
+    else
+      local r = CreateFrame("Button", nil, f)
+      r:SetHeight(B.ROW)
+      r:SetPoint("TOPLEFT", 0, y); r:SetPoint("TOPRIGHT", 0, y)
+      K.dress(r, C.line, 0.18, C.line, 4)
+      r.kind, r.key = d[1], d[2]
+      r.t = K.text(r, 12, C.text)
+      r.t:SetPoint("LEFT", 8, 0)
+      r.t:SetText(L[d[3]])
+      r.n = K.text(r, 11, C.mute)
+      r.n:SetPoint("RIGHT", -6, 0)
+      r.n:SetJustifyH("RIGHT")
+      r.tip = d[4] and L[d[4]] or nil
+      r:SetScript("OnEnter", function(self)
+        self.hover = true; B.sideSync(w)
+        if rawget(self, "tip") and GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(self.tip, 1, 1, 1, true); GameTooltip:Show() end
+      end)
+      r:SetScript("OnLeave", function(self) self.hover = false; B.sideSync(w); if GameTooltip then GameTooltip:Hide() end end)
+      r:SetScript("OnClick", function(self)
+        if self.kind == "view" then NS.set("bags", "view", self.key)
+        else B.filter[w.kind] = (self.key ~= "all") and self.key or nil; B.draw(w) end
+      end)
+      table.insert(w.sideRows, r)
+      y = y - B.ROW - 2
+    end
+  end
+  B.sideH = -y
+  f:SetHeight(-y)
+  w.sideLine = K.tex(w, "ARTWORK", C.edge)
+  w.sideLine:SetWidth(1)
+  w.sideLine:SetPoint("TOPLEFT", f, "TOPRIGHT", 5, 0)
+  w.sideLine:SetPoint("BOTTOMLEFT", w, "BOTTOMLEFT", B.PAD + B.SIDE - 7, B.FOOT + 6)
+end
+-- the sidebar's picks and counts
+function B.sideSync(w)
+  local C = NS.kit.C
+  local view, pick, counts = NS.get("bags", "view"), rawget(w, "pick") or "all", rawget(w, "counts") or {}
+  for _, r in ipairs(w.sideRows or {}) do
+    local on = (r.kind == "view" and view == r.key) or (r.kind == "show" and pick == r.key)
+    local n = r.kind == "show" and (counts[r.key] or 0) or nil
+    r.n:SetText(n and tostring(n) or "")
+    r.bg:SetShown(on or rawget(r, "hover") == true)
+    r.bg:SetAlpha(on and 1 or 0.5)
+    r.edge:SetShown(on)
+    local col = on and C.line or C.text
+    r.t:SetTextColor(col[1], col[2], col[3], 1)
+    r:SetAlpha((n == 0 and not on) and 0.45 or 1)
+  end
 end
 -- one of our two windows: "bags" or "bank"
 function B.build(kind)
@@ -896,10 +981,6 @@ function B.build(kind)
   w.search.box:SetScript("OnEditFocusGained", function() w.hint:Hide() end)
   w.search.box:SetScript("OnEditFocusLost", function() w.hint:SetShown((w.search:GetText() or "") == "") end)
   local tools = {}
-  w.view = K.seg(w, {{"sections", L["Sections"], L["Your items in sections: new, gear, consumables, trade goods, quest items, junk and the rest. Click a section's title to fold it."]},
-    {"grid", L["One grid"], L["Every slot in one big grid, in bag order."]}},
-    function() return NS.get("bags", "view") end, function(v) NS.set("bags", "view", v) end, 66)
-  table.insert(tools, w.view)
   w.sort = K.button(w, L["Sort"], 50, 22)
   w.sort.tip = kind == "bank" and L["Tidy your bank: the game sorts it by kind and quality."] or L["Tidy your bags: the game sorts them by kind and quality."]
   w.sort:SetScript("OnClick", function() if kind == "bank" then B.sortBank() else B.sort() end end)
@@ -924,8 +1005,9 @@ function B.build(kind)
   w.free = K.text(w, 11, C.mute)
   w.free:SetPoint("TOPRIGHT", -B.PAD - 2, -73)
   w.free:SetJustifyH("RIGHT")
+  B.side(w)
   w.content = CreateFrame("Frame", nil, w)
-  w.content:SetPoint("TOPLEFT", B.PAD, -B.TOP)
+  w.content:SetPoint("TOPLEFT", B.PAD + B.SIDE, -B.TOP)
   w.emptyText = K.text(w.content, 11, C.mute)
   w.emptyText:SetPoint("TOPLEFT", 2, -4)
   w.emptyText:SetWidth(330); w.emptyText:SetWordWrap(true)
