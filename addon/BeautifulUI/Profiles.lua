@@ -1,7 +1,7 @@
 -- Leon's Beautiful UI: profiles. A profile is a whole layout: every setting you changed and every frame you moved.
 -- Each character uses one; by default all of them share "Default". Profiles > New characters decides what a character
 -- you haven't played since installing starts on. Import and export strings come in 1.2 (in this file), and a profile
--- per talent spec in 1.3.
+-- per talent spec in 1.3. Reset this profile can be undone; switching, making or deleting a profile clears Undo.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
@@ -33,6 +33,7 @@ end
 function PR.use(name)
   if type(NS.DB().profiles[name]) ~= "table" then return false, L["No profile by that name."] end
   NS.char().profile = name
+  NS.undo.clear()
   changed()
   return true
 end
@@ -49,6 +50,7 @@ end
 -- every setting and position in the profile in use back to the defaults
 function PR.reset()
   local p = NS.profile()
+  NS.undo.push({kind = "profile", mods = p.mods, pos = p.pos, label = L["Reset this profile"]})
   p.mods, p.pos = {}, {}
   changed()
   return true
@@ -60,6 +62,7 @@ function PR.delete(name)
   if not d.profiles[name] then return false, L["No profile by that name."] end
   for _, c in pairs(d.chars) do if c.profile == name then c.profile = "Default" end end
   d.profiles[name] = nil
+  NS.undo.clear()
   changed()
   return true
 end

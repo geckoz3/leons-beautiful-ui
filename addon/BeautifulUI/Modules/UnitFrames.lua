@@ -1,5 +1,6 @@
--- Leon's Beautiful UI: unit frames (1.0.0): player, target and target of target, with power bars, your cast bar and
--- the target's. Focus and pet frames come in 1.1, in this file.
+-- Leon's Beautiful UI: unit frames: player, target and target of target (1.0.0), focus and pet (1.1), with power bars,
+-- your cast bar, and thin cast bars under the target and the focus. Party frames (Party.lua) are built from the same
+-- pieces (UF.button, UF.layout, UF.update).
 -- The frames are the game's secure unit buttons (click to target, right-click for the unit's menu), so they work in
 -- combat; anything that changes their size, place or visibility waits for the end of combat (LeonKit's combat queue).
 -- Hidden values: in combat the game can hide health and power from addons. They go straight into the bars and
@@ -11,8 +12,12 @@ local UF = {frames = {}}
 NS.uf = UF
 UF.SIZE = {S = {180, 38}, M = {220, 46}, L = {260, 54}}
 UF.TOT = {120, 26}
+UF.FOCUS = {180, 38}
+UF.PET = {140, 28}
 UF.CAST = {240, 20}
 UF.GAME = {"PlayerFrame", "TargetFrame"}
+-- the game's frames for the frames you can turn off on their own: given back while ours is off
+UF.GAME_OWN = {focus = "FocusFrame", pet = "PetFrame"}
 UF.GAME_CAST = {"PlayerCastingBarFrame", "CastingBarFrame"}
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 
@@ -118,15 +123,18 @@ function UF.healthText(fs, unit, mode)
 end
 
 -- ---------------------------------------------------------------- one frame
-local function sizeOf(f)
-  if f.id == "tot" then return UF.TOT end
-  return UF.SIZE[NS.get("unitframes", f.id == "player" and "playerSize" or "targetSize")] or UF.SIZE.M
-end
-function UF.make(unit, id, label)
+-- UF.button builds a secure unit button with its bars and text; what it reads (its size, whether it has a power bar,
+-- its health text) comes from the frame's own functions, so party frames can follow their own settings.
+function UF.button(unit, id, parent)
   local K = NS.kit
   local C = K.C
-  local f = CreateFrame("Button", "BeautifulUI_" .. id, UIParent, "SecureUnitButtonTemplate")
+  local f = CreateFrame("Button", "BeautifulUI_" .. id, parent or UIParent, "SecureUnitButtonTemplate")
   f.unit, f.id = unit, id
+  f.big, f.lead, f.afterLayout = true, false, false
+  f.dims = function() local s = UF.SIZE.M; return s[1], s[2] end
+  f.showPower = function() return NS.get("unitframes", "power") end
+  f.showLevel = function() return NS.get("unitframes", "level") end
+  f.hmode = function() return NS.get("unitframes", "healthText") end
   f:SetFrameStrata("LOW")
   f:SetAttribute("unit", unit)
   f:SetAttribute("*type1", "target")
@@ -156,20 +164,33 @@ function UF.make(unit, id, label)
     if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
   end
   f:SetScript("OnShow", function(self) UF.update(self) end)
+  return f
+end
+-- one of the unit frames you place on their own: o = {sizeKey (its size setting), dims (a fixed size), small (no
+-- health text or level), noPower, shown (its on/off setting, for its box in move-frames mode)}
+function UF.make(unit, id, label, o)
+  o = o or {}
+  local f = UF.button(unit, id, UIParent)
+  f.big = not o.small
+  local fixed = o.dims
+  f.dims = function()
+    local s = fixed or UF.SIZE[NS.get("unitframes", o.sizeKey)] or UF.SIZE.M
+    return s[1], s[2]
+  end
+  if o.noPower then f.showPower = function() return false end end
   NS.scaleFrame(f)
   UF.frames[id] = f
   UF.layout(f)
   if unit ~= "player" and RegisterUnitWatch then RegisterUnitWatch(f) end
-  NS.mover.add(f, id, L[label], "unitframes", id == "tot" and {shown = function() return NS.get("unitframes", "tot") end} or nil)
+  NS.mover.add(f, id, L[label], "unitframes", o.shown and {shown = o.shown} or nil)
   return f
 end
 -- size and the bars' places for the size and settings in use (waits for the end of combat)
 function UF.layout(f)
   NS.LK.safe("uf layout " .. f.id, function()
-    local s = sizeOf(f)
-    local w, h = s[1], s[2]
+    local w, h = f.dims()
     f:SetSize(w, h)
-    local pw = (NS.get("unitframes", "power") and f.id ~= "tot") and math.max(5, math.floor(h * 0.22)) or 0
+    local pw = f.showPower() and math.max(f.big and 5 or 4, math.floor(h * 0.22)) or 0
     f.health:ClearAllPoints()
     f.health:SetPoint("TOPLEFT", 3, -3); f.health:SetPoint("TOPRIGHT", -3, -3)
     f.health:SetHeight(h - 6 - (pw > 0 and pw + 2 or 0))
@@ -177,14 +198,15 @@ function UF.layout(f)
     f.power:SetPoint("BOTTOMLEFT", 3, 3); f.power:SetPoint("BOTTOMRIGHT", -3, 3)
     f.power:SetHeight(math.max(1, pw))
     f.power:SetShown(pw > 0)
-    local big = f.id ~= "tot"
+    local big = f.big
     f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
     f.name:SetWidth(big and (w * 0.55) or (w - 12))
     f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, big and 12 or 10, "")
     f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0); f.htext:SetWidth(w * 0.4)
     f.htext:SetShown(big)
     f.level:ClearAllPoints(); f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2)
-    f.level:SetShown(big and NS.get("unitframes", "level"))
+    f.level:SetShown(big and f.showLevel() and true or false)
+    if f.afterLayout then f.afterLayout(f) end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
   UF.update(f)
@@ -196,12 +218,14 @@ function UF.update(f)
   f.name:SetText(name or "")
   local lv = NS.V(UnitLevel, unit)
   f.level:SetText(lv and (lv < 0 and "??" or tostring(lv)) or "")
-  local r, g, b = UF.colour(unit)
+  local r, g, b
+  if NS.V(UnitIsConnected, unit) == false then r, g, b = 0.5, 0.5, 0.5 else r, g, b = UF.colour(unit) end
   f.health:Paint(r, g, b)
   local max, cur = NS.raw(UnitHealthMax, unit), NS.raw(UnitHealth, unit)
   if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
   if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
-  UF.healthText(f.htext, unit, NS.get("unitframes", "healthText"))
+  UF.healthText(f.htext, unit, f.hmode())
+  if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
   if f.power:IsShown() then
     local pr, pg, pb = UF.powerColour(unit)
     f.power:Paint(pr, pg, pb)
@@ -215,7 +239,7 @@ function UF.onEvent(f, e, u)
     local max, cur = NS.raw(UnitHealthMax, f.unit), NS.raw(UnitHealth, f.unit)
     if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
     if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
-    UF.healthText(f.htext, f.unit, NS.get("unitframes", "healthText"))
+    UF.healthText(f.htext, f.unit, f.hmode())
   elseif e == "UNIT_POWER_UPDATE" or e == "UNIT_MAXPOWER" then
     if f.power:IsShown() then
       local pmax, pcur = NS.raw(UnitPowerMax, f.unit), NS.raw(UnitPower, f.unit)
@@ -227,7 +251,7 @@ end
 function UF.updateAll() for _, f in pairs(UF.frames) do UF.update(f) end end
 
 -- ---------------------------------------------------------------- cast bars
--- yours on its own (moved in move-frames mode), the target's under the target frame. Each runs per frame only while
+-- yours on its own (moved in move-frames mode), the target's and the focus's under their frames. Each runs per frame only while
 -- something is being cast.
 function UF.castBar(unit, id, parent)
   local K = NS.kit
@@ -262,7 +286,8 @@ function UF.castBar(unit, id, parent)
       "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP"}) do
     if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
   end
-  if unit == "target" then pcall(f.RegisterEvent, f, "PLAYER_TARGET_CHANGED") end
+  if unit == "target" then pcall(f.RegisterEvent, f, "PLAYER_TARGET_CHANGED")
+  elseif unit == "focus" then pcall(f.RegisterEvent, f, "PLAYER_FOCUS_CHANGED") end
   f:SetScript("OnUpdate", function(self, el) UF.castTick(self, el) end)
   return f
 end
@@ -282,7 +307,7 @@ function UF.castStart(f, channel)
   return true
 end
 function UF.castEvent(f, e)
-  if e == "PLAYER_TARGET_CHANGED" then
+  if e == "PLAYER_TARGET_CHANGED" or e == "PLAYER_FOCUS_CHANGED" then
     if not UF.castStart(f, false) and not UF.castStart(f, true) then f.casting = false; f:Hide() end
   elseif e == "UNIT_SPELLCAST_START" or e == "UNIT_SPELLCAST_DELAYED" then UF.castStart(f, false)
   elseif e == "UNIT_SPELLCAST_CHANNEL_START" or e == "UNIT_SPELLCAST_CHANNEL_UPDATE" then UF.castStart(f, true)
@@ -319,11 +344,16 @@ local function totTick()
   local f = UF.frames.tot
   if f and f:IsShown() then UF.update(f) end
 end
-function UF.setTot()
-  local f = UF.frames.tot
+-- a frame you can turn off on its own (target of target, focus, pet): shown with its unit while on; the game's own
+-- frame for it (focus, pet) comes back while it's off
+function UF.setWatch(id)
+  local f = UF.frames[id]
   if not f then return end
-  NS.LK.safe("uf tot", function()
-    if NS.get("unitframes", "tot") then
+  local on = NS.get("unitframes", id)
+  local game = UF.GAME_OWN[id]
+  if game then if on then NS.hideGame(game) else NS.giveBack(game) end end
+  NS.LK.safe("uf watch " .. id, function()
+    if on then
       if RegisterUnitWatch then RegisterUnitWatch(f) end
     else
       if UnregisterUnitWatch then UnregisterUnitWatch(f) end
@@ -336,22 +366,30 @@ function UF.setCast()
   if on then for _, n in ipairs(UF.GAME_CAST) do NS.hideGame(n) end
   else for _, n in ipairs(UF.GAME_CAST) do NS.giveBack(n) end end
   if UF.cast then UF.cast.off = not on; if not on then UF.cast:Hide() end end
-  if UF.tcast then UF.tcast.off = not NS.get("unitframes", "targetCast"); if UF.tcast.off then UF.tcast:Hide() end end
+  local enemy = NS.get("unitframes", "targetCast")
+  if UF.tcast then UF.tcast.off = not enemy; if UF.tcast.off then UF.tcast:Hide() end end
+  if UF.fcast then UF.fcast.off = not (enemy and NS.get("unitframes", "focus")); if UF.fcast.off then UF.fcast:Hide() end end
 end
+local function shownIf(key) return function() return NS.get("unitframes", key) end end
 NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
   enable = function()
-    UF.make("player", "player", "Player")
-    UF.make("target", "target", "Target")
-    UF.make("targettarget", "tot", "Target of target")
+    UF.make("player", "player", "Player", {sizeKey = "playerSize"})
+    UF.make("target", "target", "Target", {sizeKey = "targetSize"})
+    UF.make("targettarget", "tot", "Target of target", {dims = UF.TOT, small = true, noPower = true, shown = shownIf("tot")})
+    UF.make("focus", "focus", "Focus", {dims = UF.FOCUS, shown = shownIf("focus")})
+    UF.make("pet", "pet", "Pet", {dims = UF.PET, small = true, shown = shownIf("pet")})
     UF.cast = UF.castBar("player", "castbar")
     UF.tcast = UF.castBar("target", "targetcast", UF.frames.target)
+    UF.fcast = UF.castBar("focus", "focuscast", UF.frames.focus)
     local orig = UF.castStart
     UF.castStart = function(f, ch) if f.off then f:Hide(); return false end return orig(f, ch) end
     for _, n in ipairs(UF.GAME) do NS.hideGame(n) end
     UF.setCast()
-    UF.setTot()
+    for _, id in ipairs({"tot", "focus", "pet"}) do UF.setWatch(id) end
     NS.on("PLAYER_TARGET_CHANGED", targetChanged)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
+    NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)
+    NS.on("UNIT_PET", function(u) local f = UF.frames.pet; if u == "player" and f and f:IsShown() then UF.update(f) end end)
     NS.on("PLAYER_ENTERING_WORLD", UF.updateAll)
     NS.LK.tick("bui-tot", 0.25, totTick)
     UF.on = true
@@ -359,6 +397,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
   disable = function()
     for _, n in ipairs(UF.GAME) do NS.giveBack(n) end
     for _, n in ipairs(UF.GAME_CAST) do NS.giveBack(n) end
+    for _, n in pairs(UF.GAME_OWN) do NS.giveBack(n) end
     NS.LK.untick("bui-tot")
   end,
 })
@@ -366,7 +405,8 @@ NS.on("BUI_SET", function(mod, key)
   if mod ~= "unitframes" or not UF.on then return end
   if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" then
     for _, f in pairs(UF.frames) do UF.layout(f) end
-  elseif key == "tot" then UF.setTot()
+  elseif key == "tot" or key == "pet" then UF.setWatch(key)
+  elseif key == "focus" then UF.setWatch(key); UF.setCast()
   elseif key == "cast" or key == "targetCast" then UF.setCast()
   else UF.updateAll() end
 end)

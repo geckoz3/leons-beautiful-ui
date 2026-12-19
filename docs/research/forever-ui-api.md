@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-relies on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+and 1.1 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -21,5 +21,10 @@ that settles one.
 | 12 | `GetInventoryItemDurability`, `GetMoney`, `GetNetStats`, `GetFramerate`, `GetGameTime` | Info bar | Assumed |
 | 13 | `ToggleCalendar` opens the calendar; `ToggleCharacter("PaperDollFrame")` the character window | Info bar | Assumed |
 | 14 | Fonts and `.tga` files in the addon folder load after a full restart (they did for Leon's Academy and Loot Goblin) | Everything | Confirmed for the other two addons (check `files`) |
+| 15 | `FocusFrame` and `PetFrame` exist and hide the same way as the player frame; `PLAYER_FOCUS_CHANGED` and `UNIT_PET` fire. If Forever has no focus, the focus frame simply never shows | Unit frames (1.1) | Assumed (check `unitframes` lists the frames hidden) |
+| 16 | The game's party frames are `PartyFrame` (modern) or `PartyMemberFrame1`-`4` (older), plus `CompactPartyFrame` with raid-style party frames on; whichever exist are hidden | Party frames | Unknown: check `party` lists the ones found |
+| 17 | `RegisterStateDriver(frame, "visibility", "[group:raid] hide; [group] show; hide")` shows the party block only in a group, in combat too | Party frames | Assumed (check `party`) |
+| 18 | `UnitInRange` gives (in range, checked) for party members; a range it can't tell counts as near | Party frames | Assumed (check `party`) |
+| 19 | The other UI suite's group-frames folder contains `Raid` or `Party` in its name | Running beside | **Guess**, like row 11 |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

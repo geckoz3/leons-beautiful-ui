@@ -70,11 +70,11 @@ add("beside", "Another UI addon running beside it", function()
   for _, k in ipairs(NS.moduleOrder) do if NS.modules[k].state == "beside" then table.insert(off, k) end end
   return "pass", "loaded: " .. table.concat(names, ", ") .. "; ours off beside them: " .. (#off > 0 and table.concat(off, ", ") or "none")
 end)
-add("unitframes", "Player, target and target-of-target frames", function()
+add("unitframes", "Player, target, target-of-target, focus and pet frames", function()
   need(NS.uf and NS.uf.on, "unit frames are off")
   local UF = NS.uf
   local miss = {}
-  for _, id in ipairs({"player", "target", "tot"}) do
+  for _, id in ipairs({"player", "target", "tot", "focus", "pet"}) do
     local f = UF.frames[id]
     if not f then table.insert(miss, id)
     elseif f.GetAttribute and f:GetAttribute("unit") == nil then table.insert(miss, id .. " (no unit: the secure template didn't take)") end
@@ -82,10 +82,32 @@ add("unitframes", "Player, target and target-of-target frames", function()
   local hid = {}
   for _, n in ipairs(UF.GAME) do if NS.taken[n] then table.insert(hid, n) end end
   for _, n in ipairs(UF.GAME_CAST) do if NS.taken[n] then table.insert(hid, n) end end
+  for _, n in pairs(UF.GAME_OWN) do if NS.taken[n] then table.insert(hid, n) end end
+  table.sort(hid)
   if #miss > 0 then return "fail", "missing: " .. table.concat(miss, ", ") end
   local hp = NS.raw(UnitHealth, "player")
   return "pass", string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
     #hid > 0 and table.concat(hid, ", ") or "none", hp == nil and "no" or (NS.issecret(hp) and "hidden" or "yes"), UF.sawHidden or 0)
+end)
+add("party", "Party frames", function()
+  need(NS.party and NS.party.on, "party frames are off")
+  local P = NS.party
+  local miss = {}
+  for _, id in ipairs({"partyplayer", "party1", "party2", "party3", "party4"}) do
+    local f = P.frames[id]
+    if not f then table.insert(miss, id)
+    elseif f.GetAttribute and f:GetAttribute("unit") == nil then table.insert(miss, id .. " (no unit: the secure template didn't take)") end
+  end
+  if #miss > 0 then return "fail", "missing: " .. table.concat(miss, ", ") end
+  local hid, found = {}, {}
+  for _, n in ipairs(P.GAME) do
+    if rawget(_G, n) then table.insert(found, n) end
+    if NS.taken[n] then table.insert(hid, n) end
+  end
+  local range = NS.LK.fn("UnitInRange") and "yes" or "no"
+  return "pass", string.format("game party frames found: %s; hidden: %s; state driver: %s; UnitInRange: %s; shows: %s",
+    #found > 0 and table.concat(found, ", ") or "none", #hid > 0 and table.concat(hid, ", ") or "none",
+    RegisterStateDriver and "yes" or "no", range, tostring(P.driver))
 end)
 add("minimap", "Minimap", function()
   need(NS.minimap and NS.minimap.on, "the minimap is off")

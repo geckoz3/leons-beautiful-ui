@@ -17,8 +17,11 @@ The words the addon, its code, commits and our conversations use. Use these; don
 - **Move frames** (code: mover, unlock): the mode where frames get **boxes** to drag, **nudge** and click. **Grid**:
   the snap size. **Click to edit**: a frame's settings card beside its box.
 - **Profile**: a whole layout: settings and positions. **Default** is the shared one.
-- **Unit frames**: the player, target and **target of target** (ToT) frames. **Cast bar**: yours; **target's casts**:
-  the thin bar under the target frame.
+- **Unit frames**: the player, target, **target of target** (ToT), **focus** and **pet** frames. **Cast bar**: yours;
+  **target and focus casts**: the thin bars under those frames.
+- **Party frames** (code: party): the group's frames. **Block** (code: holder): all of them together, moved as one.
+  **Include yourself**: your own frame first in the block.
+- **Undo**: takes back the newest **step** (one change, or several made together such as a layout or a card's Reset).
 - **Info bar**: the strip under the map (or at the top) with **cells** (time, gold, durability, speed) and
   **launchers** (other addons' buttons).
 - **Gathered buttons**: other addons' minimap buttons, collected into the button at the map's corner.

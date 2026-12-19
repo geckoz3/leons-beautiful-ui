@@ -261,11 +261,12 @@ NS.HELP = {
   {"move", "move frames: drag, nudge with the arrow keys, click a frame for its settings"},
   {"quick", "open Quick"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
   {"preset <centred|classic|compact>", "put every frame where a layout has it"},
+  {"undo", "take back your last change (settings, a layout, a frame move)"},
   {"selftest", "run the self-check, then Reload UI to save it"},
   {"reset", "put the settings window back in the middle"},
 }
 local PAGES = {quick = "quick", look = "look", profiles = "profiles", guide = "guide", unitframes = "unitframes",
-  frames = "unitframes", minimap = "minimap", map = "minimap", info = "minimap"}
+  frames = "unitframes", party = "party", minimap = "minimap", map = "minimap", info = "minimap"}
 function NS.slash(msg)
   msg = tostring(msg or "")
   local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
@@ -277,6 +278,12 @@ function NS.slash(msg)
   elseif cmd == "preset" then
     if NS.PRESETS[rest] then NS.applyPreset(rest); NS.say(string.format(L["frames placed for the %s layout"], L[NS.PRESETS[rest].name]))
     else NS.say(L["presets: centred, classic, compact"]) end
+  elseif cmd == "undo" then
+    local what = NS.undo.undo()
+    if what then
+      NS.say(string.format(L["Undone: %s"], what))
+      if NS.options then NS.options.syncAll() end
+    else NS.say(L["Nothing to undo."]) end
   elseif cmd == "selftest" then if NS.selfCheck then NS.selfCheck.run() end
   elseif cmd == "reset" then
     NS.DB().win.pos = nil
