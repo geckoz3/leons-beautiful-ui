@@ -82,7 +82,7 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (4 of them)", len(later) == 4, later)
+check("the later modules are placeholders (3 of them)", len(later) == 3, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -726,6 +726,34 @@ check("no errors from bags", ns20.lastError is None, ns20.lastError)
 L21, ns21 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {bags = {enabled = false}}, pos = {}}}}")
 r = lua(L21, "ContainerFrameCombinedBags:Show(); return NS.modules.bags.state, __cvars.combinedBags, ContainerFrameCombinedBags.NineSlice:GetAlpha(), next(NS.bags.slots)", ns21)
 check("bags off: the game's bags and its one-bag setting are left alone", r == ("off", "0", 1, None), r)
+
+# ---------------------------------------------------------------- 27. 1.8: quest tracker
+L22, ns22 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L22, """local Q = NS.quests; local p = ObjectiveTrackerFrame.points[1]
+return NS.modules.questtracker.state, ObjectiveTrackerFrame.NineSlice:GetAlpha(), ObjectiveTrackerFrame.Header.Background:GetAlpha(), Q.card:GetParent() == ObjectiveTrackerFrame,
+  p[1], p[2] == Q.spot, NS.mover.byId.quests ~= nil, Q.spot.points[1][1], #ObjectiveTrackerFrame.points""", ns22)
+check("quest tracker: its art fades, a card behind it, at its own spot (moved in move-frames mode)", r == ("on", 0, 0, True, "TOPRIGHT", True, True, "TOPRIGHT", 1), r)
+r = lua(L22, "__gameLayout(); local p = ObjectiveTrackerFrame.points[1]; return p[2] == NS.quests.spot, #ObjectiveTrackerFrame.points", ns22)
+check("when the game places the tracker again, it goes back to its spot", r == (True, 1), r)
+r = lua(L22, """__combat = true; __gameLayout(); local inFight = ObjectiveTrackerFrame.points[1][2] == UIParent; __combat = false; NS.LK.flush()
+return inFight, ObjectiveTrackerFrame.points[1][2] == NS.quests.spot""", ns22)
+check("in a fight it waits: the game's place until the fight ends, then its spot", r == (True, True), r)
+r = lua(L22, """__fire('PLAYER_REGEN_DISABLED'); local a = ObjectiveTrackerFrame:GetAlpha(); NS.set('questtracker', 'combat', 'hide'); local b = ObjectiveTrackerFrame:GetAlpha()
+NS.set('questtracker', 'combat', 'show'); local c = ObjectiveTrackerFrame:GetAlpha(); NS.set('questtracker', 'combat', 'fade'); __fire('PLAYER_REGEN_ENABLED'); return a, b, c, ObjectiveTrackerFrame:GetAlpha()""", ns22)
+check("In a fight: Fade (the default) makes it faint, Hide hides it, Show leaves it; back after the fight", r == (0.3, 0, 1, 1), r)
+r = lua(L22, """NS.set('questtracker', 'card', false); local a = NS.quests.card.shown; NS.set('questtracker', 'card', true)
+NS.set('questtracker', 'place', 'game'); __gameLayout(); local b = ObjectiveTrackerFrame.points[1][2] == UIParent; NS.set('questtracker', 'place', 'spot')
+return a, b, ObjectiveTrackerFrame.points[1][2] == NS.quests.spot""", ns22)
+check("Card behind it turns off; The game's place leaves it to the game; back to its spot at once", r == (False, True, True), r)
+r = lua(L22, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'questtracker' then return NS.ui.pages.skins.failed, c.status end end", ns22)
+check("the Windows and quests page builds and the quest tracker's self-check passes", r == (None, "pass"), r)
+check("no errors from the quest tracker", ns22.lastError is None, ns22.lastError)
+L23, ns23 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {questtracker = {enabled = false}}, pos = {}}}}")
+r = lua(L23, "return NS.modules.questtracker.state, ObjectiveTrackerFrame.NineSlice:GetAlpha(), ObjectiveTrackerFrame.points[1][2] == UIParent", ns23)
+check("quest tracker off: the game's tracker is left alone", r == ("off", 1, True), r)
+L24, ns24 = boot(before="ObjectiveTrackerFrame = nil")
+r = lua(L24, "return NS.modules.questtracker.state, NS.lastError ~= nil", ns24)
+check("no tracker on this client: the part says it couldn't start, nothing else breaks", r == ("failed", True), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

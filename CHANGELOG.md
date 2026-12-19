@@ -3,6 +3,25 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.8.0 (2026-12-19)
+
+The quest tracker in Beautiful UI's look, on the page now called **Windows and quests** (`/bui quests` or
+`/bui windows`). After installing, Reload UI is enough (no full restart): every file was already in the addon from 1.0.0.
+
+- **Quest tracker**: the game's list of quests you follow sits on a Soft Slate card, and its own background fades.
+  Its quests, objectives, clicks and collapse button stay the game's and work as before. **Card behind it** turns the
+  card off if you prefer the quests floating on the screen.
+- **Where**: at its own spot under the minimap, which moves in move-frames mode like any frame (each layout places
+  it), or **The game's place**. When the game moves the tracker again it goes straight back to its spot; in a fight
+  it waits until the fight ends.
+- **In a fight**: **Fade** (the default) makes it faint until the fight ends, **Hide** hides it, **Show** leaves it.
+- The Game windows page is now **Windows and quests**, with a Quest tracker card under the windows'.
+- The whole part turns off under Quick > Modules (after Reload UI) and the game's tracker is left alone. Beside
+  another UI addon's quest tracker, ours stays off. A client without the tracker gets a note that the part couldn't
+  start, and nothing else is affected.
+- **Guide**: a new Quest tracker area; `/bui quests` under Commands; 1.8 taken off Coming next.
+- **Self-check**: which tracker the client has, whether its art was faded and whether it sits at its spot.
+
 ## 1.7.0 (2026-12-19)
 
 Bags in Beautiful UI's look, on a new **Bags** page (`/bui bags`). After installing, Reload UI is enough (no full

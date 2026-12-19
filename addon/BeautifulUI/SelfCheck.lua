@@ -218,6 +218,13 @@ add("bags", "Bags", function()
     table.concat(wins, ", "), tostring(B.combined), n, tostring(B.how), free, total,
     (NS.api("Container", "SortBags") or rawget(_G, "SortBags")) and "yes" or "no", (NS.api("Container", "SortBankBags") or rawget(_G, "SortBankBags")) and "yes" or "no")
 end)
+add("questtracker", "Quest tracker", function()
+  need(NS.quests and NS.quests.on, "the quest tracker is off")
+  local Q = NS.quests
+  local p1, rel = Q.frame:GetPoint(1)
+  return "pass", string.format("tracker: %s; art faded: %s; at our spot: %s; card: %s",
+    tostring(Q.name), NS.hiddenBits["quest:NineSlice"] and "border" or "no border found", tostring(rel == Q.spot), Q.card and "yes" or "no")
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

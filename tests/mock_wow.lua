@@ -404,3 +404,12 @@ function BankFrameItem1:GetBagID() return -1 end
 function BankFrameItem1:GetID() return 1 end
 BankFrameItem1.icon = BankFrameItem1:CreateTexture()
 __bagItems[-1] = {[1] = {quality = 2}}
+
+-- ---------------------------------------------------------------- 1.8: the quest tracker
+-- the modern tracker: a border, a header with its own background, placed by the game at the right of the screen
+ObjectiveTrackerFrame = CreateFrame("Frame", "ObjectiveTrackerFrame", UIParent)
+ObjectiveTrackerFrame.NineSlice = CreateFrame("Frame", nil, ObjectiveTrackerFrame)
+ObjectiveTrackerFrame.Header = CreateFrame("Frame", nil, ObjectiveTrackerFrame)
+ObjectiveTrackerFrame.Header.Background = ObjectiveTrackerFrame.Header:CreateTexture()
+ObjectiveTrackerFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -300)
+function __gameLayout() ObjectiveTrackerFrame:ClearAllPoints(); ObjectiveTrackerFrame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -300) end

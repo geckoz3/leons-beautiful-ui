@@ -39,7 +39,7 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - `addon/BeautifulUI/` load order (TOC): `LeonKit\*` (copied, never edited here), `Locale.lua` (`NS.L`), `Core.lua`
   (saved data and profiles, modules, `NS.hideGame`/`NS.giveBack`, scale, login, `/bui`, `BeautifulUI.API.v1`),
   `Settings.lua` (every setting, budgets, layouts), `Profiles.lua`, `Mover.lua` (move-frames mode), `Modules\*`
-  (UnitFrames, Minimap, InfoBar, Party, ActionBars, Raid, Tooltips, Chat, Nameplates, Skins (game windows), Bags, then the placeholders of later releases), `Options.lua` (the settings
+  (UnitFrames, Minimap, InfoBar, Party, ActionBars, Raid, Tooltips, Chat, Nameplates, Skins (game windows), Bags, QuestTracker, then the placeholders of later releases), `Options.lua` (the settings
   window's pages, built from the settings list, the setup questions and the Share card), `SelfCheck.lua`.
 - **Show** (`NS.fader`, Core.lua): a part's Show choice fades its frames by alpha only (never Show/Hide), so it works in
   combat and faded frames stay clickable. A frame joins with `NS.fader.add(frame, get)`.

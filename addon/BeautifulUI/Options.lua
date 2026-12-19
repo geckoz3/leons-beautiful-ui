@@ -1,5 +1,5 @@
 -- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
--- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Nameplates, Game windows, Bags, Profiles (with talent specs and sharing),
+-- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Nameplates, Windows and quests, Bags, Profiles (with talent specs and sharing),
 -- Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
@@ -46,6 +46,7 @@ O.NOTES = {
   ["Tooltips"] = "The game's tooltips in Beautiful UI's look. Move their spot in move-frames mode.",
   ["Nameplates"] = "Slim plates over the game's nameplates, in your look.",
   ["Game windows"] = "Each window turns on or off at once. Nothing in them moves: only the look changes.",
+  ["Quest tracker"] = "The list of quests you follow, on a card at a spot of its own.",
   ["Bags"] = "Your bags in one window, in Beautiful UI's look. The item buttons stay the game's.",
   ["Slots"] = "How each slot looks, and the bank.",
   ["Threat and casts"] = "What a plate shows in a fight.",
@@ -374,9 +375,10 @@ UI.addPage("nameplates", L["Nameplates"], function(pf, K)
   })
 end, function() drawStates() end)
 
-UI.addPage("skins", L["Game windows"], function(pf, K)
+UI.addPage("skins", L["Windows and quests"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Game windows", defsOf("skins", "Game windows"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"skins"}) end},
+    {"Quest tracker", defsOf("questtracker"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"questtracker"}) end},
   })
 end, function() drawStates() end)
 
