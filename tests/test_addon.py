@@ -968,6 +968,27 @@ check("no errors from the previews", ns28.lastError is None, ns28.lastError)
 r = lua(L25, "NS.set('reminders', 'food', true); table.insert(__auras.player.HELPFUL, {name = 'Blessing of Might'}); NS.reminders.update(); NS.mover.unlock(); local o = {}; for _, m in ipairs(NS.reminders.shown) do o[#o+1] = m[1] end; NS.mover.lock(); NS.set('reminders', 'food', false); return table.concat(o, ', '), #NS.reminders.shown", ns25)
 check("buff reminders in move-frames mode: every reminder that's on, as samples; gone on Done", r == ("An aura, A blessing, Well Fed", 0), r)
 
+# ---------------------------------------------------------------- 30. 1.13: the unit frames' header, Bar style, portraits, cast bar
+r = lua(L, """local f, t = NS.uf.frames.player, NS.uf.frames.target
+return f:GetHeight(), f.info:GetText(), f.name.points[1][2] == f.level, f.port:IsShown(), f.portKind, t.port.points[1][1],
+  NS.uf.frames.tot.header(), NS.uf.frames.tot.port, NS.party.order()[1].header()""", ns)
+check("player, target and focus get a header (level, name, class) and a portrait (the target's on the right); target of target and party don't",
+      r == (61, "Paladin", True, True, "3d", "TOPRIGHT", False, False, False), r)
+r = lua(L, """local f = NS.uf.frames.player
+NS.set('unitframes', 'portrait', 'off'); local a, x = f.port:IsShown(), f.health.points[1][4]
+NS.set('unitframes', 'portrait', '2d'); local b, k = f.port:IsShown(), f.portKind
+NS.set('unitframes', 'portrait', '3d'); return a, x, b, k, f.health.points[1][4] > x""", ns)
+check("Portrait: Off gives the bars the room, Flat shows the game's picture, 3D the model", r == (False, 3, True, "2d", True), r)
+r = lua(L, """local f = NS.uf.frames.player
+local dark = 0; local pd = f.health.PaintDark; f.health.PaintDark = function(b) dark = dark + 1; return pd(b) end
+NS.set('unitframes', 'style', 'dark'); local a = f.strip:IsShown()
+NS.set('unitframes', 'style', 'class'); f.health.PaintDark = pd; return a, dark > 0, f.strip:IsShown()""", ns)
+check("Bar style: Dark paints the slate over deep red and shows the class strip; Class hides the strip", r == (True, True, False), r)
+r = lua(L, """__castUnit, __cast = 'player', {'Holy Light', 'Holy Light', 135920, 1000, 3500}; NS.uf.castEvent(NS.uf.cast, 'UNIT_SPELLCAST_START')
+local c = NS.uf.cast; local a, b, d = c.lat.shown, c.icon.points[1][1], c.bar.points[1][2] == c.icon; __cast = nil; return a, b, d""", ns)
+check("your cast bar has its icon inside at the left and a latency mark at the end", r == (True, "LEFT", True), r)
+check("no errors from the 1.13 unit frames", ns.lastError is None and lua(L, "return NS.LK.lastError", ns) is None, (ns.lastError, lua(L, "return NS.LK.lastError", ns)))
+
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")
 kit_minor = int(re.search(r'MINOR = "LeonKit-1", (\d+)', open(os.path.join(ROOT, "leonkit", "LeonKit.lua"), encoding="utf-8").read()).group(1))

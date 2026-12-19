@@ -14,7 +14,10 @@ UF.SIZE = {S = {180, 38}, M = {220, 46}, L = {260, 54}}
 UF.TOT = {120, 26}
 UF.FOCUS = {180, 38}
 UF.PET = {140, 28}
-UF.CAST = {240, 20}
+UF.CAST = {240, 22}
+UF.HEAD = 15 -- (1.13) the header line over the bars: level, name, class or kind
+UF.SLATE = {0.21, 0.26, 0.31} -- Dark style's health fill
+UF.LOST = {0.29, 0.11, 0.13} -- Dark style's lost health
 UF.GAME = {"PlayerFrame", "TargetFrame"}
 -- the game's frames for the frames you can turn off on their own: given back while ours is off
 UF.GAME_OWN = {focus = "FocusFrame", pet = "PetFrame"}
@@ -54,7 +57,19 @@ function NS.makeBar(parent)
     if not ok and not s.SetGradientAlpha then s:SetColorTexture(1, 1, 1, 0.06) end
     b.shine = s
   end
+  -- (1.13) a fine dark edge inside the bar, so the colour sits in the slate rather than on it
+  b.inner = NS.skin.lines(b, "OVERLAY", {0, 0, 0}, 0.45)
   function b:Paint(r, g, bl) self:SetStatusBarColor(r, g, bl, 1); self.bg:SetColorTexture(r * 0.25, g * 0.25, bl * 0.25, 0.7) end
+  -- (1.13) the Class style's colour: softened 15% toward the slate, so a full raid of pale classes isn't glaring
+  function b:PaintSoft(r, g, bl)
+    local c = NS.kit.C.card
+    self:Paint(r * 0.85 + c[1] * 0.15, g * 0.85 + c[2] * 0.15, bl * 0.85 + c[3] * 0.15)
+  end
+  -- (1.13) the Dark style: a slate fill over deep red, so what shows red is what's missing
+  function b:PaintDark()
+    self:SetStatusBarColor(UF.SLATE[1], UF.SLATE[2], UF.SLATE[3], 1)
+    self.bg:SetColorTexture(UF.LOST[1], UF.LOST[2], UF.LOST[3], 1)
+  end
   return b
 end
 
@@ -156,6 +171,15 @@ function UF.button(unit, id, parent)
   f.htext:SetJustifyH("RIGHT")
   f.level = NS.unitText(f.over, 10)
   f.level:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+  -- (1.13) the header's class or kind (right), Dark style's class strip, the portrait (built on first use)
+  f.info = NS.unitText(f.over, 10)
+  f.info:SetTextColor(C.mute[1], C.mute[2], C.mute[3]); f.info:SetJustifyH("RIGHT"); f.info:Hide()
+  f.strip = f.over:CreateTexture(nil, "ARTWORK")
+  f.strip:SetColorTexture(1, 1, 1, 1); f.strip:SetWidth(3); f.strip:Hide()
+  f.port, f.portKind, f.side = false, false, "left"
+  f.header = function() return false end
+  f.portrait = function() return "off" end
+  f.style = function() return NS.get("unitframes", "style") end
   f:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
@@ -165,7 +189,7 @@ function UF.button(unit, id, parent)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
   for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
-      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS"}) do
+      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED"}) do
     if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
   end
   f:SetScript("OnShow", function(self) UF.update(self) end)
@@ -178,9 +202,12 @@ function UF.make(unit, id, label, o)
   local f = UF.button(unit, id, UIParent)
   f.big = not o.small
   local fixed = o.dims
+  f.header = function() return f.big end
+  if o.portrait then f.portrait = function() return NS.get("unitframes", "portrait") end end
+  f.side = o.side or "left"
   f.dims = function()
     local s = fixed or UF.SIZE[NS.get("unitframes", o.sizeKey)] or UF.SIZE.M
-    return s[1], s[2]
+    return s[1], s[2] + (f.header() and UF.HEAD or 0)
   end
   if o.noPower then f.showPower = function() return false end end
   NS.scaleFrame(f)
@@ -195,26 +222,120 @@ function UF.layout(f)
   NS.LK.safe("uf layout " .. f.id, function()
     local w, h = f.dims()
     f:SetSize(w, h)
-    local pw = f.showPower() and math.max(f.big and 5 or 4, math.floor(h * 0.22)) or 0
+    local head = f.header()
+    local pw = f.showPower() and math.max(f.big and 5 or 4, math.floor((h - (head and UF.HEAD or 0)) * 0.12)) or 0
+    -- (1.13) the portrait: a square the frame's inner height, left of the bars (right for the target)
+    local pk = f.portrait()
+    local ps = (pk ~= "off") and (h - 6) or 0
+    local x0, x1 = 3, -3
+    if ps > 0 then
+      UF.portraitFrame(f, ps)
+      if f.side == "right" then x1 = -(3 + ps + 4) else x0 = 3 + ps + 4 end
+    elseif f.port then f.port:Hide() end
+    f.portGuid = false
+    local top = head and -(3 + UF.HEAD) or -3
     f.health:ClearAllPoints()
-    f.health:SetPoint("TOPLEFT", 3, -3); f.health:SetPoint("TOPRIGHT", -3, -3)
-    f.health:SetHeight(h - 6 - (pw > 0 and pw + 2 or 0))
+    f.health:SetPoint("TOPLEFT", x0, top); f.health:SetPoint("TOPRIGHT", x1, top)
+    f.health:SetHeight(h + top - 3 - (pw > 0 and pw + 2 or 0))
     f.power:ClearAllPoints()
-    f.power:SetPoint("BOTTOMLEFT", 3, 3); f.power:SetPoint("BOTTOMRIGHT", -3, 3)
+    f.power:SetPoint("BOTTOMLEFT", x0, 3); f.power:SetPoint("BOTTOMRIGHT", x1, 3)
     f.power:SetHeight(math.max(1, pw))
     f.power:SetShown(pw > 0)
     local big = f.big
-    f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
-    f.name:SetWidth(big and (w * 0.55) or (w - 12))
-    f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, big and 12 or 10, "")
-    f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0); f.htext:SetWidth(w * 0.4)
+    local bw = w + x1 - x0
+    local font = NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD
+    f.name:ClearAllPoints(); f.level:ClearAllPoints(); f.info:ClearAllPoints()
+    if head then
+      -- level, name, then the class or kind at the right, on a line over the bars
+      local lvOn = f.showLevel() and true or false
+      f.level:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 2)
+      if lvOn then f.name:SetPoint("LEFT", f.level, "RIGHT", 5, 0) else f.name:SetPoint("BOTTOMLEFT", f.health, "TOPLEFT", 1, 2) end
+      f.name:SetWidth(bw * 0.62)
+      f.name:SetFont(font, 12, "OUTLINE")
+      f.info:SetPoint("BOTTOMRIGHT", f.health, "TOPRIGHT", -1, 2); f.info:SetWidth(bw * 0.36)
+      f.info:Show()
+      f.level:SetShown(lvOn)
+    else
+      f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+      f.name:SetWidth(big and (bw * 0.55) or (bw - 12))
+      f.name:SetFont(font, big and 12 or 10, "OUTLINE")
+      f.info:Hide()
+      f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2)
+      f.level:SetShown(big and f.showLevel() and true or false)
+    end
+    f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0); f.htext:SetWidth(bw * 0.45)
     f.htext:SetShown(big)
-    f.level:ClearAllPoints(); f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2)
-    f.level:SetShown(big and f.showLevel() and true or false)
+    f.strip:ClearAllPoints(); f.strip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0); f.strip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
     if f.afterLayout then f.afterLayout(f) end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
   UF.update(f)
+end
+-- (1.13) the portrait's frame: slate behind, the 3D face (a PlayerModel) or the game's flat portrait
+function UF.portraitFrame(f, ps)
+  local K = NS.kit
+  if not f.port then
+    local p = CreateFrame("Frame", nil, f)
+    K.dress(p, K.C.deep, 1, K.C.edge, 8)
+    p.tex = p:CreateTexture(nil, "ARTWORK")
+    p.tex:SetPoint("TOPLEFT", 2, -2); p.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    p.tex:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+    local ok, m = pcall(CreateFrame, "PlayerModel", nil, p)
+    if ok and m then m:SetPoint("TOPLEFT", 2, -2); m:SetPoint("BOTTOMRIGHT", -2, 2); p.model = m else p.model = false end
+    f.port = p
+  end
+  f.port:SetSize(ps, ps)
+  f.port:ClearAllPoints()
+  if f.side == "right" then f.port:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -3) else f.port:SetPoint("TOPLEFT", f, "TOPLEFT", 3, -3) end
+  f.port:Show()
+end
+-- (1.13) put the unit's face in the portrait: 3D when the model works, else the game's flat picture
+function UF.portraitUpdate(f, r, g, b)
+  local p = f.port
+  if not (p and p:IsShown()) then return end
+  local want = f.portrait()
+  local m = p.model
+  local three = want == "3d" and m and true or false
+  if three then
+    local ok = pcall(function()
+      m:ClearModel()
+      m:SetUnit(f.unit)
+      if m.SetPortraitZoom then m:SetPortraitZoom(1) end
+      if m.SetCamDistanceScale then m:SetCamDistanceScale(1) end
+    end)
+    if not ok then three = false end
+  end
+  if m then m:SetShown(three) end
+  p.tex:SetShown(not three)
+  if not three then
+    local sp = rawget(_G, "SetPortraitTexture")
+    if sp then pcall(sp, p.tex, f.unit) end
+  end
+  f.portKind = three and "3d" or "2d"
+  if p.edge and r then p.edge:SetColorTexture(r, g, b, 0.9) end
+end
+-- (1.13) the header's right side: the class for players, the kind (Elite, Rare, Boss, or the creature type) for others
+function UF.infoOf(unit)
+  if NS.V(UnitIsPlayer, unit) then
+    local cls = NS.V(UnitClass, unit)
+    return type(cls) == "string" and cls or ""
+  end
+  local c = NS.V(UnitClassification, unit)
+  if c == "worldboss" then return L["Boss"] elseif c == "rareelite" then return L["Rare elite"]
+  elseif c == "elite" then return L["Elite"] elseif c == "rare" then return L["Rare"] end
+  local t = NS.V(UnitCreatureType, unit)
+  return type(t) == "string" and t or ""
+end
+-- (1.13) the level's colour: how hard the unit is for you (the game's own colours), gold for yourself
+function UF.levelColour(unit, lv)
+  if unit == "player" then return 1, 0.83, 0.35 end
+  local f = rawget(_G, "GetCreatureDifficultyColor") or rawget(_G, "GetQuestDifficultyColor")
+  if f and type(lv) == "number" and lv > 0 then
+    local ok, c = pcall(f, lv)
+    if ok and type(c) == "table" and c.r then return c.r, c.g, c.b end
+  end
+  local m = NS.kit.C.mute
+  return m[1], m[2], m[3]
 end
 function UF.update(f)
   local unit = f.unit
@@ -225,7 +346,22 @@ function UF.update(f)
   f.level:SetText(lv and (lv < 0 and "??" or tostring(lv)) or "")
   local r, g, b
   if NS.V(UnitIsConnected, unit) == false then r, g, b = 0.5, 0.5, 0.5 else r, g, b = UF.colour(unit) end
-  f.health:Paint(r, g, b)
+  local head = f.header()
+  local dark = f.style() == "dark"
+  if dark then f.health:PaintDark() else f.health:PaintSoft(r, g, b) end
+  f.strip:SetColorTexture(r, g, b, 1); f.strip:SetShown(dark)
+  -- the name in the unit's colour wherever it isn't on that colour (on a header, or on Dark's slate)
+  if head or dark then f.name:SetTextColor(r, g, b) else local t = NS.kit.C.text; f.name:SetTextColor(t[1], t[2], t[3]) end
+  if head then
+    f.info:SetText(UF.infoOf(unit))
+    f.level:SetTextColor(UF.levelColour(unit, lv))
+  end
+  if f.port then
+    -- the face only when the unit changes (or the portrait setting did): SetUnit restarts the model
+    local gd = NS.V(UnitGUID, unit)
+    if gd == nil or gd ~= f.portGuid then f.portGuid = gd; UF.portraitUpdate(f, r, g, b)
+    elseif f.port.edge then f.port.edge:SetColorTexture(r, g, b, 0.9) end
+  end
   local max, cur = NS.raw(UnitHealthMax, unit), NS.raw(UnitHealth, unit)
   if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
   if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
@@ -242,6 +378,7 @@ function UF.update(f)
 end
 function UF.onEvent(f, e, u)
   if e == "UNIT_AURA" then if f.auraRow then UF.auraUpdate(f) end
+  elseif e == "UNIT_PORTRAIT_UPDATE" or e == "UNIT_MODEL_CHANGED" then if f.port then UF.portraitUpdate(f) end
   elseif e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
     local max, cur = NS.raw(UnitHealthMax, f.unit), NS.raw(UnitHealth, f.unit)
     if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
@@ -412,9 +549,11 @@ function UF.castBar(unit, id, parent)
   f.unit = unit
   K.dress(f, C.card, 0.92, C.edge, 4)
   f.bar = NS.makeBar(f)
-  f.bar:SetPoint("TOPLEFT", 2, -2); f.bar:SetPoint("BOTTOMRIGHT", -2, 2)
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- (1.13) your latency at the end of your own casts: let go of the key once the bar reaches it
+  f.lat = f.bar:CreateTexture(nil, "OVERLAY")
+  f.lat:SetColorTexture(0.9, 0.25, 0.3, 0.55); f.lat:SetPoint("TOPRIGHT"); f.lat:SetPoint("BOTTOMRIGHT"); f.lat:SetWidth(1); f.lat:Hide()
   f.over = CreateFrame("Frame", nil, f); f.over:SetAllPoints(); f.over:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
   f.spell = NS.unitText(f.over, own and 11 or 9)
   f.spell:SetPoint("LEFT", f.bar, "LEFT", 6, 0)
@@ -424,12 +563,15 @@ function UF.castBar(unit, id, parent)
   f.own, f.casting, f.fade, f.off, f.channel = own, false, false, false, false
   if own then
     f:SetSize(UF.CAST[1], UF.CAST[2])
-    f.icon:SetSize(UF.CAST[2], UF.CAST[2]); f.icon:SetPoint("RIGHT", f, "LEFT", -4, 0)
+    -- (1.13) the spell's icon inside the card, at its left, the bar beside it
+    f.icon:SetSize(UF.CAST[2] - 4, UF.CAST[2] - 4); f.icon:SetPoint("LEFT", f, "LEFT", 2, 0)
+    f.bar:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 3, 0); f.bar:SetPoint("BOTTOMRIGHT", -2, 2)
     NS.scaleFrame(f)
     NS.mover.add(f, id, L["Cast bar"], "unitframes", {shown = function() return NS.get("unitframes", "cast") end})
   else
     f:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, -3); f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, -3)
     f:SetHeight(12)
+    f.bar:SetPoint("TOPLEFT", 2, -2); f.bar:SetPoint("BOTTOMRIGHT", -2, 2)
     f.icon:Hide()
   end
   f:SetScript("OnEvent", function(self, e, u) UF.castEvent(self, e, u) end)
@@ -444,13 +586,26 @@ function UF.castBar(unit, id, parent)
 end
 function UF.castStart(f, channel)
   local fn = channel and UnitChannelInfo or UnitCastingInfo
-  local name, text, tex, s, e = NS.V(fn, f.unit)
+  local name, text, tex, s, e, _, a7, a8 = NS.V(fn, f.unit)
   if not (name and s and e) then f:Hide(); return false end
   f.start, f.stop, f.channel = s / 1000, e / 1000, channel
   f.spell:SetText(text or name)
   if tex then f.icon:SetTexture(tex) end
-  local c = NS.kit.C.line
+  -- (1.13) grey when it can't be interrupted (a channel's 7th answer, a cast's 8th), else the theme's colour
+  local locked = (channel and a7 or a8) == true
+  local c = locked and {0.55, 0.58, 0.62} or NS.kit.C.line
   f.bar:Paint(c[1], c[2], c[3])
+  f.lat:Hide()
+  if f.own and not channel then
+    local ns = rawget(_G, "GetNetStats")
+    local home, world
+    if ns then _, _, home, world = NS.V(ns) end
+    local ms = type(world) == "number" and world or (type(home) == "number" and home or nil)
+    local dur = f.stop - f.start
+    local bw = f.bar:GetWidth() or 0
+    if bw <= 0 then bw = (f:GetWidth() or 0) - UF.CAST[2] - 3 end
+    if ms and ms > 0 and dur > 0 and bw > 0 then f.lat:SetWidth(math.min(bw, math.max(1, bw * (ms / 1000) / dur))); f.lat:Show() end
+  end
   f.bar:SetMinMaxValues(0, math.max(0.001, f.stop - f.start))
   f.casting = true
   f:SetAlpha(1)
@@ -524,10 +679,10 @@ end
 local function shownIf(key) return function() return NS.get("unitframes", key) end end
 NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
   enable = function()
-    UF.make("player", "player", "Player", {sizeKey = "playerSize"})
-    UF.make("target", "target", "Target", {sizeKey = "targetSize"})
+    UF.make("player", "player", "Player", {sizeKey = "playerSize", portrait = true})
+    UF.make("target", "target", "Target", {sizeKey = "targetSize", portrait = true, side = "right"})
     UF.make("targettarget", "tot", "Target of target", {dims = UF.TOT, small = true, noPower = true, shown = shownIf("tot")})
-    UF.make("focus", "focus", "Focus", {dims = UF.FOCUS, shown = shownIf("focus")})
+    UF.make("focus", "focus", "Focus", {dims = UF.FOCUS, portrait = true, shown = shownIf("focus")})
     UF.make("pet", "pet", "Pet", {dims = UF.PET, small = true, shown = shownIf("pet")})
     UF.cast = UF.castBar("player", "castbar")
     UF.tcast = UF.castBar("target", "targetcast", UF.frames.target)
@@ -557,7 +712,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "unitframes" or not UF.on then return end
-  if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" then
+  if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" or key == "portrait" then
     for _, f in pairs(UF.frames) do UF.layout(f) end
   elseif key == "tot" or key == "pet" then UF.setWatch(key)
   elseif key == "focus" then UF.setWatch(key); UF.setCast()

@@ -120,6 +120,16 @@ add("unitframes", "Player, target, target-of-target, focus and pet frames", func
   return "pass", string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
     #hid > 0 and table.concat(hid, ", ") or "none", hp == nil and "no" or (NS.issecret(hp) and "hidden" or "yes"), UF.sawHidden or 0)
 end)
+-- (1.13) portraits: does the 3D model take the unit, or did it fall back to the flat picture
+add("portraits", "Unit frame portraits and Bar style", function()
+  need(NS.uf and NS.uf.on, "unit frames are off")
+  local f = NS.uf.frames.player
+  need(f and f.portrait and f.portrait() ~= "off", "portraits are off")
+  if not (f.port and f.port:IsShown()) then return "fail", "the player's portrait isn't showing" end
+  local m = f.port.model
+  return "pass", string.format("portrait: %s (asked for %s); 3D model frame: %s; Bar style: %s",
+    tostring(f.portKind), tostring(f.portrait()), m and "yes" or "no (this client has no PlayerModel)", tostring(f.style()))
+end)
 add("party", "Party frames", function()
   need(NS.party and NS.party.on, "party frames are off")
   local P = NS.party

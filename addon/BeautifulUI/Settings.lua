@@ -76,6 +76,12 @@ opt({mod = "unitframes", key = "healthText", kind = "choice", default = "both", 
 opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
   tip = "Class colours for players and friend-or-foe colours for creatures, or your theme's colour for everyone.",
   choices = {{"class", "Class"}, {"theme", "Theme"}}})
+opt({mod = "unitframes", key = "style", kind = "choice", default = "class", card = "Bars", label = "Bar style",
+  tip = "Class: health in your class or the creature's colour, softened. Dark: slate bars, the colour on a strip and the name, lost health in deep red.",
+  choices = {{"class", "Class"}, {"dark", "Dark"}}})
+opt({mod = "unitframes", key = "portrait", kind = "choice", default = "3d", card = "Bars", label = "Portrait",
+  tip = "A picture of the unit beside the player, target and focus bars: its 3D face, the game's flat portrait, or none.",
+  choices = {{"3d", "3D"}, {"2d", "Flat"}, {"off", "Off"}}})
 opt({mod = "unitframes", key = "power", kind = "toggle", default = true, card = "Bars", label = "Power bars",
   tip = "Mana, rage or energy under the health bar."})
 opt({mod = "unitframes", key = "cast", kind = "toggle", default = true, card = "Bars", label = "Cast bar",
