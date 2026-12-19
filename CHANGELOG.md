@@ -3,6 +3,20 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.34.0 (2026-12-19)
+
+Frames that hold together, and show when you want them: board 10 of the redesign (round 2). Reload UI is enough.
+
+- **Move frames > Pin to** (new): click a frame in move-frames mode and pin it to another frame, on its left, right,
+  top or bottom. It follows when that frame moves or grows. The arrow keys then move the gap (1, or 10 with Shift),
+  and the card shows it. Dragging a pinned frame unpins it. Pins are saved in the profile and go with a shared one.
+- **Move frames > Match** (new, unit frames): a pinned unit frame takes the width or height of the frame it's pinned
+  to in one click. Undo puts it back.
+- **Also hide** (new, under More beside Show, on unit frames, party and raid, action bars and the info bar): hide
+  that part when mounted or on a flight, when resting, when not in a group, or outside dungeons and raids. Tick any
+  mix. Mouse over still brings it back, and it fades by alpha like Show, so it still works in a fight.
+- The action bars and the info bar now hide when mounted, out of the box. Untick Mounted to keep them.
+
 ## 1.33.2 (2026-12-19)
 
 - **Fixed:** the Character tab's stats column could stay empty. Since 1.26.0 the character window's restyle faded its

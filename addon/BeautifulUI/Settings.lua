@@ -12,7 +12,7 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 15,
+NS.BUDGET = {quick = 10, unitframes = 21, minimap = 12, profiles = 15, party = 16, actionbars = 12, nameplates = 15,
   chat = 10, bags = 9, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
@@ -24,6 +24,10 @@ local SHOW = {{"always", "Always"}, {"combat", "In combat", "Shows in a fight, w
   {"ooc", "Out of combat", "Fades out in a fight unless the mouse is over it."},
   {"hover", "Mouse over", "Shows only while the mouse is over it."}}
 NS.SHOW = SHOW
+-- (1.34) and also hide it: a sum of these rules (kind "flags"), mouse over still brings it back
+local HIDE = {{1, "Mounted", "When mounted or on a flight."}, {2, "Resting", "When resting in a city or an inn."},
+  {4, "Not in a group"}, {8, "Outside instances", "Outside dungeons and raids."}}
+NS.HIDE = HIDE
 local function opt(def)
   def.id = def.mod .. "." .. def.key
   table.insert(NS.SETTINGS, def)
@@ -105,6 +109,8 @@ opt({mod = "unitframes", key = "bossSize", kind = "choice", default = "M", card 
   tip = "The boss frames' size."})
 opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card = "Frames", label = "Show", choices = SHOW, more = true,
   tip = "When your player and pet frames show. The target and focus frames show with their unit."})
+opt({mod = "unitframes", key = "hide", kind = "flags", default = 0, card = "Frames", label = "Also hide", choices = HIDE, more = true,
+  tip = "Hide your player and pet frames at these times too, whatever Show says. Mouse over still brings them back."})
 opt({mod = "unitframes", key = "alerts", kind = "toggle", default = true, card = "Bars", label = "Alerts on frames", more = true,
   tip = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
@@ -139,6 +145,8 @@ opt({mod = "party", key = "buffs", kind = "choice", default = "mine", card = "Bu
   choices = {{"mine", "Yours", "Only buffs you cast on them."}, {"all", "All"}, {"none", "None"}}})
 opt({mod = "party", key = "show", kind = "choice", default = "always", card = "Party", label = "Show", choices = SHOW, more = true,
   tip = "When the party and raid frames show while you're in a group."})
+opt({mod = "party", key = "hide", kind = "flags", default = 0, card = "Party", label = "Also hide", choices = HIDE, more = true,
+  tip = "Hide the party and raid frames at these times too, whatever Show says. Mouse over still brings them back."})
 
 -- ---------------------------------------------------------------- Raid frames (1.3): health, range, debuffs and Show follow the party's
 opt({mod = "raid", key = "enabled", kind = "toggle", default = true, card = "Raid", label = "Raid frames", reload = true,
@@ -173,6 +181,8 @@ opt({mod = "actionbars", key = "show", kind = "choice", default = "always", card
   tip = "When the bars show. Faded bars still work: their keys and clicks go through."})
 opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = false, card = "Buttons", label = "Side bars on mouse over", more = true,
   tip = "The side bars show only while the mouse is over them, whatever Show says."})
+opt({mod = "actionbars", key = "hide", kind = "flags", default = 1, card = "Buttons", label = "Also hide", choices = HIDE, more = true,
+  tip = "Hide the bars at these times too, whatever Show says: when mounted, out of the box. Mouse over still brings them back."})
 
 -- ---------------------------------------------------------------- Minimap and info bar
 opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
@@ -196,6 +206,8 @@ opt({mod = "infobar", key = "launchers", kind = "toggle", default = true, card =
   tip = "Buttons for your other addons that offer one, at the end of the bar."})
 opt({mod = "infobar", key = "show", kind = "choice", default = "always", card = "Info bar", label = "Show", choices = SHOW, more = true,
   tip = "When the info bar shows."})
+opt({mod = "infobar", key = "hide", kind = "flags", default = 1, card = "Info bar", label = "Also hide", choices = HIDE, more = true,
+  tip = "Hide the info bar at these times too, whatever Show says: when mounted, out of the box. Mouse over still brings it back."})
 opt({mod = "infobar", key = "speed", kind = "toggle", default = false, card = "Info bar", label = "Frame rate and latency", more = true,
   tip = "Frames per second and your connection's delay."})
 

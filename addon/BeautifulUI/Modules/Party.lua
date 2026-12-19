@@ -128,7 +128,7 @@ NS.module("party", {name = "Party frames", order = 4, other = {"Raid", "Party"},
     NS.on("PARTY_LEADER_CHANGED", P.updateAll)
     NS.on("PLAYER_ENTERING_WORLD", P.updateAll)
     P.setRange()
-    NS.fader.add(P.holder, function() return NS.get("party", "show") end)
+    NS.fader.add(P.holder, function() return NS.get("party", "show") end, nil, "party")
     P.on = true
   end,
   disable = function()

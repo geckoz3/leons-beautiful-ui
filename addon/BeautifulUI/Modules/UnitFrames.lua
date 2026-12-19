@@ -286,20 +286,25 @@ function UF.make(unit, id, label, o)
   o = o or {}
   local f = UF.button(unit, id, UIParent)
   f.big = not o.small
+  f.sized = false
   local fixed = o.dims
   f.header = function() return f.big end
   if o.portrait then f.portrait = function() return NS.get("unitframes", "portrait") end end
   f.side = o.side or "left"
   f.dims = function()
     local s = fixed or UF.SIZE[NS.get("unitframes", o.sizeKey)] or UF.SIZE.M
-    return s[1], s[2] + (f.header() and UF.HEAD or 0)
+    local w, h = s[1], s[2] + (f.header() and UF.HEAD or 0)
+    -- (1.34) Match in move-frames mode: the width or height of the frame it's pinned to
+    local mw, mh = NS.mover.sizeOf(id)
+    return mw or w, mh or h
   end
   if o.noPower then f.showPower = function() return false end end
   NS.scaleFrame(f)
   UF.frames[id] = f
   UF.layout(f)
   if unit ~= "player" and RegisterUnitWatch then RegisterUnitWatch(f) end
-  NS.mover.add(f, id, L[label], "unitframes", o.shown and {shown = o.shown} or nil)
+  NS.mover.add(f, id, L[label], "unitframes", {shown = o.shown, resize = function() if f.sized then UF.layout(f) end end})
+  f.sized = true
   return f
 end
 -- size and the bars' places for the size and settings in use (waits for the end of combat)
@@ -901,8 +906,8 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     UF.setCast()
     for _, id in ipairs({"tot", "focus", "pet"}) do UF.setWatch(id) end
     local show = function() return NS.get("unitframes", "show") end
-    NS.fader.add(UF.frames.player, show)
-    NS.fader.add(UF.frames.pet, show)
+    NS.fader.add(UF.frames.player, show, nil, "unitframes")
+    NS.fader.add(UF.frames.pet, show, nil, "unitframes")
     NS.on("PLAYER_TARGET_CHANGED", targetChanged)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
     NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)

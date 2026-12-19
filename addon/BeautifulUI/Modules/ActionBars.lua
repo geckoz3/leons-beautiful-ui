@@ -270,7 +270,7 @@ function AB.build(d)
   NS.fader.add(h, function()
     if d.side and NS.get("actionbars", "sideHover") then return "hover" end
     return NS.get("actionbars", "show")
-  end)
+  end, nil, "actionbars")
   return h
 end
 -- every button's place in its bar and the bar's size (waits for the end of combat)
@@ -503,7 +503,7 @@ function AB.buildMenus()
       AB.lineUp(h, m.buttons)
       AB.menus[def.id] = m
       NS.hideGame(g)
-      NS.fader.add(h, function() return NS.get("actionbars", "show") end)
+      NS.fader.add(h, function() return NS.get("actionbars", "show") end, nil, "actionbars")
       NS.scaleFrame(h)
       NS.mover.add(h, def.id, L[def.label], "actionbars")
       end
