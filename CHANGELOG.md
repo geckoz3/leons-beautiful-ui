@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.13.0 (2026-12-19)
+
+A sidebar in the bag and bank windows. Reload UI is enough.
+
+- **Sidebar**: down the left of the bag and bank windows. **View** picks Sections or One grid (the switch that was in
+  the header moved here). **Show** picks All items or one section alone (New items, Gear, Consumables, Trade goods,
+  Quest items, Junk, Other), each with how many you have. Empty sections show faded.
+- **Self-check**: the Bags line counts the sidebar's rows.
+
 ## 1.12.2 (2026-12-19)
 
 Fixes from the move-frames screenshot, the first step of the redesign. Reload UI is enough.
