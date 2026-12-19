@@ -1,0 +1,319 @@
+-- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (layout, scale, which modules are on), Look, Unit frames,
+-- Minimap and info bar, Profiles, Guide. Every control comes from the settings list (Settings.lua): each page shows a
+-- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
+-- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
+local _, NS = ...
+NS = NS or {}
+local L = NS.L
+local O = {}
+NS.options = O
+
+local UI = NS.LK.window(NS, {frameName = "BeautifulUIFrame", W = 940, H = 600, SIDE = 176,
+  hint = "/bui help for commands. Drag the header to move this window.",
+  pos = function() return NS.DB().win.pos end, savePos = function(p) NS.DB().win.pos = p end,
+  buttons = {
+    {"Move frames", "Drag, nudge and click your frames to place them (/bui move).", function() NS.mover.unlock() end, true, w = 120},
+    {"Reload UI", "Some changes (theme, edges, font, modules on or off) apply after a reload.", function() if ReloadUI then ReloadUI() end end, false, w = 100},
+  },
+  status = function()
+    if NS.reloadWanted then return NS.C.gold .. L["Some changes apply after Reload UI."] .. "|r" end
+    return string.format(L["Profile: %s"], NS.profileName())
+  end,
+})
+
+-- a short note under each card's heading
+O.NOTES = {
+  ["Layout"] = "Pick a layout, then fine-tune it in move-frames mode.",
+  ["Modules"] = "What Beautiful UI draws. Turning one on or off applies after Reload UI, and the game's own frame comes back when it's off.",
+  ["Look"] = "Shared by every part of Beautiful UI.",
+  ["Frames"] = "Your player, target and target-of-target frames.",
+  ["Bars"] = "Health, power and cast bars.",
+  ["Minimap"] = "The map in the top right corner.",
+  ["Info bar"] = "Time, gold, durability and your addons' buttons.",
+  ["Profiles"] = "A profile is a whole layout: your settings and where your frames sit.",
+  ["Move frames"] = "Drag frames where you want them. Your moves are saved in the profile.",
+}
+
+-- ---------------------------------------------------------------- controls from the settings list
+local function tipOn(frame, title, text)
+  frame:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(title)
+    if text then GameTooltip:AddLine(text, 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  frame:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+O.tipOn = tipOn
+-- a setting's control in parent at (x, y), w wide; returns the y under it and the control (with :Sync())
+function O.control(parent, K, d, x, y, w)
+  local get = function() return NS.get(d.mod, d.key) end
+  local set = function(v) if d.apply then d.apply(v) else NS.set(d.mod, d.key, v) end; O.syncAll() end
+  local label = L[d.label] .. ((d.reload and NS.C.grey .. "  " .. L["(after Reload UI)"] .. "|r") or "")
+  local tip = d.tip and L[d.tip] or nil
+  local c
+  if d.kind == "toggle" then
+    c = K.toggle(parent, label, get, set)
+    c:SetPoint("TOPLEFT", x, y)
+    c:SetWidth(w)
+    tipOn(c, L[d.label], tip)
+    return y - 26, c
+  end
+  local lab = K.label(parent, L[d.label])
+  lab:SetPoint("TOPLEFT", x, y)
+  if d.reload then
+    local r = K.text(parent, 10, K.C.mute); r:SetPoint("LEFT", lab, "RIGHT", 6, 0); r:SetText(L["(after Reload UI)"])
+  end
+  local hover = CreateFrame("Frame", nil, parent)
+  hover:SetPoint("TOPLEFT", x, y + 2); hover:SetSize(w, 14)
+  hover:EnableMouse(true)
+  tipOn(hover, L[d.label], tip)
+  y = y - 16
+  local SK = NS.skin
+  if d.kind == "choice" then
+    local opts = {}
+    for _, o in ipairs(d.choices) do table.insert(opts, {o[1], L[o[2]], o[3] and L[o[3]] or nil}) end
+    if #opts <= 4 then
+      local bw = math.min(96, math.floor((w - 6 * (#opts - 1)) / #opts))
+      c = K.seg(parent, opts, get, set, bw)
+    else c = K.dropdown(parent, math.min(w, 220), opts, get, set) end
+    c:SetPoint("TOPLEFT", x, y)
+    return y - 32, c
+  elseif d.kind == "slider" then
+    c = K.slider(parent, math.min(w, 300), d.lo, d.hi, d.step, get, set, d.fmt)
+    c:SetPoint("TOPLEFT", x, y - 2)
+    return y - 30, c
+  elseif d.kind == "theme" then
+    c = SK.dropBtn(parent, math.min(w, 260), 26)
+    c:SetPoint("TOPLEFT", x, y)
+    function c:Sync()
+      local cur = NS.look().theme
+      local t = NS.themeOf(NS.themeKey())
+      self:Pick(t)
+      if cur == "class" or cur == nil then self:SetLabel(L["Your class"] .. " (" .. t[2] .. ")") end
+    end
+    c:SetScript("OnClick", function(self) SK.openThemeMenu(self, function() NS.reloadWanted = true; NS.emit("BUI_SET", "look", "theme", NS.look().theme); O.syncAll() end) end)
+    c:Sync()
+    return y - 34, c
+  elseif d.kind == "picture" then
+    c = SK.dropBtn(parent, math.min(w, 260), 26)
+    c:SetPoint("TOPLEFT", x, y)
+    function c:Sync() self:PickArt(NS.themeKey()) end
+    c:SetScript("OnClick", function(self) SK.openPicMenu(self, NS.themeKey(), function() O.syncAll() end) end)
+    c:Sync()
+    return y - 34, c
+  end
+  return y, nil
+end
+O.live = {}
+-- several settings, one under another; returns the y under them
+function O.controls(parent, K, defs, x, y, w)
+  for _, d in ipairs(defs) do
+    local c
+    y, c = O.control(parent, K, d, x, y, w)
+    if c then table.insert(O.live, c) end
+  end
+  return y
+end
+function O.syncControls()
+  for _, c in ipairs(O.live) do if c.Sync then pcall(c.Sync, c) end end
+end
+function O.syncAll()
+  O.syncControls()
+  UI.refresh()
+end
+
+-- ---------------------------------------------------------------- cards
+-- a page's cards in two columns; each card: heading, note, its settings, More (if any) and Reset.
+-- cards = {{name, defs}} or {{name, build = function(card, K, y, w) -> y}}
+function O.cardsPage(pf, K, cards)
+  local W = UI.BW
+  local colW = math.floor((W - 10) / 2)
+  local built = {}
+  for _, cd in ipairs(cards) do
+    local c = K.card(pf, colW, 100)
+    local y = K.heading(c, L[cd[1]], O.NOTES[cd[1]] and L[O.NOTES[cd[1]]] or nil, colW - 28)
+    local main, more = {}, {}
+    for _, d in ipairs(cd[2] or {}) do table.insert(d.more and more or main, d) end
+    if cd.build then y = cd.build(c, K, y, colW - 28) end
+    y = O.controls(c, K, main, 14, y, colW - 28)
+    c.baseY, c.moreBtn, c.moreBox = y, false, false
+    if #more > 0 then
+      local box = CreateFrame("Frame", nil, c)
+      box:SetPoint("TOPLEFT", 0, y - 30); box:SetSize(colW, 10)
+      box:Hide()
+      local my = O.controls(box, K, more, 14, 0, colW - 28)
+      c.moreBox, c.moreH = box, -my
+      local mb = K.button(c, L["More"], 70, 22)
+      mb:SetPoint("TOPLEFT", 14, y - 4)
+      mb:SetScript("OnClick", function(self)
+        box:SetShown(not box:IsShown())
+        self:SetLabel(box:IsShown() and L["Less"] or L["More"])
+        O.layout(built)
+      end)
+      c.moreBtn = mb
+    end
+    if cd[2] and #cd[2] > 0 and not cd.noReset then
+      local rs = K.button(c, L["Reset"], 64, 22)
+      rs:SetPoint("TOPRIGHT", -10, -10)
+      rs.tip = L["Put this card's settings back to their defaults."]
+      local mod = cd[2][1].mod
+      rs:SetScript("OnClick", function() NS.resetCard(mod, cd[1]); O.syncAll() end)
+    end
+    table.insert(built, c)
+  end
+  O.layout(built, colW)
+  return built
+end
+function O.layout(built, colW)
+  local cols = {0, 0}
+  colW = colW or (built[1] and built[1]:GetWidth()) or 300
+  for _, c in ipairs(built) do
+    local h = -c.baseY + 14
+    if c.moreBtn then h = h + 30 + ((c.moreBox:IsShown() and c.moreH) or 0) end
+    c:SetHeight(h)
+    local col = cols[1] <= cols[2] and 1 or 2
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", (col - 1) * (colW + 10), -cols[col])
+    cols[col] = cols[col] + h + 10
+  end
+end
+local function defsOf(mod, card)
+  local out = {}
+  for _, d in ipairs(NS.SETTINGS) do if d.mod == mod and (not card or d.card == card) then table.insert(out, d) end end
+  return out
+end
+O.defsOf = defsOf
+
+-- ---------------------------------------------------------------- Quick
+UI.addPage("quick", L["Quick"], function(pf, K)
+  local C = K.C
+  O.cardsPage(pf, K, {
+    {"Layout", defsOf("quick")},
+    {"Modules", nil, build = function(c, K2, y, w)
+      O.modRows = {}
+      for _, key in ipairs(NS.moduleOrder) do
+        local m = NS.modules[key]
+        local n = K2.text(c, 12, m.since and C.mute or C.text, K2.BOLD); n:SetPoint("TOPLEFT", 14, y); n:SetText(L[m.name])
+        local s = K2.text(c, 11, C.mute); s:SetPoint("TOPLEFT", 170, y); s:SetWidth(w - 160)
+        local t
+        if not m.since and NS.SETTING[key .. ".enabled"] then
+          t = K2.toggle(c, "", function() return NS.get(key, "enabled") end, function(v) NS.set(key, "enabled", v); O.syncAll() end)
+          t:SetPoint("TOPRIGHT", c, "TOPLEFT", w + 14, y + 2); t:SetWidth(18)
+          table.insert(O.live, t)
+        end
+        table.insert(O.modRows, {key, s})
+        y = y - 20
+      end
+      return y
+    end},
+  })
+end, function()
+  for _, r in ipairs(O.modRows or {}) do
+    local key, s = r[1], r[2]
+    local m = NS.modules[key]
+    local want = NS.wantOn(key)
+    local txt = NS.stateText(key)
+    if not m.since and ((m.state == "on") ~= want) and m.state ~= "beside" and m.state ~= "failed" then
+      txt = NS.C.gold .. (want and L["On after Reload UI"] or L["Off after Reload UI"]) .. "|r"
+    end
+    s:SetText(txt)
+  end
+end)
+
+-- ---------------------------------------------------------------- Look
+UI.addPage("look", L["Look"], function(pf, K)
+  O.cardsPage(pf, K, {{"Look", defsOf("look")}})
+end, function() O.syncControls() end)
+NS.on("BUI_SET", function(mod, key)
+  if mod == "look" and (key == "artLevel" or key == "artPick") and NS.skin.drawArt then NS.skin.drawArt() end
+end)
+
+-- ---------------------------------------------------------------- Unit frames, Minimap and info bar
+local function stateLine(c, K, y, w, keys)
+  local t = K.text(c, 11, K.C.mute); t:SetPoint("TOPLEFT", 14, y); t:SetWidth(w)
+  O.stateLines = O.stateLines or {}
+  table.insert(O.stateLines, {t, keys})
+  return y - 20
+end
+local function drawStates()
+  for _, s in ipairs(O.stateLines or {}) do
+    local parts = {}
+    for _, k in ipairs(s[2]) do table.insert(parts, L[NS.modules[k].name] .. ": " .. NS.stateText(k)) end
+    s[1]:SetText(table.concat(parts, "   "))
+  end
+end
+UI.addPage("unitframes", L["Unit frames"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Frames", defsOf("unitframes", "Frames"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"unitframes"}) end},
+    {"Bars", defsOf("unitframes", "Bars")},
+  })
+end, function() drawStates() end)
+UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Minimap", defsOf("minimap"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"minimap"}) end},
+    {"Info bar", defsOf("infobar"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"infobar"}) end},
+  })
+end, function() drawStates() end)
+
+-- ---------------------------------------------------------------- Profiles
+UI.addPage("profiles", L["Profiles"], function(pf, K)
+  local C = K.C
+  local PR = NS.profiles
+  O.cardsPage(pf, K, {
+    {"Profiles", defsOf("profiles"), noReset = true, build = function(c, K2, y, w)
+      local l = K2.label(c, L["This character uses"]); l:SetPoint("TOPLEFT", 14, y); y = y - 16
+      O.profDrop = K2.dropdown(c, 220, {}, NS.profileName, function(v) PR.use(v); O.drawProfiles() end)
+      O.profDrop:SetPoint("TOPLEFT", 14, y)
+      y = y - 34
+      local nl = K2.label(c, L["New profile (a copy of this one)"]); nl:SetPoint("TOPLEFT", 14, y); y = y - 16
+      O.newName = K2.edit(c, 180, function(t) local ok, why = PR.new(t); O.profMsg(ok, why) end)
+      O.newName:SetPoint("TOPLEFT", 14, y)
+      local mk = K2.button(c, L["Create"], 80, 24); mk:SetPoint("TOPLEFT", 200, y)
+      mk:SetScript("OnClick", function() local ok, why = PR.new(O.newName:GetText()); O.profMsg(ok, why) end)
+      y = y - 34
+      -- reset and delete take two clicks: the first asks
+      local function twoClick(label, ask, fn)
+        local b = K2.button(c, label, 130, 24)
+        b.armed = false
+        b:SetScript("OnClick", function(self)
+          if self.armed then self.armed = nil; self:SetLabel(label); local ok, why = fn(); O.profMsg(ok, why)
+          else self.armed = true; self:SetLabel(ask); NS.later(4, function() if self.armed then self.armed = nil; self:SetLabel(label) end end) end
+        end)
+        return b
+      end
+      O.resetBtn = twoClick(L["Reset this profile"], L["Click again to reset"], PR.reset)
+      O.resetBtn:SetPoint("TOPLEFT", 14, y)
+      O.delBtn = twoClick(L["Delete this profile"], L["Click again to delete"], function() return PR.delete(NS.profileName()) end)
+      O.delBtn:SetPoint("TOPLEFT", 152, y)
+      y = y - 30
+      O.profNote = K2.text(c, 11, C.mute); O.profNote:SetPoint("TOPLEFT", 14, y); O.profNote:SetWidth(w); O.profNote:SetWordWrap(true)
+      return y - 34
+    end},
+    {"Move frames", defsOf("mover"), build = function(c, K2, y)
+      local b = K2.button(c, L["Move frames"], 130, 26, true); b:SetPoint("TOPLEFT", 14, y)
+      b:SetScript("OnClick", function() NS.mover.unlock() end)
+      return y - 36
+    end},
+  })
+  function O.profMsg(ok, why)
+    if ok then O.newName:SetText("") end
+    O.drawProfiles(why and ((ok and "" or NS.C.red) .. why .. "|r") or nil)
+  end
+  function O.drawProfiles(msg)
+    local opts = {}
+    for _, n in ipairs(PR.names()) do
+      local u = PR.users(n)
+      table.insert(opts, {n, n == "Default" and L["Default (shared)"] or n, string.format(L["%d characters"], u)})
+    end
+    O.profDrop.opts = opts
+    O.profDrop:Sync()
+    O.delBtn:SetUsable(NS.profileName() ~= "Default", L["The Default profile can't be deleted."])
+    O.profNote:SetText(msg or string.format(L["%d profiles. Switching moves your frames at once; the rest applies after Reload UI."], #opts))
+    UI.status()
+  end
+  O.drawProfiles()
+end, function() if O.drawProfiles then O.drawProfiles() end; O.syncControls() end)
+
+NS.LK.guidePage(NS, "guide", L["Guide"])

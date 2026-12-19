@@ -1,0 +1,372 @@
+-- Leon's Beautiful UI: unit frames (1.0.0): player, target and target of target, with power bars, your cast bar and
+-- the target's. Focus and pet frames come in 1.1, in this file.
+-- The frames are the game's secure unit buttons (click to target, right-click for the unit's menu), so they work in
+-- combat; anything that changes their size, place or visibility waits for the end of combat (LeonKit's combat queue).
+-- Hidden values: in combat the game can hide health and power from addons. They go straight into the bars and
+-- through the game's own number formatting, never into our maths (NS.raw, never NS.V, for those).
+local _, NS = ...
+NS = NS or {}
+local L = NS.L
+local UF = {frames = {}}
+NS.uf = UF
+UF.SIZE = {S = {180, 38}, M = {220, 46}, L = {260, 54}}
+UF.TOT = {120, 26}
+UF.CAST = {240, 20}
+UF.GAME = {"PlayerFrame", "TargetFrame"}
+UF.GAME_CAST = {"PlayerCastingBarFrame", "CastingBarFrame"}
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+
+-- ---------------------------------------------------------------- shared pieces (party and raid frames reuse them)
+function NS.font()
+  if NS.get("look", "font") == "game" then return STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF" end
+  return NS.kit.FONT
+end
+function NS.unitText(parent, size, bold)
+  local K = NS.kit
+  local t = K.text(parent, size, K.C.text, bold and NS.get("look", "font") ~= "game" and K.BOLD or NS.font())
+  if t.SetShadowOffset then t:SetShadowOffset(1, -1); t:SetShadowColor(0, 0, 0, 0.8) end
+  return t
+end
+-- a status bar on the slate, with a soft shine from top to bottom (Look > Bars: Smooth) or flat
+function NS.makeBar(parent)
+  local b = CreateFrame("StatusBar", nil, parent)
+  b:SetStatusBarTexture(WHITE)
+  b:SetMinMaxValues(0, 1)
+  b:SetValue(1)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.bg:SetColorTexture(0, 0, 0, 0.35)
+  if NS.get("look", "bars") ~= "flat" then
+    local s = b:CreateTexture(nil, "OVERLAY")
+    s:SetAllPoints()
+    s:SetTexture(WHITE)
+    local ok = CreateColor and pcall(s.SetGradient, s, "VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.16))
+    if not ok and s.SetGradientAlpha then pcall(s.SetGradientAlpha, s, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.16) end
+    if not ok and not s.SetGradientAlpha then s:SetColorTexture(1, 1, 1, 0.06) end
+    b.shine = s
+  end
+  function b:Paint(r, g, bl) self:SetStatusBarColor(r, g, bl, 1); self.bg:SetColorTexture(r * 0.25, g * 0.25, bl * 0.25, 0.7) end
+  return b
+end
+
+-- ---------------------------------------------------------------- colours
+local function classColour(unit)
+  local _, token = NS.V(UnitClass, unit)
+  local t = token and (rawget(_G, "CUSTOM_CLASS_COLORS") or rawget(_G, "RAID_CLASS_COLORS") or {})[token]
+  if t then return t.r, t.g, t.b end
+  return nil
+end
+function UF.colour(unit)
+  if NS.get("unitframes", "color") == "theme" then local c = NS.kit.C.line; return c[1], c[2], c[3] end
+  if NS.V(UnitIsPlayer, unit) then
+    local r, g, b = classColour(unit)
+    if r then return r, g, b end
+  end
+  if NS.V(UnitIsTapDenied, unit) then return 0.55, 0.55, 0.55 end
+  local re = NS.V(UnitReaction, unit, "player")
+  local fc = re and rawget(_G, "FACTION_BAR_COLORS") and FACTION_BAR_COLORS[re]
+  if fc then return fc.r, fc.g, fc.b end
+  if re then
+    if re <= 3 then return 0.85, 0.25, 0.25 elseif re == 4 then return 0.9, 0.8, 0.3 end
+    return 0.3, 0.8, 0.35
+  end
+  return 0.3, 0.8, 0.35
+end
+function UF.powerColour(unit)
+  local _, token = NS.V(UnitPowerType, unit)
+  local pc = rawget(_G, "PowerBarColor")
+  local c = pc and token and pc[token]
+  if c then return c.r, c.g, c.b end
+  return 0.25, 0.5, 0.95
+end
+
+-- ---------------------------------------------------------------- numbers
+local function short(n)
+  if type(n) ~= "number" then return "" end
+  local f = rawget(_G, "AbbreviateLargeNumbers") or rawget(_G, "AbbreviateNumbers")
+  if f then local ok, s = pcall(f, n); if ok then return s end end
+  if n >= 1e6 then return string.format("%.1fm", n / 1e6) elseif n >= 1e4 then return string.format("%.0fk", n / 1e3) end
+  return tostring(math.floor(n + 0.5))
+end
+-- the health text for a unit: plain numbers in our own maths; hidden ones only through the game's formatting
+function UF.healthText(fs, unit, mode)
+  if mode == "none" then fs:SetText(""); return end
+  if NS.V(UnitIsDeadOrGhost, unit) then fs:SetText(NS.V(UnitIsGhost, unit) and L["Ghost"] or L["Dead"]); return end
+  if NS.V(UnitIsConnected, unit) == false then fs:SetText(L["Offline"]); return end
+  local cur, max = NS.raw(UnitHealth, unit), NS.raw(UnitHealthMax, unit)
+  if cur == nil or max == nil then fs:SetText(""); return end
+  if NS.issecret(cur) or NS.issecret(max) then
+    -- the game formats it; we never look at it
+    local ok = pcall(function()
+      local ab = rawget(_G, "AbbreviateLargeNumbers") or rawget(_G, "AbbreviateNumbers")
+      local pf = rawget(_G, "UnitHealthPercent")
+      local curve = rawget(_G, "CurveConstants") and CurveConstants.ScaleTo100
+      if mode == "percent" then
+        if pf and curve then fs:SetFormattedText("%.0f%%", pf(unit, true, curve)) else fs:SetText("") end
+      elseif mode == "value" or not (pf and curve) then
+        fs:SetFormattedText("%s", ab and ab(cur) or cur)
+      else fs:SetFormattedText("%s  |cffaaaaaa%.0f%%|r", ab and ab(cur) or cur, pf(unit, true, curve)) end
+    end)
+    if not ok then fs:SetText("") end
+    UF.sawHidden = (UF.sawHidden or 0) + 1
+    return
+  end
+  local pct = max > 0 and math.floor(cur / max * 100 + 0.5) or 0
+  if mode == "value" then fs:SetText(short(cur))
+  elseif mode == "percent" then fs:SetText(pct .. "%")
+  else fs:SetText(short(cur) .. "  |cffaaaaaa" .. pct .. "%|r") end
+end
+
+-- ---------------------------------------------------------------- one frame
+local function sizeOf(f)
+  if f.id == "tot" then return UF.TOT end
+  return UF.SIZE[NS.get("unitframes", f.id == "player" and "playerSize" or "targetSize")] or UF.SIZE.M
+end
+function UF.make(unit, id, label)
+  local K = NS.kit
+  local C = K.C
+  local f = CreateFrame("Button", "BeautifulUI_" .. id, UIParent, "SecureUnitButtonTemplate")
+  f.unit, f.id = unit, id
+  f:SetFrameStrata("LOW")
+  f:SetAttribute("unit", unit)
+  f:SetAttribute("*type1", "target")
+  f:SetAttribute("*type2", "togglemenu")
+  f:RegisterForClicks("AnyUp")
+  K.dress(f, C.card, 0.92, C.edge, 8)
+  f.health = NS.makeBar(f)
+  f.power = NS.makeBar(f)
+  f.over = CreateFrame("Frame", nil, f)
+  f.over:SetAllPoints()
+  f.over:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
+  f.name = NS.unitText(f.over, 12, true)
+  f.htext = NS.unitText(f.over, 11)
+  f.htext:SetJustifyH("RIGHT")
+  f.level = NS.unitText(f.over, 10)
+  f.level:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+  f:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
+    if GameTooltip.SetUnit then GameTooltip:SetUnit(self.unit) end
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
+  for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
+      "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS"}) do
+    if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
+  end
+  f:SetScript("OnShow", function(self) UF.update(self) end)
+  NS.scaleFrame(f)
+  UF.frames[id] = f
+  UF.layout(f)
+  if unit ~= "player" and RegisterUnitWatch then RegisterUnitWatch(f) end
+  NS.mover.add(f, id, L[label], "unitframes", id == "tot" and {shown = function() return NS.get("unitframes", "tot") end} or nil)
+  return f
+end
+-- size and the bars' places for the size and settings in use (waits for the end of combat)
+function UF.layout(f)
+  NS.LK.safe("uf layout " .. f.id, function()
+    local s = sizeOf(f)
+    local w, h = s[1], s[2]
+    f:SetSize(w, h)
+    local pw = (NS.get("unitframes", "power") and f.id ~= "tot") and math.max(5, math.floor(h * 0.22)) or 0
+    f.health:ClearAllPoints()
+    f.health:SetPoint("TOPLEFT", 3, -3); f.health:SetPoint("TOPRIGHT", -3, -3)
+    f.health:SetHeight(h - 6 - (pw > 0 and pw + 2 or 0))
+    f.power:ClearAllPoints()
+    f.power:SetPoint("BOTTOMLEFT", 3, 3); f.power:SetPoint("BOTTOMRIGHT", -3, 3)
+    f.power:SetHeight(math.max(1, pw))
+    f.power:SetShown(pw > 0)
+    local big = f.id ~= "tot"
+    f.name:ClearAllPoints(); f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
+    f.name:SetWidth(big and (w * 0.55) or (w - 12))
+    f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, big and 12 or 10, "")
+    f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0); f.htext:SetWidth(w * 0.4)
+    f.htext:SetShown(big)
+    f.level:ClearAllPoints(); f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2)
+    f.level:SetShown(big and NS.get("unitframes", "level"))
+    if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
+  end)
+  UF.update(f)
+end
+function UF.update(f)
+  local unit = f.unit
+  if not NS.V(UnitExists, unit) then return end
+  local name = NS.V(UnitName, unit)
+  f.name:SetText(name or "")
+  local lv = NS.V(UnitLevel, unit)
+  f.level:SetText(lv and (lv < 0 and "??" or tostring(lv)) or "")
+  local r, g, b = UF.colour(unit)
+  f.health:Paint(r, g, b)
+  local max, cur = NS.raw(UnitHealthMax, unit), NS.raw(UnitHealth, unit)
+  if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
+  if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
+  UF.healthText(f.htext, unit, NS.get("unitframes", "healthText"))
+  if f.power:IsShown() then
+    local pr, pg, pb = UF.powerColour(unit)
+    f.power:Paint(pr, pg, pb)
+    local pmax, pcur = NS.raw(UnitPowerMax, unit), NS.raw(UnitPower, unit)
+    if pmax ~= nil then pcall(f.power.SetMinMaxValues, f.power, 0, pmax) end
+    if pcur ~= nil then pcall(f.power.SetValue, f.power, pcur) end
+  end
+end
+function UF.onEvent(f, e, u)
+  if e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
+    local max, cur = NS.raw(UnitHealthMax, f.unit), NS.raw(UnitHealth, f.unit)
+    if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
+    if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
+    UF.healthText(f.htext, f.unit, NS.get("unitframes", "healthText"))
+  elseif e == "UNIT_POWER_UPDATE" or e == "UNIT_MAXPOWER" then
+    if f.power:IsShown() then
+      local pmax, pcur = NS.raw(UnitPowerMax, f.unit), NS.raw(UnitPower, f.unit)
+      if pmax ~= nil then pcall(f.power.SetMinMaxValues, f.power, 0, pmax) end
+      if pcur ~= nil then pcall(f.power.SetValue, f.power, pcur) end
+    end
+  else UF.update(f) end
+end
+function UF.updateAll() for _, f in pairs(UF.frames) do UF.update(f) end end
+
+-- ---------------------------------------------------------------- cast bars
+-- yours on its own (moved in move-frames mode), the target's under the target frame. Each runs per frame only while
+-- something is being cast.
+function UF.castBar(unit, id, parent)
+  local K = NS.kit
+  local C = K.C
+  local own = parent == nil
+  local f = CreateFrame("Frame", own and "BeautifulUI_CastBar" or nil, parent or UIParent)
+  f.unit = unit
+  K.dress(f, C.card, 0.92, C.edge, 4)
+  f.bar = NS.makeBar(f)
+  f.bar:SetPoint("TOPLEFT", 2, -2); f.bar:SetPoint("BOTTOMRIGHT", -2, 2)
+  f.icon = f:CreateTexture(nil, "ARTWORK")
+  f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  f.over = CreateFrame("Frame", nil, f); f.over:SetAllPoints(); f.over:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
+  f.spell = NS.unitText(f.over, own and 11 or 9)
+  f.spell:SetPoint("LEFT", f.bar, "LEFT", 6, 0)
+  f.time = NS.unitText(f.over, own and 11 or 9)
+  f.time:SetPoint("RIGHT", f.bar, "RIGHT", -6, 0); f.time:SetJustifyH("RIGHT")
+  f:Hide()
+  f.own, f.casting, f.fade, f.off, f.channel = own, false, false, false, false
+  if own then
+    f:SetSize(UF.CAST[1], UF.CAST[2])
+    f.icon:SetSize(UF.CAST[2], UF.CAST[2]); f.icon:SetPoint("RIGHT", f, "LEFT", -4, 0)
+    NS.scaleFrame(f)
+    NS.mover.add(f, id, L["Cast bar"], "unitframes", {shown = function() return NS.get("unitframes", "cast") end})
+  else
+    f:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", 0, -3); f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, -3)
+    f:SetHeight(12)
+    f.icon:Hide()
+  end
+  f:SetScript("OnEvent", function(self, e, u) UF.castEvent(self, e, u) end)
+  for _, e in ipairs({"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
+      "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP"}) do
+    if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, e, unit) else pcall(f.RegisterEvent, f, e) end
+  end
+  if unit == "target" then pcall(f.RegisterEvent, f, "PLAYER_TARGET_CHANGED") end
+  f:SetScript("OnUpdate", function(self, el) UF.castTick(self, el) end)
+  return f
+end
+function UF.castStart(f, channel)
+  local fn = channel and UnitChannelInfo or UnitCastingInfo
+  local name, text, tex, s, e = NS.V(fn, f.unit)
+  if not (name and s and e) then f:Hide(); return false end
+  f.start, f.stop, f.channel = s / 1000, e / 1000, channel
+  f.spell:SetText(text or name)
+  if tex then f.icon:SetTexture(tex) end
+  local c = NS.kit.C.line
+  f.bar:Paint(c[1], c[2], c[3])
+  f.bar:SetMinMaxValues(0, math.max(0.001, f.stop - f.start))
+  f.casting = true
+  f:SetAlpha(1)
+  f:Show()
+  return true
+end
+function UF.castEvent(f, e)
+  if e == "PLAYER_TARGET_CHANGED" then
+    if not UF.castStart(f, false) and not UF.castStart(f, true) then f.casting = false; f:Hide() end
+  elseif e == "UNIT_SPELLCAST_START" or e == "UNIT_SPELLCAST_DELAYED" then UF.castStart(f, false)
+  elseif e == "UNIT_SPELLCAST_CHANNEL_START" or e == "UNIT_SPELLCAST_CHANNEL_UPDATE" then UF.castStart(f, true)
+  elseif f.casting then
+    f.casting = false
+    if e == "UNIT_SPELLCAST_FAILED" or e == "UNIT_SPELLCAST_INTERRUPTED" then
+      f.bar:Paint(0.85, 0.25, 0.3)
+      f.spell:SetText(e == "UNIT_SPELLCAST_FAILED" and L["Failed"] or L["Interrupted"])
+    end
+    f.fade = 0.5
+  end
+end
+function UF.castTick(f, el)
+  if f.casting then
+    local now = (GetTime and GetTime()) or 0
+    local left = math.max(0, f.stop - now)
+    local done = (f.stop - f.start) - left
+    f.bar:SetValue(f.channel and left or done)
+    f.time:SetFormattedText("%.1f", left)
+    if left <= 0 then f.casting = false; f.fade = 0.3 end
+  elseif f.fade then
+    f.fade = f.fade - (el or 0.05)
+    f:SetAlpha(math.max(0, f.fade * 2))
+    if f.fade <= 0 then f.fade = false; f:Hide() end
+  end
+end
+
+-- ---------------------------------------------------------------- the module
+local function targetChanged()
+  for _, id in ipairs({"target", "tot"}) do local f = UF.frames[id]; if f and f:IsShown() then UF.update(f) end end
+end
+-- target of target has no events of its own: it's read a few times a second while it's on screen
+local function totTick()
+  local f = UF.frames.tot
+  if f and f:IsShown() then UF.update(f) end
+end
+function UF.setTot()
+  local f = UF.frames.tot
+  if not f then return end
+  NS.LK.safe("uf tot", function()
+    if NS.get("unitframes", "tot") then
+      if RegisterUnitWatch then RegisterUnitWatch(f) end
+    else
+      if UnregisterUnitWatch then UnregisterUnitWatch(f) end
+      f:Hide()
+    end
+  end)
+end
+function UF.setCast()
+  local on = NS.get("unitframes", "cast")
+  if on then for _, n in ipairs(UF.GAME_CAST) do NS.hideGame(n) end
+  else for _, n in ipairs(UF.GAME_CAST) do NS.giveBack(n) end end
+  if UF.cast then UF.cast.off = not on; if not on then UF.cast:Hide() end end
+  if UF.tcast then UF.tcast.off = not NS.get("unitframes", "targetCast"); if UF.tcast.off then UF.tcast:Hide() end end
+end
+NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
+  enable = function()
+    UF.make("player", "player", "Player")
+    UF.make("target", "target", "Target")
+    UF.make("targettarget", "tot", "Target of target")
+    UF.cast = UF.castBar("player", "castbar")
+    UF.tcast = UF.castBar("target", "targetcast", UF.frames.target)
+    local orig = UF.castStart
+    UF.castStart = function(f, ch) if f.off then f:Hide(); return false end return orig(f, ch) end
+    for _, n in ipairs(UF.GAME) do NS.hideGame(n) end
+    UF.setCast()
+    UF.setTot()
+    NS.on("PLAYER_TARGET_CHANGED", targetChanged)
+    NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
+    NS.on("PLAYER_ENTERING_WORLD", UF.updateAll)
+    NS.LK.tick("bui-tot", 0.25, totTick)
+    UF.on = true
+  end,
+  disable = function()
+    for _, n in ipairs(UF.GAME) do NS.giveBack(n) end
+    for _, n in ipairs(UF.GAME_CAST) do NS.giveBack(n) end
+    NS.LK.untick("bui-tot")
+  end,
+})
+NS.on("BUI_SET", function(mod, key)
+  if mod ~= "unitframes" or not UF.on then return end
+  if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" then
+    for _, f in pairs(UF.frames) do UF.layout(f) end
+  elseif key == "tot" then UF.setTot()
+  elseif key == "cast" or key == "targetCast" then UF.setCast()
+  else UF.updateAll() end
+end)

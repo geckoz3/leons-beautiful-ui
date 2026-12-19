@@ -1,0 +1,38 @@
+## Interface: 16001
+## Title: |cff8fb8ffLeon's Beautiful UI|r
+## Notes: A clean, modern UI for WoW: Forever: unit frames, minimap and info bar, with move-frames mode and profiles (/bui).
+## Author: geckoz3
+## Version: 1.0.0
+## SavedVariables: BeautifulUIDB, BeautifulUICheckDB
+## IconTexture: Interface\Icons\INV_Misc_Gem_Pearl_04
+## AddonCompartmentFunc: BeautifulUI_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: BeautifulUI_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: BeautifulUI_OnCompartmentLeave
+## X-Credits: Soft Slate look, fonts and corner shapes from Leon's Academy (same author), shared through LeonKit. Inter and Great Vibes fonts under the SIL Open Font License.
+
+LeonKit\LeonKit.lua
+LeonKit\Skin.lua
+LeonKit\Widgets.lua
+LeonKit\Window.lua
+Locale.lua
+Core.lua
+Settings.lua
+Profiles.lua
+Mover.lua
+Modules\UnitFrames.lua
+Modules\Minimap.lua
+Modules\InfoBar.lua
+Modules\Party.lua
+Modules\ActionBars.lua
+Modules\Raid.lua
+Modules\Tooltips.lua
+Modules\Chat.lua
+Modules\Nameplates.lua
+Modules\Skins.lua
+Modules\Bags.lua
+Modules\QuestTracker.lua
+Modules\Reminders.lua
+Modules\Cooldowns.lua
+Modules\DamageMeter.lua
+Options.lua
+SelfCheck.lua

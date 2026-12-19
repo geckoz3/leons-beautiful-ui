@@ -1,0 +1,127 @@
+-- Leon's Beautiful UI: the self-check. /bui selftest runs these checks in the game and saves the results in
+-- BeautifulUICheckDB (written to WTF\Account\<account>\SavedVariables\BeautifulUI.lua on Reload UI or logout);
+-- tools/read_selfcheck.py prints them. One check per module, each guarded with need() so a module that's off, or a
+-- client without a feature, is skipped rather than failed. The checks only read and open pages.
+local _, NS = ...
+NS = NS or {}
+local SC = NS.LK.selfCheck(NS, "BeautifulUICheckDB")
+local add, need = SC.add, SC.need
+
+add("api", "The client's unit, minimap and addon functions", function()
+  local want = {"UnitHealth", "UnitHealthMax", "UnitPower", "UnitPowerMax", "UnitPowerType", "UnitCastingInfo",
+    "UnitChannelInfo", "RegisterUnitWatch", "UnitClass", "UnitReaction", "GetInventoryItemDurability", "GetMoney"}
+  local miss = {}
+  for _, f in ipairs(want) do if not NS.LK.fn(f) then table.insert(miss, f) end end
+  if not (Minimap and Minimap.SetMaskTexture) then table.insert(miss, "Minimap:SetMaskTexture") end
+  if not (NS.api("AddOns", "GetNumAddOns") or NS.LK.fn("GetNumAddOns")) then table.insert(miss, "GetNumAddOns") end
+  local extra = string.format("hidden values: %s; UnitHealthPercent: %s; CurveConstants: %s",
+    rawget(_G, "issecretvalue") and "yes" or "no", NS.LK.fn("UnitHealthPercent") and "yes" or "no", rawget(_G, "CurveConstants") and "yes" or "no")
+  if #miss == 0 then return "pass", "all " .. (#want + 2) .. " there; " .. extra end
+  return "fail", "missing: " .. table.concat(miss, ", ") .. "; " .. extra
+end)
+add("files", "Fonts and corner pictures (new files need a full game restart)", function()
+  local SK = NS.skin
+  NS.makeKit()
+  local probe = UIParent:CreateTexture(nil, "BACKGROUND")
+  local missing = {}
+  for _, r in ipairs({4, 8, 12}) do
+    for _, e in ipairs({"", "e"}) do
+      if probe:SetTexture(SK.media .. "r" .. r .. e) == false then table.insert(missing, "r" .. r .. e) end
+    end
+  end
+  probe:Hide()
+  if SK.fontMissing then table.insert(missing, "fonts") end
+  if #missing > 0 then return "fail", "not found: " .. table.concat(missing, ", ") .. ". Restart the game (not just Reload UI) after installing." end
+  return "pass", "Inter, Great Vibes and the six corner pictures load"
+end)
+add("saved", "Saved data and profile", function()
+  local d = NS.DB()
+  local np, nc = 0, 0
+  for _ in pairs(d.profiles) do np = np + 1 end
+  for _ in pairs(d.chars) do nc = nc + 1 end
+  return "pass", string.format("schema %d; this character on \"%s\"; %d profiles, %d characters; new characters: %s", d.schema or 0, NS.profileName(), np, nc, d.newChars)
+end)
+add("budget", "Settings within their budgets", function()
+  local n, over = NS.countSettings(), {}
+  local total = 0
+  for g, c in pairs(n) do total = total + c; if c > (NS.BUDGET[g] or 0) then table.insert(over, g .. " " .. c .. "/" .. tostring(NS.BUDGET[g])) end end
+  if #over > 0 then return "fail", "over budget: " .. table.concat(over, ", ") end
+  return "pass", total .. " settings in all"
+end)
+add("modules", "Modules", function()
+  local parts, bad = {}, nil
+  for _, k in ipairs(NS.moduleOrder) do
+    local m = NS.modules[k]
+    if not m.since then
+      table.insert(parts, k .. " " .. m.state .. (m.besideOf and (" (" .. m.besideOf .. ")") or ""))
+      if m.state == "failed" then bad = (bad and bad .. "; " or "") .. k .. ": " .. tostring(m.err) end
+    end
+  end
+  if bad then return "fail", bad end
+  return "pass", table.concat(parts, ", ")
+end)
+add("beside", "Another UI addon running beside it", function()
+  local names = {}
+  for _, n in ipairs(NS.loadedAddons()) do
+    if n:sub(1, #NS.OTHER_PREFIX) == NS.OTHER_PREFIX then table.insert(names, n) end
+  end
+  need(#names > 0, "none loaded")
+  local off = {}
+  for _, k in ipairs(NS.moduleOrder) do if NS.modules[k].state == "beside" then table.insert(off, k) end end
+  return "pass", "loaded: " .. table.concat(names, ", ") .. "; ours off beside them: " .. (#off > 0 and table.concat(off, ", ") or "none")
+end)
+add("unitframes", "Player, target and target-of-target frames", function()
+  need(NS.uf and NS.uf.on, "unit frames are off")
+  local UF = NS.uf
+  local miss = {}
+  for _, id in ipairs({"player", "target", "tot"}) do
+    local f = UF.frames[id]
+    if not f then table.insert(miss, id)
+    elseif f.GetAttribute and f:GetAttribute("unit") == nil then table.insert(miss, id .. " (no unit: the secure template didn't take)") end
+  end
+  local hid = {}
+  for _, n in ipairs(UF.GAME) do if NS.taken[n] then table.insert(hid, n) end end
+  for _, n in ipairs(UF.GAME_CAST) do if NS.taken[n] then table.insert(hid, n) end end
+  if #miss > 0 then return "fail", "missing: " .. table.concat(miss, ", ") end
+  local hp = NS.raw(UnitHealth, "player")
+  return "pass", string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
+    #hid > 0 and table.concat(hid, ", ") or "none", hp == nil and "no" or (NS.issecret(hp) and "hidden" or "yes"), UF.sawHidden or 0)
+end)
+add("minimap", "Minimap", function()
+  need(NS.minimap and NS.minimap.on, "the minimap is off")
+  local MM = NS.minimap
+  local keep = {}
+  for _, k in ipairs(MM.KEEP) do if type(MM.find(k[1])) == "table" then table.insert(keep, type(k[1]) == "string" and k[1] or table.concat(k[1], ".")) end end
+  local parent = Minimap:GetParent()
+  if parent ~= MM.holder then return "fail", "the map isn't in Beautiful UI's card (another addon may have moved it)" end
+  return "pass", string.format("decorations hidden: %d; game buttons kept: %s; addon buttons gathered: %d",
+    MM.found or 0, #keep > 0 and table.concat(keep, ", ") or "none found", #MM.gathered)
+end)
+add("infobar", "Info bar", function()
+  need(NS.infobar and NS.infobar.on, "the info bar is off")
+  local IB = NS.infobar
+  local lo = IB.durability()
+  return "pass", string.format("launcher library: %s; launchers: %d (%d shown); lowest durability: %s",
+    IB.ldb() and "yes" or "no", #IB.icons, IB.iconsShown or 0, lo and (lo .. "%") or "nothing wears")
+end)
+add("mover", "Move-frames mode", function()
+  local MV = NS.mover
+  local noPos = {}
+  for _, e in ipairs(MV.list) do if not MV.locked(e) and not MV.posOf(e.id) then table.insert(noPos, e.id) end end
+  if #noPos > 0 then return "fail", "no place for: " .. table.concat(noPos, ", ") end
+  return "pass", #MV.list .. " frames can move; layout " .. tostring(NS.get("quick", "preset"))
+end)
+add("window", "The settings window and every page", function()
+  local UI = NS.ui
+  local ok, err = pcall(UI.build)
+  if not ok then return "fail", tostring(err) end
+  local bad = {}
+  for _, k in ipairs(UI.order) do if UI.pages[k].failed then table.insert(bad, k .. ": " .. UI.pages[k].failed) end end
+  if #bad > 0 then return "fail", table.concat(bad, "; ") end
+  return "pass", #UI.order .. " pages build"
+end)
+add("api-v1", "The public API for Leon's other addons", function()
+  local look = BeautifulUI.API.v1.GetLook("selfcheck")
+  if type(look) ~= "table" or not look.theme then return "fail", "GetLook gave nothing" end
+  return "pass", string.format("theme %s (%s), edges %s", look.theme, look.name, look.edges)
+end)
