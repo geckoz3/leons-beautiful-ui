@@ -39,7 +39,7 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - `addon/BeautifulUI/` load order (TOC): `LeonKit\*` (copied, never edited here), `Locale.lua` (`NS.L`), `Core.lua`
   (saved data and profiles, modules, `NS.hideGame`/`NS.giveBack`, scale, login, `/bui`, `BeautifulUI.API.v1`),
   `Settings.lua` (every setting, budgets, layouts), `Profiles.lua`, `Mover.lua` (move-frames mode), `Modules\*`
-  (UnitFrames, Minimap, InfoBar, Party, ActionBars, then the placeholders of later releases), `Options.lua` (the settings
+  (UnitFrames, Minimap, InfoBar, Party, ActionBars, Raid, then the placeholders of later releases), `Options.lua` (the settings
   window's pages, built from the settings list, the setup questions and the Share card), `SelfCheck.lua`.
 - **Show** (`NS.fader`, Core.lua): a part's Show choice fades its frames by alpha only (never Show/Hide), so it works in
   combat and faded frames stay clickable. A frame joins with `NS.fader.add(frame, get)`.
@@ -61,8 +61,10 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
   placeholder for a later release. Turning one on or off applies after Reload UI: an off module builds nothing and never
   touches the game's frame. Each frame a module draws calls `NS.scaleFrame` and `NS.mover.add`.
 - **Unit buttons** are built once (`NS.uf.button` in UnitFrames.lua) and read their size, power bar, level and health
-  text through their own functions (`f.dims`, `f.showPower`, `f.showLevel`, `f.hmode`), so party frames (and raid
-  frames later) reuse them with their own settings.
+  text through their own functions (`f.dims`, `f.showPower`, `f.showLevel`, `f.hmode`), so party and raid frames
+  reuse them with their own settings. Raid frames follow the party's health, range, debuff and Show choices.
+- **Switching profile** (`NS.profiles.use`) emits `BUI_SET` for every setting that differs, so a module's own BUI_SET
+  handler is all it needs to follow a switch (or a talent spec's profile, `PR.matchSpec`).
 
 ## Rules that bite
 

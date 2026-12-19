@@ -1,7 +1,8 @@
 -- Leon's Beautiful UI: profiles. A profile is a whole layout: every setting you changed and every frame you moved.
 -- Each character uses one; by default all of them share "Default". Profiles > New characters decides what a character
 -- you haven't played since installing starts on. From 1.2 a profile can be shared as a text string (PR.export,
--- PR.import, end of this file); a profile per talent spec comes in 1.3. Reset this profile can be undone; switching, making or deleting a profile clears Undo.
+-- PR.import); from 1.3 each talent spec can have its own profile (PR.specs, end of this file), and switching applies
+-- every setting it can at once. Reset this profile can be undone; switching, making or deleting a profile clears Undo.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
@@ -23,18 +24,46 @@ function PR.users(name)
   for _, c in pairs(NS.DB().chars) do if c.profile == name then n = n + 1 end end
   return n
 end
--- after a switch or a reset: frames move at once, the rest applies after Reload UI
+-- after Reset this profile: frames move at once, the rest applies after Reload UI
 local function changed()
   NS.reloadWanted = true
   if NS.mover then NS.mover.placeAll() end
   NS.applyScale()
   NS.emit("BUI_PROFILE", NS.profileName())
 end
+-- every setting's value in the profile in use (for applying a switch at once)
+local function snapshot()
+  local out = {}
+  for _, d in ipairs(NS.SETTINGS) do if not d.account then out[d.id] = NS.get(d.mod, d.key) end end
+  return out
+end
+-- after a switch: each setting that differs is applied at once (BUI_SET, as if you'd picked it), frames move, and
+-- only a setting that waits for a reload (theme, edges, font, a part on or off) asks for one
+local function switched(before)
+  NS.applying = true
+  for _, d in ipairs(NS.SETTINGS) do
+    if not d.account then
+      local v = NS.get(d.mod, d.key)
+      if v ~= before[d.id] and type(v) ~= "table" then
+        if d.reload then NS.reloadWanted = true
+        else
+          local ok, err = pcall(NS.emit, "BUI_SET", d.mod, d.key, v)
+          if not ok then NS.lastError = tostring(err) end
+        end
+      end
+    end
+  end
+  NS.applying = false
+  if NS.mover then NS.mover.placeAll() end
+  NS.applyScale()
+  NS.emit("BUI_PROFILE", NS.profileName())
+end
 function PR.use(name)
   if type(NS.DB().profiles[name]) ~= "table" then return false, L["No profile by that name."] end
+  local before = snapshot()
   NS.char().profile = name
   NS.undo.clear()
-  changed()
+  switched(before)
   return true
 end
 -- a new profile, a copy of the one in use, and this character switches to it
@@ -60,10 +89,14 @@ function PR.delete(name)
   if name == "Default" then return false, L["The Default profile can't be deleted."] end
   local d = NS.DB()
   if not d.profiles[name] then return false, L["No profile by that name."] end
-  for _, c in pairs(d.chars) do if c.profile == name then c.profile = "Default" end end
+  local before = snapshot()
+  for _, c in pairs(d.chars) do
+    if c.profile == name then c.profile = "Default" end
+    if type(c.specs) == "table" then for k, v in pairs(c.specs) do if v == name then c.specs[k] = nil end end end
+  end
   d.profiles[name] = nil
   NS.undo.clear()
-  changed()
+  switched(before)
   return true
 end
 
@@ -236,3 +269,64 @@ function PR.import(text)
   PR.use(name)
   return true, string.format(L["Imported as the profile %s (%d settings and places). Reload UI to see all of it."], name, n), name
 end
+
+-- ---------------------------------------------------------------- a profile per talent spec (1.3)
+-- Profiles > Talent specs: each of this character's specs can name a profile, and changing spec switches to it (at
+-- login too). Stored per character: chars[GUID].specs = {[spec key] = profile name}. A spec with no profile named
+-- leaves the profile alone. The modern client's specializations first; else the older two talent groups (dual spec).
+function PR.specs()
+  local out = {}
+  local n = NS.V(rawget(_G, "GetNumSpecializations"))
+  if type(n) == "number" and n > 0 then
+    local info = rawget(_G, "GetSpecializationInfo")
+    for i = 1, n do
+      local _, name = NS.V(info, i)
+      table.insert(out, {"spec" .. i, type(name) == "string" and name or string.format(L["Spec %d"], i)})
+    end
+    return out
+  end
+  local g = NS.V(rawget(_G, "GetNumTalentGroups"))
+  if type(g) == "number" and g > 1 then
+    for i = 1, g do table.insert(out, {"group" .. i, i == 1 and L["Main talents"] or L["Second talents"]}) end
+  end
+  return out
+end
+-- the spec in use, as a key from PR.specs, or nil when the client can't tell
+function PR.activeSpec()
+  local i = NS.V(rawget(_G, "GetSpecialization"))
+  if type(i) == "number" and i > 0 and (NS.V(rawget(_G, "GetNumSpecializations")) or 0) > 0 then return "spec" .. i end
+  local g = NS.V(rawget(_G, "GetActiveTalentGroup"))
+  if type(g) == "number" and g > 0 then return "group" .. g end
+  return nil
+end
+function PR.specName(key)
+  for _, s in ipairs(PR.specs()) do if s[1] == key then return s[2] end end
+  return tostring(key)
+end
+function PR.specProfile(key)
+  local c = NS.char()
+  return type(c.specs) == "table" and c.specs[key] or nil
+end
+-- name a profile for a spec (nil: don't switch for it); picking one for the spec in use switches at once
+function PR.setSpec(key, name)
+  local c = NS.char()
+  if type(c.specs) ~= "table" then c.specs = {} end
+  if name ~= nil and type(NS.DB().profiles[name]) ~= "table" then return false, L["No profile by that name."] end
+  c.specs[key] = name
+  if name and key == PR.activeSpec() then PR.matchSpec() end
+  return true
+end
+-- switch to the spec's profile if it names one; quiet at login (before the modules start)
+function PR.matchSpec(quiet)
+  local key = PR.activeSpec()
+  local want = key and PR.specProfile(key)
+  if not want or want == NS.profileName() then return false end
+  if type(NS.DB().profiles[want]) ~= "table" then NS.char().specs[key] = nil; return false end
+  if quiet then NS.char().profile = want; return true end
+  PR.use(want)
+  NS.say(string.format(L["Switched to the %s profile for %s."], want, PR.specName(key)))
+  return true
+end
+NS.on("PLAYER_SPECIALIZATION_CHANGED", function(u) if u == nil or u == "player" then PR.matchSpec() end end)
+NS.on("ACTIVE_TALENT_GROUP_CHANGED", function() PR.matchSpec() end)
+NS.on("PLAYER_ENTERING_WORLD", function() if NS.loaded then PR.matchSpec() end end)

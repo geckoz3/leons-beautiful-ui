@@ -80,9 +80,9 @@ check("LeonKit files load first in the TOC", FILES[:4] == ["LeonKit\\LeonKit.lua
 # ---------------------------------------------------------------- 2. login, pages, commands
 L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
-check("unit frames, party frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "actionbars", "minimap", "infobar")), states)
+check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (10 of them)", len(later) == 10, later)
+check("the later modules are placeholders (9 of them)", len(later) == 9, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -102,7 +102,7 @@ budget = dict(lua(L, "return NS.BUDGET", ns).items())
 over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) or 0)}
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
-check("about 135 settings at most in the finished suite: 1.2 has under 60", total < 60, total)
+check("about 135 settings at most in the finished suite", total <= 135, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -135,7 +135,10 @@ return o''', ns)
 used |= set(dyn.values())
 listed = set(lua(L, "local o = {}; for k in pairs(NS.L) do if type(k) == 'string' and k ~= 'GUIDE' then o[#o + 1] = k end end; return o", ns).values())
 missing = sorted(k for k in used if k not in listed and not k.isdigit())
-open(os.path.join(ROOT, ".missing_words"), "w", encoding="utf-8").write("\n".join(missing)) if os.environ.get("BUI_MISSING") else None
+if os.environ.get("BUI_MISSING"):
+    open(os.path.join(ROOT, ".missing_words"), "w", encoding="utf-8").write("\n".join(missing))
+    guide_words = set(lua(L, "local o = {}; for _, a in ipairs(NS.L.GUIDE) do o[#o+1] = a[1]; o[#o+1] = a[2]; for _, f in ipairs(a[3]) do o[#o+1] = f[1]; o[#o+1] = f[2] end end; return o", ns).values())
+    open(os.path.join(ROOT, ".unused_words"), "w", encoding="utf-8").write("\n".join(sorted(k for k in listed if k not in used and k not in guide_words)))
 check("every word the addon shows is in the text table (Locale.lua)", not missing, missing)
 guide = lua(L, "local n, big = 0, 0; for _, a in ipairs(NS.L.GUIDE) do n = n + 1; if #a[3] > 8 then big = big + 1 end end; return n, big", ns)
 check("the guide has its areas, at most 8 features each", guide[0] >= 8 and guide[1] == 0, guide)
@@ -220,7 +223,7 @@ check("party frames: secure buttons in one block; Mira at 75% (percent by defaul
 r = lua(L, "local P = NS.party; local o = {}; for i = 1, 4 do o[i] = __watched[P.frames['party' .. i]] == true end; return o[1] and o[2] and o[3] and o[4], __watched[P.frames.partyplayer] == nil, P.frames.partyplayer.shown", ns)
 check("each member shows with its unit; your own frame is off by default", r == (True, True, False), r)
 r = lua(L, "return __drivers[NS.party.holder]", ns)
-check("the block shows in a group and hides in a raid", r == "[group:raid] hide; [group] show; hide", r)
+check("the block shows in a group and hides in a raid (the raid frames take over)", r == "[group:raid] hide; [group] show; hide", r)
 r = lua(L, "return PartyFrame:GetParent() == NS.hidden, NS.taken.PartyMemberFrame1 == nil", ns)
 check("the game's party frame is hidden; ones this client lacks are skipped", r == (True, True), r)
 r = lua(L, "local P = NS.party; return P.frames.party1.lead.shown, P.frames.party2.lead.shown", ns)
@@ -498,6 +501,71 @@ check("the reader reads back strings with colons, lists, true and decimals", r =
 r = lua(L7, "NS.ui.open('profiles'); NS.options.export(); return NS.options.shareBox:GetText():sub(1, 5), NS.options.shareBox.box:HasFocus()", ns7)
 check("Copy this profile puts the string in the box, selected", r == ("BUI1:", True), r)
 check("no errors from setup or sharing", ns7.lastError is None, ns7.lastError)
+
+# ---------------------------------------------------------------- 20. 1.3: raid frames
+L8, ns8 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L8, """local R = NS.raid; local f = R.frames[1]
+return #R.frames, f:GetAttribute('unit'), f:GetAttribute('*type1'), f:GetParent() == R.holder, __watched[R.frames[40]] == true, __drivers[R.holder], CompactRaidFrameContainer:GetParent() == NS.hidden, CompactRaidFrameManager:GetParent() == UIParent""", ns8)
+check("raid frames: 40 secure buttons in one block, each shown with its member, the block only in a raid; the game's raid frames hidden, its raid tools kept", r == (40, "raid1", "target", True, True, "[group:raid] show; hide", True, True), r)
+r = lua(L8, "local R = NS.raid; return R.holder:GetWidth(), R.holder:GetHeight(), R.frames[1]:GetWidth()", ns8)
+check("medium: eight groups side by side, 748 by 206; each member 90 wide", r == (748, 206, 90), r)
+L8.execute("""__raid = {{'Leon', 2, 1}, {'Mira', 0, 2}, {'Tobin', 0, 1}}
+__units.raid1 = __units.player; __units.raid2 = __units.party1; __units.raid3 = __units.party2
+__auras.raid2 = __auras.party1; __range.raid1 = true; __range.raid2 = true; __range.raid3 = false""")
+r = lua(L8, """__fire('GROUP_ROSTER_UPDATE'); local F = NS.raid.frames
+return F[1].points[1][4], F[1].points[1][5], F[2].points[1][4], F[2].points[1][5], F[3].points[1][4], F[3].points[1][5]""", ns8)
+check("each member sits in their raid group's column, in roster order (Leon and Tobin in group 1, Mira in group 2)", r == (0, 0, 94, 0, 0, -42), r)
+r = lua(L8, "local F = NS.raid.frames; for i = 1, 3 do F[i]:Show() end; return F[1].name:GetText(), F[2].htext:GetText(), F[2].level.shown, F[1].name.points[1][1]", ns8)
+check("names at the top, health text from the party's choice (percent), no level", r == ("Leon", "75%", False, "TOPLEFT"), r)
+r = lua(L8, "local f = NS.raid.frames[2]; NS.uf.auraUpdate(f); local d = f.auraIcons[1]; local p = d.points[1]; return f.auraCount, p[1], p[2] == f.health, d:GetWidth()", ns8)
+check("debuffs inside the frame at the bottom left, small; no buffs on raid frames", r == (1, "BOTTOMLEFT", True, 15), r)
+r = lua(L8, "NS.raid.rangeTick(); local F = NS.raid.frames; return F[1]:GetAlpha(), F[3]:GetAlpha()", ns8)
+check("a raid member out of range fades (the party's Fade out of range)", r == (1, 0.45), r)
+r = lua(L8, "NS.set('party', 'healthText', 'none'); local a = NS.raid.frames[2].htext:GetText(); NS.set('party', 'healthText', 'percent'); return a", ns8)
+check("the party's Health text reaches the raid frames at once", r == "", r)
+r = lua(L8, "NS.set('raid', 'grow', 'rows'); local R = NS.raid; local w, h, x, y = R.holder:GetWidth(), R.holder:GetHeight(), R.frames[2].points[1][4], R.frames[2].points[1][5]; NS.set('raid', 'grow', 'columns'); return w, h, x, y", ns8)
+check("Groups: Stacked puts each group in a row (466 by 332), Mira in the second", r == (466, 332, 0, -42), r)
+r = lua(L8, "NS.set('raid', 'size', 'L'); local w = NS.raid.frames[1]:GetWidth(); NS.set('raid', 'size', 'M'); return w", ns8)
+check("large raid frames are 110 wide", r == 110, r)
+r = lua(L8, "__combat = true; __raid[2][3] = 3; __fire('GROUP_ROSTER_UPDATE'); local x = NS.raid.frames[2].points[1][4]; __combat = false; NS.LK.flush(); return x, NS.raid.frames[2].points[1][4]", ns8)
+check("a roster change in combat moves frames only when the fight ends", r == (94, 188), r)
+r = lua(L8, "NS.applyPreset('classic'); local p = NS.raid.holder.points[1]; NS.applyPreset('compact'); local s = NS.get('raid', 'size'); NS.applyPreset('centred'); return p[1], p[4], p[5], s, NS.mover.byId.raid ~= nil", ns8)
+check("layouts place the raid block (Classic: where the party sits) and Compact makes it small; it moves in move-frames mode", r == ("TOPLEFT", 24, -140, "S", True), r)
+check("no errors from the raid frames", ns8.lastError is None, ns8.lastError)
+L9, ns9 = boot(before="__addons = {'BeautifulUI', 'EllesmereUI', 'EllesmereUIRaidFrames'}")
+r = lua(L9, "return NS.modules.raid.state, CompactRaidFrameContainer:GetParent() == UIParent, BeautifulUI_Raid == nil", ns9)
+check("beside another UI addon's group frames: our raid frames stay off and the game's aren't touched", r == ("beside", True, True), r)
+
+# ---------------------------------------------------------------- 21. 1.3: a profile per talent spec
+r = lua(L8, "local s = NS.profiles.specs(); return #s, s[1][1], s[1][2], s[3][2], NS.profiles.activeSpec()", ns8)
+check("this character's three specs, Holy in use", r == (3, "spec1", "Holy", "Retribution", "spec1"), r)
+r = lua(L8, """NS.party.frames.party1:Show(); local PR = NS.profiles; PR.new('Tank'); NS.set('party', 'healthText', 'none'); PR.use('Default')
+local a = NS.party.frames.party1.htext:GetText(); NS.reloadWanted = false
+PR.use('Tank'); local b = NS.party.frames.party1.htext:GetText(); local rw = NS.reloadWanted; PR.use('Default')
+return a, b, rw""", ns8)
+check("switching profile applies its settings at once, with no reload when nothing needs one", r == ("75%", "", False), r)
+L8.execute("__msgs = {}")
+r = lua(L8, """local PR = NS.profiles; PR.setSpec('spec2', 'Tank'); local a = NS.profileName()
+__spec = 2; __fire('PLAYER_SPECIALIZATION_CHANGED', 'player'); local b = NS.profileName()
+__spec = 1; __fire('PLAYER_SPECIALIZATION_CHANGED', 'player'); return a, b, NS.profileName(), NS.char().specs.spec2""", ns8)
+check("naming a profile for Protection: changing to it switches profile; back to Holy (no profile named) leaves it", r == ("Default", "Tank", "Tank", "Tank"), r)
+check("and says so in chat", "Tank profile for Protection" in chat(L8), chat(L8)[-200:])
+r = lua(L8, "local PR = NS.profiles; PR.setSpec('spec1', 'Default'); local a = NS.profileName(); PR.setSpec('spec1', nil); return a, NS.char().specs.spec1", ns8)
+check("naming one for the spec in use switches at once; Don't switch clears it", r == ("Default", None), r)
+r = lua(L8, "NS.ui.open('profiles'); local d = NS.options.specDrops; return #d, d[2].opts[1][2], d[2].t:GetText()", ns8)
+check("Profiles > Talent specs: a menu per spec, Don't switch first, Protection showing Tank", r == (3, "Don't switch", "Tank"), r)
+r = lua(L8, "NS.profiles.use('Tank'); NS.profiles.delete('Tank'); return NS.char().specs.spec2, NS.profileName()", ns8)
+check("deleting a profile takes it off the specs too", r == (None, "Default"), r)
+check("no errors from talent specs", ns8.lastError is None, ns8.lastError)
+L10, ns10 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {}, pos = {}}, Heals = {mods = {party = {healthText = 'value'}}, pos = {}}}, chars = {['Player-1-0000AAAA'] = {profile = 'Default', specs = {spec2 = 'Heals'}}}}", before="__spec = 2")
+r = lua(L10, "return NS.profileName(), NS.party.frames.party1.hmode()", ns10)
+check("at login the spec's profile takes over before anything is built", r == ("Heals", "value"), r)
+L11, ns11 = boot(before="GetNumSpecializations = nil; GetSpecialization = nil; function GetNumTalentGroups() return 2 end; function GetActiveTalentGroup() return 2 end")
+r = lua(L11, "local s = NS.profiles.specs(); return #s, s[1][2], s[2][2], NS.profiles.activeSpec()", ns11)
+check("an older client's two talent groups count as two specs", r == (2, "Main talents", "Second talents", "group2"), r)
+L12, ns12 = boot(before="GetNumSpecializations = nil; GetSpecialization = nil")
+r = lua(L12, "NS.ui.open('profiles'); return #NS.profiles.specs(), NS.profiles.activeSpec(), #NS.options.specDrops, NS.lastError", ns12)
+check("one set of talents: nothing to switch, and the page says so", r == (0, None, 0, None), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

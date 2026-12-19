@@ -97,21 +97,30 @@ opt({mod = "party", key = "grow", kind = "choice", default = "down", card = "Par
 opt({mod = "party", key = "player", kind = "toggle", default = false, card = "Party", label = "Include yourself",
   tip = "Your own frame first in the block, while you're in a group."})
 opt({mod = "party", key = "hideInRaid", kind = "toggle", default = true, card = "Party", label = "Hide in a raid", more = true,
-  tip = "The party block hides while you're in a raid. Off: it shows your own raid group."})
+  tip = "The party block hides while you're in a raid, where the raid frames show everyone. Off: it shows your own raid group too."})
 opt({mod = "party", key = "healthText", kind = "choice", default = "percent", card = "Health and range", label = "Health text",
-  tip = "What each member's health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
+  tip = "What each party and raid member's health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
 opt({mod = "party", key = "power", kind = "toggle", default = true, card = "Health and range", label = "Power bars",
-  tip = "A thin mana, rage or energy bar under each member's health."})
+  tip = "A thin mana, rage or energy bar under each party and raid member's health."})
 opt({mod = "party", key = "range", kind = "toggle", default = true, card = "Health and range", label = "Fade out of range",
-  tip = "Members too far away for your spells fade."})
+  tip = "Party and raid members too far away for your spells fade."})
 opt({mod = "party", key = "debuffs", kind = "choice", default = "all", card = "Buffs and debuffs", label = "Debuffs",
-  tip = "Up to three debuffs beside each member, edged in their kind's colour (magic, curse, poison, disease).",
+  tip = "Up to three debuffs beside each party member (two inside each raid frame), edged in their kind's colour (magic, curse, poison, disease).",
   choices = {{"all", "All"}, {"dispel", "You can remove", "Only the ones your spells can take off."}, {"none", "None"}}})
 opt({mod = "party", key = "buffs", kind = "choice", default = "mine", card = "Buffs and debuffs", label = "Buffs",
-  tip = "Up to three buffs after the debuffs, smaller.",
+  tip = "Up to three buffs after a party member's debuffs, smaller. Raid frames leave buffs off.",
   choices = {{"mine", "Yours", "Only buffs you cast on them."}, {"all", "All"}, {"none", "None"}}})
 opt({mod = "party", key = "show", kind = "choice", default = "always", card = "Party", label = "Show", choices = SHOW, more = true,
-  tip = "When the party block shows while you're in a group."})
+  tip = "When the party and raid frames show while you're in a group."})
+
+-- ---------------------------------------------------------------- Raid frames (1.3): health, range, debuffs and Show follow the party's
+opt({mod = "raid", key = "enabled", kind = "toggle", default = true, card = "Raid", label = "Raid frames", reload = true,
+  tip = "Beautiful UI's raid frames in place of the game's: one block of up to eight groups you move as one in move-frames mode."})
+opt({mod = "raid", key = "size", kind = "choice", default = "M", card = "Raid", label = "Size", choices = SIZES,
+  tip = "Small, medium or large, for every raid member."})
+opt({mod = "raid", key = "grow", kind = "choice", default = "columns", card = "Raid", label = "Groups",
+  tip = "Each raid group in a column of its own, side by side, or each in a row, one under another.",
+  choices = {{"columns", "Side by side"}, {"rows", "Stacked"}}})
 
 -- ---------------------------------------------------------------- Action bars
 opt({mod = "actionbars", key = "enabled", kind = "toggle", default = true, card = "Action bars", label = "Action bars", reload = true,
@@ -232,17 +241,17 @@ end
 -- Each layout places every frame (point, relative point, x, y in the screen's own units at scale 100%) and picks the
 -- sizes. Picking one in Quick > Layout (or /bui preset) moves everything there; your own moves are saved per profile.
 NS.PRESETS = {
-  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M"}, pos = {
+  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
-    focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80},
+    focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
     castbar = {"CENTER", "CENTER", 0, -270}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M"}, pos = {
+  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
-    focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140},
+    focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
     castbar = {"BOTTOM", "BOTTOM", 0, 190}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
-  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S"}, pos = {
+  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
-    focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40},
+    focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
     castbar = {"CENTER", "CENTER", 0, -222}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
@@ -269,6 +278,7 @@ function NS.applyPreset(key)
   NS.set("minimap", "size", p.sizes.minimap)
   NS.set("party", "size", p.sizes.party)
   if p.sizes.bars then NS.set("actionbars", "size", p.sizes.bars) end
+  if p.sizes.raid then NS.set("raid", "size", p.sizes.raid) end
   NS.undo.finish()
   if NS.mover then NS.mover.placeAll() end
   NS.emit("BUI_PRESET", key)

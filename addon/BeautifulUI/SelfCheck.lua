@@ -121,6 +121,32 @@ add("auras", "Buffs and debuffs on party frames", function()
   return "pass", string.format("C_UnitAuras.GetAuraDataByIndex: %s; UnitAura: %s; GetAuraDuration: %s; duration swipe: %s; party1 shows %d",
     modern, old, dur, swipe, n)
 end)
+add("raid", "Raid frames", function()
+  need(NS.raid and NS.raid.on, "raid frames are off")
+  local R = NS.raid
+  local bad = 0
+  for _, f in ipairs(R.frames) do if f.GetAttribute and f:GetAttribute("unit") == nil then bad = bad + 1 end end
+  if #R.frames ~= R.MAX or bad > 0 then return "fail", string.format("%d of %d buttons, %d without a unit (the secure template didn't take)", #R.frames, R.MAX, bad) end
+  local hid, found = {}, {}
+  for _, n in ipairs(R.GAME) do
+    if rawget(_G, n) then table.insert(found, n) end
+    if NS.taken[n] then table.insert(hid, n) end
+  end
+  local placed = 0
+  if NS.LK.fn("GetRaidRosterInfo") then for i = 1, R.MAX do if NS.V(GetRaidRosterInfo, i) then placed = placed + 1 end end end
+  return "pass", string.format("game raid frames found: %s; hidden: %s; GetRaidRosterInfo: %s; members in the roster now: %d",
+    #found > 0 and table.concat(found, ", ") or "none", #hid > 0 and table.concat(hid, ", ") or "none",
+    NS.LK.fn("GetRaidRosterInfo") and "yes" or "no", placed)
+end)
+add("specs", "Talent specs for Profiles > Talent specs", function()
+  local PR = NS.profiles
+  local specs = PR.specs()
+  local names = {}
+  for _, sp in ipairs(specs) do table.insert(names, sp[1] .. " " .. sp[2] .. (PR.specProfile(sp[1]) and (" -> " .. PR.specProfile(sp[1])) or "")) end
+  local how = NS.LK.fn("GetNumSpecializations") and "specializations" or (NS.LK.fn("GetNumTalentGroups") and "talent groups" or "neither")
+  need(#specs > 0, "one set of talents on this character (calls: " .. how .. ")")
+  return "pass", string.format("calls: %s; specs: %s; in use: %s", how, table.concat(names, ", "), tostring(PR.activeSpec()))
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

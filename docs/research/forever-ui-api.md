@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
-WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0,
-1.1 and 1.2 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
+to 1.3 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -33,5 +33,8 @@ that settles one.
 | 24 | A button's keybind text is rewritten by its `UpdateHotkeys` method (modern) or `ActionButton_UpdateHotkeys` / `PetActionButton_SetHotkeys` (older); we shorten it after | Action bars | Assumed (check `actionbars` says which hook took) |
 | 25 | `RegisterStateDriver(bar, "visibility", "[pet] show; hide")` shows the pet bar only with a pet; a modern client's bars call `UpdateGridLayout` when they lay their buttons out again (hooked to put ours back) | Action bars | Assumed |
 | 26 | `MouseIsOver(frame)` and `UnitAffectingCombat("player")` for Show; `SetAlpha` on secure frames works in combat | Show (1.2) | Assumed |
+| 27 | `raid1`-`raid40` secure unit buttons with `RegisterUnitWatch` show raid members; `GetRaidRosterInfo(i)` gives the subgroup third; `RegisterStateDriver(holder, "visibility", "[group:raid] show; hide")` | Raid frames (1.3) | Assumed (check `raid` counts members in the roster) |
+| 28 | The game's raid frames are `CompactRaidFrameContainer` (hidden); `CompactRaidFrameManager` (raid tools) is left alone | Raid frames | Unknown: check `raid` lists the ones found |
+| 29 | Talent specs: `GetNumSpecializations` / `GetSpecialization` / `GetSpecializationInfo` (modern), else `GetNumTalentGroups` / `GetActiveTalentGroup` (dual spec); `PLAYER_SPECIALIZATION_CHANGED` or `ACTIVE_TALENT_GROUP_CHANGED` fire on a change | Profiles > Talent specs (1.3) | **Unknown**: check `specs` says which calls this client has |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

@@ -1,5 +1,6 @@
 -- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
--- on), Look, Unit frames, Party frames, Action bars, Minimap and info bar, Profiles (with sharing), Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
+-- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Profiles (with talent specs and sharing),
+-- Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
 local _, NS = ...
@@ -40,14 +41,16 @@ O.NOTES = {
   ["Look"] = "Shared by every part of Beautiful UI.",
   ["Frames"] = "Your player, target, target-of-target, focus and pet frames.",
   ["Party"] = "Your group's frames: one block you move as one in move-frames mode.",
-  ["Health and range"] = "What each member's bars show.",
+  ["Health and range"] = "What each party and raid member's bars show.",
+  ["Raid"] = "Your raid's frames, group by group: one block you move as one in move-frames mode.",
+  ["Talent specs"] = "A profile for each talent spec: changing spec switches to it.",
   ["Bars"] = "Health, power and cast bars.",
   ["Minimap"] = "The map in the top right corner.",
   ["Info bar"] = "Time, gold, durability and your addons' buttons.",
   ["Profiles"] = "A profile is a whole layout: your settings and where your frames sit.",
   ["Move frames"] = "Drag frames where you want them. Your moves are saved in the profile.",
   ["Setup"] = "Three questions, and Beautiful UI picks a layout for you. You can change anything afterwards.",
-  ["Buffs and debuffs"] = "Beside each member, or under them when the block runs across.",
+  ["Buffs and debuffs"] = "Beside each party member, or under them when the block runs across; raid frames show debuffs inside.",
   ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
   ["Buttons"] = "What each button shows, and when the bars show.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
@@ -329,9 +332,10 @@ UI.addPage("unitframes", L["Unit frames"], function(pf, K)
     {"Bars", defsOf("unitframes", "Bars")},
   })
 end, function() drawStates() end)
-UI.addPage("party", L["Party frames"], function(pf, K)
+UI.addPage("party", L["Party and raid"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Party", defsOf("party", "Party"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"party"}) end},
+    {"Raid", defsOf("raid", "Raid"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"raid"}) end},
     {"Health and range", defsOf("party", "Health and range")},
     {"Buffs and debuffs", defsOf("party", "Buffs and debuffs")},
   })
@@ -388,6 +392,25 @@ UI.addPage("profiles", L["Profiles"], function(pf, K)
       b:SetScript("OnClick", function() NS.mover.unlock() end)
       return y - 36
     end},
+    {"Talent specs", nil, build = function(c, K2, y, w)
+      O.specDrops = {}
+      local specs = PR.specs()
+      if #specs == 0 then
+        local t = K2.text(c, 11, C.mute); t:SetPoint("TOPLEFT", 14, y); t:SetWidth(w); t:SetWordWrap(true)
+        t:SetText(L["This character has one set of talents, so there's nothing to switch."])
+        return y - 34
+      end
+      for _, sp in ipairs(specs) do
+        local key = sp[1]
+        local l = K2.label(c, sp[2]); l:SetPoint("TOPLEFT", 14, y); y = y - 16
+        local dd = K2.dropdown(c, 220, {}, function() return PR.specProfile(key) or "" end,
+          function(v) PR.setSpec(key, v ~= "" and v or nil); O.drawProfiles() end)
+        dd:SetPoint("TOPLEFT", 14, y)
+        table.insert(O.specDrops, dd)
+        y = y - 32
+      end
+      return y - 4
+    end},
     {"Share", nil, build = function(c, K2, y, w)
       O.shareBox = K2.edit(c, w, nil)
       O.shareBox.box:SetMaxLetters(0)
@@ -430,8 +453,11 @@ UI.addPage("profiles", L["Profiles"], function(pf, K)
     end
     O.profDrop.opts = opts
     O.profDrop:Sync()
+    local specOpts = {{"", L["Don't switch"]}}
+    for _, o in ipairs(opts) do table.insert(specOpts, {o[1], o[2]}) end
+    for _, dd in ipairs(O.specDrops or {}) do dd.opts = specOpts; dd:Sync() end
     O.delBtn:SetUsable(NS.profileName() ~= "Default", L["The Default profile can't be deleted."])
-    O.profNote:SetText(msg or string.format(L["%d profiles. Switching moves your frames at once; the rest applies after Reload UI."], #opts))
+    O.profNote:SetText(msg or string.format(L["%d profiles. Switching applies at once; a new theme, edges, font or a part turned on or off waits for Reload UI."], #opts))
     UI.status()
   end
   O.drawProfiles()

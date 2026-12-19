@@ -305,6 +305,8 @@ end)
 NS.on("PLAYER_LOGIN", function()
   if not NS.loaded then NS.DB(); NS.loaded = true end
   NS.char()
+  -- a profile named for the talent spec in use takes over before anything is built (Profiles > Talent specs)
+  if NS.profiles and NS.profiles.matchSpec then pcall(NS.profiles.matchSpec, true) end
   NS.makeKit()
   NS.startModules()
   if NS.mover then NS.mover.placeAll() end
@@ -333,7 +335,7 @@ NS.HELP = {
   {"reset", "put the settings window back in the middle"},
 }
 local PAGES = {quick = "quick", look = "look", profiles = "profiles", guide = "guide", unitframes = "unitframes",
-  frames = "unitframes", party = "party", minimap = "minimap", map = "minimap", info = "minimap", bars = "actionbars",
+  frames = "unitframes", party = "party", raid = "party", minimap = "minimap", map = "minimap", info = "minimap", bars = "actionbars",
   actionbars = "actionbars", setup = "quick"}
 function NS.slash(msg)
   msg = tostring(msg or "")

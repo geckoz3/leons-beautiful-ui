@@ -261,3 +261,15 @@ gameBar("PetActionBar", "PetActionButton", 10)
 function MultiBarBottomLeft:UpdateGridLayout()
   for i = 1, 12 do local b = _G["MultiBarBottomLeftButton" .. i]; b:ClearAllPoints(); b:SetPoint("LEFT", self, "LEFT", (i - 1) * 50, 0) end
 end
+
+-- ---------------------------------------------------------------- 1.3: the raid roster, the game's raid frames, talent specs
+-- __raid[i] = {name, rank, subgroup}: empty (not in a raid) until a test fills it
+__raid = {}
+function GetRaidRosterInfo(i) local r = __raid[i]; if r then return r[1], r[2], r[3] end end
+CompactRaidFrameContainer = CreateFrame("Frame", "CompactRaidFrameContainer", UIParent)
+CompactRaidFrameManager = CreateFrame("Frame", "CompactRaidFrameManager", UIParent)
+-- three specs, Holy in use
+__spec = 1
+function GetNumSpecializations() return 3 end
+function GetSpecialization() return __spec end
+function GetSpecializationInfo(i) return 64 + i, ({"Holy", "Protection", "Retribution"})[i] end
