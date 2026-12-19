@@ -3,6 +3,19 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.36.0 (2026-12-19)
+
+The small things: board 12, the last of the redesign's round 2. Reload UI is enough.
+
+- **Cursor ring** (new, Off by default, Reminders page): a ring in your theme's colour round the pointer, In combat
+  or Always. With Show global cooldown (on) it fills as your global cooldown runs.
+- **Game windows > Friends** (new, on): the friends list gets the slate card, and each friend's name is in their
+  class colour with a dot: green online, yellow away, red busy. The game's list and buttons work as before.
+- **Raid tools bar** (new, on, Party and raid page): while you lead or assist a group, a bar with the eight raid
+  markers (click: on your target; right-click: off it), Ready check, Pull in 10 and Clear marks. Pull in 10 uses the
+  game's own countdown where it has one, otherwise counts down in group chat (10, then 5 to 1, Pull!); click again to
+  cancel. Move it in move-frames mode.
+
 ## 1.35.0 (2026-12-19)
 
 Your colours, your progress, your pet: board 11 of the redesign (round 2). Reload UI is enough.

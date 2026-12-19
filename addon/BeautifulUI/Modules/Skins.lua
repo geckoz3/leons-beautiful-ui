@@ -19,6 +19,8 @@ S.WINDOWS = {
   {key = "mail", names = {"MailFrame", "OpenMailFrame"}},
   {key = "merchant", names = {"MerchantFrame"}},
   {key = "menu", names = {"GameMenuFrame"}},
+  -- (1.36) the friends list: the window, and each friend's name in their class colour with a status dot
+  {key = "friends", names = {"FriendsFrame"}},
 }
 -- the art a window draws its frame with: fields on the window (modern frames) and on its inset panels
 S.ART = {"NineSlice", "Bg", "Background", "TopTileStreaks", "Border", "BorderFrame", "Header"}
@@ -286,10 +288,53 @@ function S.apply(wkey)
 end
 function S.windowOf(key) for _, w in ipairs(S.WINDOWS) do if w.key == key then return w end end end
 
+-- (1.36) a friend's row: the name in their class colour and a dot for their status (green online, yellow away, red
+-- busy). Post-hooked after the game fills the row; the game's list, its buttons and clicks stay the game's.
+S.STATUS = {online = {0.35, 0.85, 0.4}, afk = {0.95, 0.8, 0.3}, dnd = {0.95, 0.3, 0.25}}
+function S.classToken(name)
+  if type(name) ~= "string" then return nil end
+  for _, t in ipairs({rawget(_G, "LOCALIZED_CLASS_NAMES_MALE"), rawget(_G, "LOCALIZED_CLASS_NAMES_FEMALE")}) do
+    if type(t) == "table" then for token, n in pairs(t) do if n == name then return token end end end
+  end
+  return string.upper(name)
+end
+function S.friendRow(button)
+  if not (S.on and NS.get("skins", "friends")) or type(button) ~= "table" then return end
+  local id = rawget(button, "id")
+  if rawget(button, "buttonType") ~= nil and rawget(button, "buttonType") ~= rawget(_G, "FRIENDS_BUTTON_TYPE_WOW") then return end
+  local get = NS.api("FriendList", "GetFriendInfoByIndex")
+  local info = get and type(id) == "number" and NS.V(get, id)
+  if type(info) ~= "table" then return end
+  local name = rawget(button, "name")
+  local cc = rawget(_G, "RAID_CLASS_COLORS")
+  local token = S.classToken(info.className)
+  local c = info.connected and cc and token and cc[token]
+  if c and type(name) == "table" and name.SetTextColor then name:SetTextColor(c.r, c.g, c.b) end
+  -- our dot lives in a field of our own on the game's button (read with rawget: never one of the game's)
+  local dot = rawget(button, "buiDot")
+  if type(dot) ~= "table" then
+    dot = button:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(6, 6)
+    if type(name) == "table" then dot:SetPoint("RIGHT", name, "LEFT", -3, 0) else dot:SetPoint("LEFT", 2, 0) end
+    button.buiDot = dot
+  end
+  local st = not info.connected and nil or (info.dnd and S.STATUS.dnd) or (info.afk and S.STATUS.afk) or S.STATUS.online
+  if st then dot:SetColorTexture(st[1], st[2], st[3], 1); dot:Show() else dot:Hide() end
+end
+function S.hookFriends()
+  if S.friendsHooked then return end
+  local fn = rawget(_G, "FriendsFrame_UpdateFriendButton")
+  if fn and hooksecurefunc then
+    hooksecurefunc("FriendsFrame_UpdateFriendButton", function(button) S.friendRow(button) end)
+    S.friendsHooked = true
+  end
+end
+
 NS.module("skins", {name = "Game windows", order = 10, other = {"Skin", "Blizzard"},
   enable = function()
     S.on = true
     S.tryAll()
+    S.hookFriends()
     NS.on("ADDON_LOADED", function(name)
       if not S.on then return end
       for _, w in ipairs(S.WINDOWS) do
