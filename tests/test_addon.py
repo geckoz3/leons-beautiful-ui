@@ -1142,6 +1142,10 @@ return a[1], a[2], a[3], a[4], a[5], a[6], CharacterHeadSlotFrame:GetAlpha(), Ch
 check("(1.26) the character window: the slots' gold frames, the model's backdrop, the portrait and the tabs' art fade; slots and tabs get slate; off gives it all back",
       r == (0, 0, 0, 0, True, True, 1, False, None), r)
 
+# ---------------------------------------------------------------- 36. 1.26.1: the quest card's own title row
+r = lua(L8, """local c = NS.quests.card; return c.points[1][5], c.title:GetText(), c.count.points[1][5]""", ns8)
+check("(1.26.1) the quest card has a title row of its own above the game's header (Quests at the left, the count at the right)", r == (28, "Quests", -8), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
