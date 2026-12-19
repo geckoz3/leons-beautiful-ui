@@ -37,7 +37,23 @@ function Q.dress(f)
   K.dress(card, K.C.card, 0.82, K.C.edge, 8)
   card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   Q.card = card
+  -- (1.18) how many quests you have of the most you can hold, at the card's top right
+  card.count = NS.unitText(card, 11)
+  local m = K.C.mute; card.count:SetTextColor(m[1], m[2], m[3])
+  card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -9); card.count:SetJustifyH("RIGHT")
+  Q.count()
   Q.cardShow()
+end
+function Q.count()
+  local c = Q.card and Q.card.count
+  if not c then return end
+  local QL = rawget(_G, "C_QuestLog")
+  local n, max
+  if QL and QL.GetNumQuestLogEntries then local _, q = NS.V(QL.GetNumQuestLogEntries); n = q end
+  if n == nil and rawget(_G, "GetNumQuestLogEntries") then local _, q = NS.V(GetNumQuestLogEntries); n = q end
+  if QL and QL.GetMaxNumQuestsCanAccept then max = NS.V(QL.GetMaxNumQuestsCanAccept) end
+  if max == nil then max = rawget(_G, "MAX_QUESTLOG_QUESTS") end
+  if type(n) == "number" and type(max) == "number" then c:SetText(n .. "/" .. max) else c:SetText("") end
 end
 function Q.cardShow() if Q.card then Q.card:SetShown(NS.get("questtracker", "card") and true or false) end end
 -- at our spot (Where: Its own spot); the game's own place otherwise
@@ -76,6 +92,7 @@ NS.module("questtracker", {name = "Quest tracker", order = 12, other = {"Quest",
       real = function() return {Q.frame} end})
     hooksecurefunc(f, "SetPoint", function() if not Q.placing then Q.place() end end)
     Q.place()
+    NS.on("QUEST_LOG_UPDATE", Q.count)
     NS.on("PLAYER_REGEN_DISABLED", function() Q.fight(true) end)
     NS.on("PLAYER_REGEN_ENABLED", function() Q.fight(false) end)
   end,

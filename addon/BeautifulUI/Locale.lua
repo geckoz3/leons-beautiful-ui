@@ -666,7 +666,7 @@ T.GUIDE = {
     {"Later windows", "The spellbook and talents can load only when first opened: they get the look then."},
   }},
   {"Quest tracker", "The game's list of quests you follow, in Beautiful UI's look (Windows and quests page, /bui quests).", {
-    {"Look", "A slate card behind the tracker; its own background fades. Card behind it turns the card off."},
+    {"Look", "A slate card behind the tracker, with how many quests you have of the most you can hold (37/40) at its top right; its own background fades. Card behind it turns the card off."},
     {"Where", "At its own spot under the minimap, which moves in move-frames mode, or where the game puts it."},
     {"In a fight", "Fade (the default) makes it faint until the fight ends; Hide hides it; Show leaves it."},
     {"The game's tracker", "Its quests, objectives, clicks and collapse button work as before."},
