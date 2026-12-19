@@ -1,0 +1,194 @@
+-- Leon's Beautiful UI: every setting, declared once. The settings pages (Options.lua) and the click-to-edit cards in
+-- move-frames mode (Mover.lua) are built from this list, and the offline tests count it: each module has a settings
+-- budget (NS.BUDGET), and a module over its budget fails the tests. Adding a setting means removing one or raising
+-- the budget on purpose.
+-- A setting: {mod, key, kind, default, label, tip, card, choices = {{value, label, tip}}, lo, hi, step, fmt,
+--   more = true (behind the card's More), reload = true (applies after Reload UI), account = true (saved for the
+--   whole account, not per profile)}
+-- kinds: toggle, choice (buttons for up to 4, a dropdown for more), slider, theme, picture
+local _, NS = ...
+NS = NS or {}
+local L = NS.L
+
+NS.SETTINGS, NS.SETTING = {}, {}
+-- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
+NS.BUDGET = {quick = 10, unitframes = 20, minimap = 10, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
+  chat = 6, bags = 8, skins = 25}
+NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
+  questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
+function NS.groupOf(mod) return NS.GROUP[mod] or mod end
+local SIZES = {{"S", "Small"}, {"M", "Medium"}, {"L", "Large"}}
+local function opt(def)
+  def.id = def.mod .. "." .. def.key
+  table.insert(NS.SETTINGS, def)
+  NS.SETTING[def.id] = def
+  return def
+end
+NS.opt = opt
+
+-- ---------------------------------------------------------------- Quick and Look
+opt({mod = "quick", key = "preset", kind = "choice", default = "centred", card = "Layout", label = "Layout",
+  tip = "Where your frames sit. Picking one moves every frame to that layout's place and size; move-frames mode fine-tunes it.",
+  choices = {{"centred", "Centred", "Player and target under your character, where your eyes are in a fight."},
+    {"classic", "Classic", "Player and target at the top left, like the game's own frames."},
+    {"compact", "Compact", "Small frames close together under your character."}},
+  apply = function(v) NS.applyPreset(v) end})
+opt({mod = "quick", key = "scale", kind = "slider", default = 1, lo = 0.7, hi = 1.4, step = 0.05, card = "Layout", label = "Scale",
+  tip = "The size of every frame Beautiful UI draws. The game's own UI scale stays as it is.",
+  fmt = function(v) return math.floor(v * 100 + 0.5) .. "%" end})
+opt({mod = "look", key = "theme", kind = "theme", default = "class", card = "Look", label = "Theme", reload = true,
+  tip = "The colour through every frame and window. Your class: the class you log in on."})
+opt({mod = "look", key = "artPick", kind = "picture", default = nil, card = "Look", label = "Picture behind the settings window",
+  tip = "One of the theme's loading screens from the game, behind the settings window."})
+opt({mod = "look", key = "artLevel", kind = "choice", default = 2, card = "Look", label = "Game art",
+  tip = "How strongly the picture shows behind the settings window.",
+  choices = {{0, "Off"}, {1, "Soft"}, {2, "Medium"}, {3, "Strong"}}})
+opt({mod = "look", key = "edges", kind = "choice", default = "round", card = "Look", label = "Edges", reload = true,
+  tip = "Rounded corners (the Soft Slate look) or square corners with 1px outlines, everywhere.",
+  choices = {{"round", "Rounded"}, {"square", "Square"}}})
+opt({mod = "look", key = "font", kind = "choice", default = "inter", card = "Look", label = "Font", reload = true,
+  tip = "The font on your frames and the info bar.", choices = {{"inter", "Inter"}, {"game", "Game font"}}})
+opt({mod = "look", key = "bars", kind = "choice", default = "smooth", card = "Look", label = "Bars", reload = true,
+  tip = "Health, power and cast bars: a soft shine from top to bottom, or one flat colour.",
+  choices = {{"smooth", "Smooth"}, {"flat", "Flat"}}})
+
+-- ---------------------------------------------------------------- Unit frames
+opt({mod = "unitframes", key = "enabled", kind = "toggle", default = true, card = "Frames", label = "Player and target frames", reload = true,
+  tip = "Beautiful UI's player, target and target-of-target frames in place of the game's."})
+opt({mod = "unitframes", key = "playerSize", kind = "choice", default = "M", card = "Frames", label = "Player size", choices = SIZES,
+  tip = "Small, medium or large. Move-frames mode places it."})
+opt({mod = "unitframes", key = "targetSize", kind = "choice", default = "M", card = "Frames", label = "Target size", choices = SIZES,
+  tip = "Small, medium or large."})
+opt({mod = "unitframes", key = "tot", kind = "toggle", default = true, card = "Frames", label = "Target of target",
+  tip = "A small frame for whoever your target is targeting."})
+opt({mod = "unitframes", key = "healthText", kind = "choice", default = "both", card = "Bars", label = "Health text",
+  tip = "What the health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
+opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
+  tip = "Class colours for players and friend-or-foe colours for creatures, or your theme's colour for everyone.",
+  choices = {{"class", "Class"}, {"theme", "Theme"}}})
+opt({mod = "unitframes", key = "power", kind = "toggle", default = true, card = "Bars", label = "Power bars",
+  tip = "Mana, rage or energy under the health bar."})
+opt({mod = "unitframes", key = "cast", kind = "toggle", default = true, card = "Bars", label = "Cast bar",
+  tip = "Your casts on a bar of their own; move-frames mode places it."})
+opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, card = "Bars", label = "Target's casts", more = true,
+  tip = "A thin bar under the target frame while it casts."})
+opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
+  tip = "The level beside the name."})
+
+-- ---------------------------------------------------------------- Minimap and info bar
+opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
+  tip = "Beautiful UI's minimap: square or round, in a card, with the addon buttons tidied away."})
+opt({mod = "minimap", key = "shape", kind = "choice", default = "square", card = "Minimap", label = "Shape",
+  choices = {{"square", "Square"}, {"round", "Round"}}, tip = "A square map in a card, or a round one."})
+opt({mod = "minimap", key = "size", kind = "choice", default = "M", card = "Minimap", label = "Size", choices = SIZES,
+  tip = "Small, medium or large."})
+opt({mod = "minimap", key = "collect", kind = "toggle", default = true, card = "Minimap", label = "Gather addon buttons",
+  tip = "Other addons' minimap buttons go into one button at the map's corner."})
+opt({mod = "minimap", key = "zone", kind = "toggle", default = true, card = "Minimap", label = "Zone name",
+  tip = "The zone's name across the top of the map."})
+opt({mod = "infobar", key = "enabled", kind = "toggle", default = true, card = "Info bar", label = "Info bar", reload = true,
+  tip = "A strip with the time, your gold, your gear's durability and your addons' buttons."})
+opt({mod = "infobar", key = "place", kind = "choice", default = "minimap", card = "Info bar", label = "Where",
+  choices = {{"minimap", "Under the map"}, {"top", "Top of the screen"}},
+  tip = "Under the minimap (it follows the map), or across the top of the screen (move-frames mode places it)."})
+opt({mod = "infobar", key = "clock24", kind = "toggle", default = false, card = "Info bar", label = "24-hour clock",
+  tip = "14:05 rather than 2:05 PM."})
+opt({mod = "infobar", key = "launchers", kind = "toggle", default = true, card = "Info bar", label = "Addon buttons",
+  tip = "Buttons for your other addons that offer one, at the end of the bar."})
+opt({mod = "infobar", key = "speed", kind = "toggle", default = false, card = "Info bar", label = "Frame rate and latency", more = true,
+  tip = "Frames per second and your connection's delay."})
+
+-- ---------------------------------------------------------------- Profiles and move-frames mode
+opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
+  tip = "Frames snap to this grid as you drag them. Off: no snapping.",
+  choices = {{0, "Off"}, {8, "8"}, {16, "16"}, {32, "32"}}})
+opt({mod = "profiles", key = "newChars", kind = "choice", default = "shared", card = "Profiles", label = "New characters", account = true,
+  tip = "A character you haven't played since installing starts on the shared profile, or gets a profile of its own (a copy of the shared one).",
+  choices = {{"shared", "Shared profile"}, {"own", "Their own"}}})
+
+-- ---------------------------------------------------------------- reading and writing
+function NS.default(mod, key)
+  local d = NS.SETTING[mod .. "." .. key]
+  return d and d.default
+end
+function NS.get(mod, key)
+  local d = NS.SETTING[mod .. "." .. key]
+  if d and d.account then
+    local v = NS.DB()[key]
+    if v == nil then return d.default end
+    return v
+  end
+  if mod == "look" then
+    local v = NS.look()[key]
+    if v == nil and d then return d.default end
+    return v
+  end
+  local v = NS.mods(mod)[key]
+  if v == nil and d then return d.default end
+  return v
+end
+-- set a setting; tells the module (BUI_SET) so it can apply it at once, unless it applies after Reload UI
+function NS.set(mod, key, v)
+  local d = NS.SETTING[mod .. "." .. key]
+  if d and d.account then NS.DB()[key] = v
+  elseif mod == "look" then NS.look()[key] = v
+  else
+    if d and v == d.default then v = nil end -- defaults aren't stored, so a new default reaches everyone
+    NS.mods(mod)[key] = v
+  end
+  if d and d.reload then NS.reloadWanted = true end
+  NS.emit("BUI_SET", mod, key, NS.get(mod, key))
+end
+-- put a card's settings back to their defaults
+function NS.resetCard(mod, card)
+  for _, d in ipairs(NS.SETTINGS) do
+    if d.card == card and (d.mod == mod or NS.groupOf(d.mod) == NS.groupOf(mod)) and not d.account then
+      if d.kind == "picture" then NS.look().artPick = {} else NS.set(d.mod, d.key, d.default) end
+    end
+  end
+end
+-- settings of a group, in order
+function NS.settingsOf(group)
+  local out = {}
+  for _, d in ipairs(NS.SETTINGS) do if NS.groupOf(d.mod) == group then table.insert(out, d) end end
+  return out
+end
+function NS.countSettings()
+  local n = {}
+  for _, d in ipairs(NS.SETTINGS) do local g = NS.groupOf(d.mod); n[g] = (n[g] or 0) + 1 end
+  return n
+end
+
+-- ---------------------------------------------------------------- layouts (presets)
+-- Each layout places every frame (point, relative point, x, y in the screen's own units at scale 100%) and picks the
+-- sizes. Picking one in Quick > Layout (or /bui preset) moves everything there; your own moves are saved per profile.
+NS.PRESETS = {
+  centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M"}, pos = {
+    player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
+    castbar = {"CENTER", "CENTER", 0, -270}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+  classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M"}, pos = {
+    player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+  compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S"}, pos = {
+    player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
+    castbar = {"CENTER", "CENTER", 0, -222}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+}
+function NS.presetPos(id)
+  local p = NS.PRESETS[NS.get("quick", "preset")] or NS.PRESETS.centred
+  return p.pos[id]
+end
+function NS.applyPreset(key)
+  local p = NS.PRESETS[key]
+  if not p then return false end
+  NS.set("quick", "preset", key)
+  NS.profile().pos = {}
+  NS.set("unitframes", "playerSize", p.sizes.playerSize)
+  NS.set("unitframes", "targetSize", p.sizes.targetSize)
+  NS.set("minimap", "size", p.sizes.minimap)
+  if NS.mover then NS.mover.placeAll() end
+  NS.emit("BUI_PRESET", key)
+  return true
+end
+NS.on("BUI_SET", function(mod, key)
+  if mod == "quick" and key == "scale" then NS.applyScale() end
+end)

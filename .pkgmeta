@@ -1,0 +1,18 @@
+# BigWigs packager: builds the CurseForge / GitHub release zip from a tag (see .github/workflows/release.yml).
+# The zip holds one folder, BeautifulUI (the folder name keeps players' saved data: never rename it).
+package-as: BeautifulUI
+
+move-folders:
+  BeautifulUI/addon/BeautifulUI: BeautifulUI
+
+ignore:
+  - tools
+  - tests
+  - .claude
+  - "*.md"
+  - docs
+  - leonkit
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

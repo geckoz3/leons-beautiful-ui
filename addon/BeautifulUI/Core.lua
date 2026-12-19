@@ -1,0 +1,321 @@
+-- Leon's Beautiful UI: saved data and profiles, modules, the game frames we hide and give back, the slash command and
+-- the public API. Files share one namespace table (NS, the TOC's second vararg); LeonKit loads first, then Locale.lua,
+-- then this file. Every game call that can fail or hand back a hidden value goes through NS.V (see AGENTS.md).
+local ADDON, NS = ...
+NS = NS or {}
+NS.ADDON = ADDON or "BeautifulUI"
+local L = NS.L
+local LK = LeonKit and LeonKit["LeonKit-1"]
+NS.LK = LK
+local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+NS.VERSION = (meta and meta(NS.ADDON, "Version")) or "dev"
+BeautifulUI = type(BeautifulUI) == "table" and BeautifulUI or {}
+
+-- ---------------------------------------------------------------- the theme in use
+-- "class" (the default) is the theme of the class you're logged in on; the nine classes each have one
+function NS.classTheme()
+  local _, token = NS.V(UnitClass, "player")
+  local k = type(token) == "string" and token:lower() or nil
+  if k and NS.THEME_CLASS and NS.THEME_CLASS[k] then return k end
+  return "undermine"
+end
+function NS.themeKey()
+  local t = NS.look().theme
+  if t == nil or t == "class" then return NS.classTheme() end
+  return t
+end
+
+-- ---------------------------------------------------------------- saved data
+-- BeautifulUIDB (account-wide) = {schema, profiles = {[name] = {mods = {[module] = {[key] = value}}, pos = {[frame] =
+-- {point, relPoint, x, y}}}}, chars = {[character GUID] = {profile, name}}, newChars = "shared" | "own", win = {...}}
+-- A setting that's never been changed isn't stored: NS.get falls back to its default (Settings.lua), so new defaults
+-- reach everyone and the saved file stays small.
+NS.SCHEMA = 1
+-- small numbered migrations, oldest first: MIGRATIONS[n] turns schema n - 1 into schema n
+NS.MIGRATIONS = {
+  [1] = function(db) end, -- 1.0.0: the first schema
+}
+local function blank() return {mods = {}, pos = {}} end
+function NS.DB()
+  if type(BeautifulUIDB) ~= "table" then BeautifulUIDB = {} end
+  local d = BeautifulUIDB
+  local from = tonumber(d.schema) or 0
+  for n = from + 1, NS.SCHEMA do
+    local m = NS.MIGRATIONS[n]
+    if m then pcall(m, d) end
+    d.schema = n
+  end
+  if type(d.profiles) ~= "table" then d.profiles = {} end
+  if type(d.profiles.Default) ~= "table" then d.profiles.Default = blank() end
+  for _, p in pairs(d.profiles) do
+    if type(p.mods) ~= "table" then p.mods = {} end
+    if type(p.pos) ~= "table" then p.pos = {} end
+  end
+  if type(d.chars) ~= "table" then d.chars = {} end
+  if d.newChars ~= "own" then d.newChars = "shared" end
+  if type(d.win) ~= "table" then d.win = {} end
+  return d
+end
+-- this character's key: its GUID once the game knows it, else name-realm
+function NS.charKey()
+  local g = NS.V(UnitGUID, "player")
+  if type(g) == "string" and g ~= "" then return g end
+  local n, r = NS.V(UnitName, "player"), NS.V(GetRealmName)
+  return tostring(n or "?") .. "-" .. tostring(r or "?")
+end
+function NS.charName()
+  local n, r = NS.V(UnitName, "player"), NS.V(GetRealmName)
+  if not n then return nil end
+  return (r and r ~= "") and (n .. " - " .. r) or n
+end
+-- this character's entry: a new character takes the shared profile (Default), or one of its own when
+-- Profiles > New characters says so
+function NS.char()
+  local d = NS.DB()
+  local k = NS.charKey()
+  local c = d.chars[k]
+  if type(c) ~= "table" then
+    c = {}
+    d.chars[k] = c
+    if d.newChars == "own" and NS.charName() then
+      local name = NS.charName()
+      if type(d.profiles[name]) ~= "table" then d.profiles[name] = LK.copy(d.profiles.Default) end
+      c.profile = name
+    else c.profile = "Default" end
+  end
+  c.name = NS.charName() or c.name
+  if type(d.profiles[c.profile]) ~= "table" then c.profile = "Default" end
+  return c
+end
+function NS.profileName() return NS.char().profile end
+function NS.profile() return NS.DB().profiles[NS.profileName()] end
+-- a module's stored settings in this profile (only what was changed)
+function NS.mods(mod)
+  local p = NS.profile()
+  if type(p.mods[mod]) ~= "table" then p.mods[mod] = {} end
+  return p.mods[mod]
+end
+-- the look LeonKit reads and writes (theme, edges, art)
+function NS.look()
+  local m = NS.mods("look")
+  if m.theme == nil then m.theme = "class" end
+  if m.edges == nil then m.edges = "round" end
+  if m.artLevel == nil then m.artLevel = 2 end
+  if type(m.artPick) ~= "table" then m.artPick = {} end
+  return m
+end
+
+-- ---------------------------------------------------------------- LeonKit
+LK.attach(NS, {name = L["Leon's Beautiful UI"], prefix = "BUI_", look = NS.look, themeKey = NS.themeKey})
+NS.C.brand = "|cff8fb8ff"
+
+-- ---------------------------------------------------------------- modules
+-- NS.module(key, def): def = {name, order, since (the release it arrives in; later ones are placeholders), enable(),
+-- disable(), refresh(), other = {words in another UI addon's folder name that mean it does this part}}
+-- A module that's off builds no frames and costs nothing. Turning one on or off applies after Reload UI, so a module
+-- never has to take a game frame back in the middle of play.
+NS.modules, NS.moduleOrder = {}, {}
+function NS.module(key, def)
+  def.key = key
+  def.state = "off"
+  NS.modules[key] = def
+  table.insert(NS.moduleOrder, key)
+  table.sort(NS.moduleOrder, function(a, b) return (NS.modules[a].order or 99) < (NS.modules[b].order or 99) end)
+  return def
+end
+function NS.isBuilt(key) local m = NS.modules[key]; return m and not m.since or false end
+function NS.wantOn(key) return NS.get(key, "enabled") and true or false end
+
+-- ---------------------------------------------------------------- running beside another UI addon
+-- While you build your UI, Beautiful UI can run beside another full UI addon: each module stays off while that addon's
+-- matching part is loaded. These are words in its folder names (integration code: the only place it's named; the
+-- names are guesses until the self-check lists what's loaded, see docs/research/forever-ui-api.md).
+NS.OTHER_PREFIX = "EllesmereUI"
+function NS.loadedAddons()
+  local n = NS.V(NS.api("AddOns", "GetNumAddOns")) or NS.V(GetNumAddOns) or 0
+  local info = NS.api("AddOns", "GetAddOnInfo") or rawget(_G, "GetAddOnInfo")
+  local loaded = NS.api("AddOns", "IsAddOnLoaded") or rawget(_G, "IsAddOnLoaded")
+  local out = {}
+  for i = 1, n do
+    local name = NS.V(info, i)
+    if type(name) == "string" and NS.V(loaded, name) then table.insert(out, name) end
+  end
+  return out
+end
+-- the other addon's folder that does this module's part, or nil
+function NS.other(key)
+  local m = NS.modules[key]
+  if not (m and m.other) then return nil end
+  for _, name in ipairs(NS.otherList or NS.loadedAddons()) do
+    if name:sub(1, #NS.OTHER_PREFIX) == NS.OTHER_PREFIX then
+      local low = name:lower()
+      for _, w in ipairs(m.other) do if low:find(w:lower(), 1, true) then return name end end
+    end
+  end
+  return nil
+end
+-- start every module that's on, built and not done by another addon
+function NS.startModules()
+  NS.otherList = NS.loadedAddons()
+  for _, key in ipairs(NS.moduleOrder) do
+    local m = NS.modules[key]
+    if m.since then m.state = "later"
+    elseif not NS.wantOn(key) then m.state = "off"
+    elseif NS.other(key) then m.state = "beside"; m.besideOf = NS.other(key)
+    elseif m.enable then
+      local ok, err = pcall(m.enable)
+      if ok then m.state = "on"
+      else
+        m.state, m.err = "failed", tostring(err)
+        NS.lastError = m.err
+        if NS.selfCheck then NS.selfCheck.record("module " .. key, err) end
+        NS.say(string.format(L["%s couldn't start: %s"], m.name, m.err))
+      end
+    end
+  end
+  NS.otherList = nil
+  NS.emit("BUI_MODULES")
+end
+-- one line on a module's state, for its page and the Quick page
+function NS.stateText(key)
+  local m = NS.modules[key]
+  if not m then return "" end
+  if m.state == "on" then return NS.C.green .. L["On"] .. "|r" end
+  if m.state == "later" then return NS.C.grey .. string.format(L["Coming in %s"], m.since) .. "|r" end
+  if m.state == "beside" then return NS.C.gold .. L["Off while another UI addon does this part"] .. "|r" end
+  if m.state == "failed" then return NS.C.red .. L["Couldn't start (see the self-check)"] .. "|r" end
+  return NS.C.grey .. L["Off"] .. "|r"
+end
+
+-- ---------------------------------------------------------------- the game's frames: hidden, and given back
+-- A module that replaces a game frame hides it by moving it under a hidden frame (never by changing the frame
+-- itself), and keeps what it changed so NS.giveBack puts it exactly as it was. Both wait for the end of combat.
+NS.hidden = CreateFrame("Frame", nil, UIParent)
+NS.hidden:Hide()
+NS.taken = {}
+function NS.hideGame(name)
+  local f = rawget(_G, name)
+  if type(f) ~= "table" or not f.SetParent or NS.taken[name] then return false end
+  NS.taken[name] = {parent = f.GetParent and f:GetParent() or UIParent}
+  LK.safe("hide " .. name, function() f:SetParent(NS.hidden) end)
+  return true
+end
+function NS.giveBack(name)
+  local t = NS.taken[name]
+  local f = rawget(_G, name)
+  if not (t and f) then return end
+  NS.taken[name] = nil
+  LK.safe("hide " .. name, function() f:SetParent(t.parent or UIParent) end)
+end
+-- a texture or frame of the game's that only decorates: hidden and remembered (NS.giveBackAll shows them again)
+NS.hiddenBits = {}
+function NS.hideBit(obj, key)
+  if type(obj) ~= "table" or not obj.Hide or NS.hiddenBits[key] then return false end
+  local shown = obj.IsShown and obj:IsShown()
+  NS.hiddenBits[key] = {obj = obj, shown = shown, alpha = obj.GetAlpha and obj:GetAlpha() or 1}
+  if obj.SetAlpha then obj:SetAlpha(0) end
+  return true
+end
+function NS.showBits(prefix)
+  for k, b in pairs(NS.hiddenBits) do
+    if not prefix or k:sub(1, #prefix) == prefix then
+      if b.obj.SetAlpha then b.obj:SetAlpha(b.alpha or 1) end
+      NS.hiddenBits[k] = nil
+    end
+  end
+end
+
+-- ---------------------------------------------------------------- scale
+-- Quick > Scale: every frame Beautiful UI draws, not the game's own UI scale
+NS.scaled = {}
+function NS.scaleFrame(f)
+  table.insert(NS.scaled, f)
+  LK.safe(nil, function() f:SetScale(NS.get("quick", "scale") or 1) end)
+end
+function NS.applyScale()
+  LK.safe("scale", function()
+    local s = NS.get("quick", "scale") or 1
+    for _, f in ipairs(NS.scaled) do f:SetScale(s) end
+    if NS.mover then NS.mover.placeAll() end
+  end)
+end
+
+-- ---------------------------------------------------------------- login
+NS.on("ADDON_LOADED", function(name)
+  if name ~= NS.ADDON then return end
+  NS.DB()
+  NS.loaded = true
+end)
+NS.on("PLAYER_LOGIN", function()
+  if not NS.loaded then NS.DB(); NS.loaded = true end
+  NS.char()
+  NS.makeKit()
+  NS.startModules()
+  if NS.mover then NS.mover.placeAll() end
+  NS.emit("BUI_LOGIN")
+end)
+
+-- ---------------------------------------------------------------- slash command
+NS.HELP = {
+  {"", "open or close the settings"},
+  {"move", "move frames: drag, nudge with the arrow keys, click a frame for its settings"},
+  {"quick", "open Quick"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
+  {"preset <centred|classic|compact>", "put every frame where a layout has it"},
+  {"selftest", "run the self-check, then Reload UI to save it"},
+  {"reset", "put the settings window back in the middle"},
+}
+local PAGES = {quick = "quick", look = "look", profiles = "profiles", guide = "guide", unitframes = "unitframes",
+  frames = "unitframes", minimap = "minimap", map = "minimap", info = "minimap"}
+function NS.slash(msg)
+  msg = tostring(msg or "")
+  local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")
+  cmd = (cmd or ""):lower()
+  rest = (rest or ""):lower()
+  if cmd == "" then if NS.ui then NS.ui.toggle() end
+  elseif PAGES[cmd] then if NS.ui then NS.ui.open(PAGES[cmd]) end
+  elseif cmd == "move" or cmd == "unlock" or cmd == "lock" then if NS.mover then NS.mover.toggle() end
+  elseif cmd == "preset" then
+    if NS.PRESETS[rest] then NS.applyPreset(rest); NS.say(string.format(L["frames placed for the %s layout"], L[NS.PRESETS[rest].name]))
+    else NS.say(L["presets: centred, classic, compact"]) end
+  elseif cmd == "selftest" then if NS.selfCheck then NS.selfCheck.run() end
+  elseif cmd == "reset" then
+    NS.DB().win.pos = nil
+    if NS.ui then NS.ui.place() end
+    NS.say(L["settings window back in the middle"])
+  else
+    NS.say(L["commands:"])
+    for _, h in ipairs(NS.HELP) do NS.say(NS.C.gold .. "/bui " .. h[1] .. "|r  " .. L[h[2]]) end
+  end
+end
+SLASH_BEAUTIFULUI1, SLASH_BEAUTIFULUI2 = "/bui", "/beautifului"
+SlashCmdList.BEAUTIFULUI = NS.slash
+
+-- the game's addon menu (minimap compartment)
+function BeautifulUI_OnCompartmentClick() if NS.ui then NS.ui.toggle() end end
+function BeautifulUI_OnCompartmentEnter(_, btn)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(btn or UIParent, "ANCHOR_LEFT")
+  GameTooltip:AddLine(NS.NAME)
+  GameTooltip:AddLine(L["Click for settings. /bui move to move frames."], 1, 1, 1, true)
+  GameTooltip:Show()
+end
+function BeautifulUI_OnCompartmentLeave() if GameTooltip then GameTooltip:Hide() end end
+
+-- ---------------------------------------------------------------- the public API (BeautifulUI.API.v1)
+-- For Leon's Academy and Leon's Loot Goblin (their "Match Beautiful UI" theme choice) and anyone else. Caller first,
+-- read with rawget and pcall on their side; keep v1's answers stable, or add a v2.
+BeautifulUI.API = BeautifulUI.API or {}
+BeautifulUI.API.v1 = {
+  -- the look: {theme = key, name, accent = {r, g, b}, edges = "round" | "square", version}
+  GetLook = function(caller)
+    local key = NS.themeKey()
+    local t = NS.themeOf(key)
+    return {theme = t[1], name = t[2], accent = {t[3][1], t[3][2], t[3][3]}, edges = NS.look().edges == "square" and "square" or "round",
+      version = NS.VERSION}
+  end,
+  -- is a module running: "unitframes", "minimap", "infobar", ...
+  IsModuleOn = function(caller, key)
+    local m = NS.modules[key]
+    return m and m.state == "on" or false
+  end,
+}

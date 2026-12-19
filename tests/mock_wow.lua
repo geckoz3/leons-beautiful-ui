@@ -1,0 +1,191 @@
+-- The game world for Leon's Beautiful UI's tests: a paladin with a target, the game's own unit frames, cast bar and
+-- minimap (with another addon's minimap button), gear that wears, a launcher library and the addon list.
+-- Loads after mock_frames.lua. Events fire at once (__fire), as the game answers; timers wait for __runTimers().
+local Obj = getmetatable(CreateFrame("Frame"))
+function Obj:CreateTexture() local t = setmetatable({kind = "Texture"}, Obj); rawset(t, "_p", self); return t end
+__texfiles = {}
+function Obj:SetTexture(f) if type(f) == "string" then __texfiles[f] = true end; rawset(self, "file", f) end
+function Obj:SetColorTexture(r, g, b, a) rawset(self, "rgba", {r, g, b, a}) end
+function Obj:SetShown(v) if v then self:Show() else self:Hide() end end
+function Obj:IsEnabled() return rawget(self, "_en") ~= false end
+function Obj:SetEnabled(v) rawset(self, "_en", v and true or false) end
+function Obj:SetTextColor(r, g, b, a) rawset(self, "color", {r, g, b, a}) end
+function Obj:SetAlpha(v) rawset(self, "_alpha", v) end
+function Obj:GetAlpha() return rawget(self, "_alpha") or 1 end
+function Obj:SetScale(v) rawset(self, "_scale", v) end
+function Obj:GetScale() return rawget(self, "_scale") or 1 end
+function Obj:GetEffectiveScale() return rawget(self, "_scale") or 1 end
+function Obj:GetNumPoints() return self.points and #self.points or 0 end
+function Obj:HookScript(n, fn)
+  local sc = rawget(self, "scripts") or {}; rawset(self, "scripts", sc)
+  local prev = sc[n]
+  sc[n] = function(...) if prev then prev(...) end; fn(...) end
+end
+-- secure attributes
+function Obj:SetAttribute(k, v) local a = rawget(self, "_attr") or {}; rawset(self, "_attr", a); a[k] = v end
+function Obj:GetAttribute(k) local a = rawget(self, "_attr"); return a and a[k] end
+-- unit events: kept with their unit
+function Obj:RegisterUnitEvent(e, u) self.events = self.events or {}; self.events[e] = u or true end
+function Obj:UnregisterEvent(e) if self.events then self.events[e] = nil end end
+-- status bars and sliders keep their values
+function Obj:SetMinMaxValues(lo, hi) rawset(self, "_min", lo); rawset(self, "_max", hi) end
+function Obj:SetValue(v) rawset(self, "_val", v); local s = self.scripts and self.scripts.OnValueChanged; if s then s(self, v) end end
+function Obj:GetValue() return rawget(self, "_val") end
+function Obj:SetFormattedText(fmt, ...)
+  for i = 1, select("#", ...) do if issecretvalue(select(i, ...)) then __formattedSecret = true end end
+  self.text = string.format(fmt, ...)
+end
+function Obj:GetStringWidth() return #(self.text or "") * 6 end
+-- frames' centres from their first point (enough for the move-frames maths)
+function Obj:GetCenter()
+  if self == UIParent then return 960, 540 end
+  local p = self.points and self.points[1]
+  if not p then return 960, 540 end
+  local s = self:GetScale()
+  local w, h = (self:GetWidth() or 0), (self:GetHeight() or 0)
+  local ax, ay = 960, 540
+  local rp = p[3] or "CENTER"
+  if rp:find("LEFT") then ax = 0 elseif rp:find("RIGHT") then ax = 1920 end
+  if rp:find("TOP") then ay = 1080 elseif rp:find("BOTTOM") then ay = 0 end
+  local cx, cy = ax / s + p[4], ay / s + p[5]
+  local pt = p[1] or "CENTER"
+  if pt:find("LEFT") then cx = cx + w / 2 elseif pt:find("RIGHT") then cx = cx - w / 2 end
+  if pt:find("TOP") then cy = cy - h / 2 elseif pt:find("BOTTOM") then cy = cy + h / 2 end
+  return cx, cy
+end
+function Obj:StartMoving() rawset(self, "_moving", true) end
+function Obj:StopMovingOrSizing() rawset(self, "_moving", false) end
+function Obj:GetName() return self.name end
+function Obj:GetChildren() local k = rawget(self, "_kids"); if k then return unpack(k) end end
+UIParent:SetSize(1920, 1080)
+GameTooltip.HasScript = function() return true end
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+date = os.date
+__shift = false
+function IsShiftKeyDown() return __shift end
+ReloadUI = function() __reloaded = true end
+__combat = false
+function InCombatLockdown() return __combat end
+
+-- timers wait until the test runs them (__runTimers)
+__timers = {}
+C_Timer = {After = function(sec, fn) table.insert(__timers, fn) end}
+function __runTimers(rounds)
+  for _ = 1, rounds or 40 do
+    if #__timers == 0 then return end
+    local now = __timers; __timers = {}
+    for _, fn in ipairs(now) do fn() end
+  end
+end
+function hooksecurefunc(t, name, fn)
+  if type(t) == "string" then t, name, fn = _G, t, name end
+  local orig = t[name]
+  t[name] = function(...) local r = orig(...); fn(...); return r end
+end
+-- events: every frame that registered it hears it (a unit event only for its unit)
+function __fire(e, ...)
+  local u = ...
+  for _, f in ipairs(__frames) do
+    local reg = f.events and f.events[e]
+    if reg and (reg == true or reg == u) and f.scripts and f.scripts.OnEvent then f.scripts.OnEvent(f, e, ...) end
+  end
+end
+
+-- ---------------------------------------------------------------- hidden values
+-- a value made with __secret(n) is "hidden by the game": issecretvalue says so, and Lua maths on it errors
+local SecretMT = {__index = function() error("attempt to use a secret value") end,
+  __add = function() error("secret maths") end, __div = function() error("secret maths") end, __mul = function() error("secret maths") end,
+  __lt = function() error("secret compare") end, __le = function() error("secret compare") end, __tostring = function() return "secret" end}
+function __secret(n) return setmetatable({n = n}, SecretMT) end
+function issecretvalue(v) return getmetatable(v) == SecretMT end
+function AbbreviateLargeNumbers(n) if issecretvalue(n) then return "12.3K" end return tostring(n) end
+
+-- ---------------------------------------------------------------- the player and the target
+__units = {
+  player = {name = "Leon", class = {"Paladin", "PALADIN"}, level = 60, hp = 4200, hpMax = 5000, pp = 1800, ppMax = 3000, player = true},
+  target = {name = "Hogger", level = 11, hp = 300, hpMax = 600, pp = 0, ppMax = 0, reaction = 2},
+  targettarget = {name = "Leon", class = {"Paladin", "PALADIN"}, level = 60, hp = 4200, hpMax = 5000, pp = 0, ppMax = 0, player = true},
+}
+local function U(u) return __units[u] end
+function UnitExists(u) return U(u) ~= nil end
+function UnitName(u) return U(u) and U(u).name end
+function UnitGUID(u) return u == "player" and "Player-1-0000AAAA" or nil end
+function GetRealmName() return "Forever" end
+function UnitClass(u) local x = U(u); if x and x.class then return x.class[1], x.class[2] end return nil end
+function UnitLevel(u) return U(u) and U(u).level end
+function UnitHealth(u) return U(u) and U(u).hp end
+function UnitHealthMax(u) return U(u) and U(u).hpMax end
+function UnitPower(u) return U(u) and U(u).pp end
+function UnitPowerMax(u) return U(u) and U(u).ppMax end
+function UnitPowerType(u) return 0, "MANA" end
+function UnitIsPlayer(u) return U(u) and U(u).player or false end
+function UnitReaction(u) return U(u) and U(u).reaction or 5 end
+function UnitIsTapDenied() return false end
+function UnitIsDeadOrGhost(u) return U(u) and U(u).dead or false end
+function UnitIsGhost() return false end
+function UnitIsConnected() return true end
+function UnitFactionGroup() return "Alliance" end
+RAID_CLASS_COLORS = {PALADIN = {r = 0.96, g = 0.55, b = 0.73}}
+FACTION_BAR_COLORS = {[2] = {r = 0.85, g = 0.2, b = 0.2}, [5] = {r = 0.2, g = 0.8, b = 0.3}}
+PowerBarColor = {MANA = {r = 0, g = 0.44, b = 0.87}}
+__watched = {}
+function RegisterUnitWatch(f) __watched[f] = true end
+function UnregisterUnitWatch(f) __watched[f] = nil end
+function GetTime() return 1000 end
+-- casting: {name, text, texture, startMS, endMS}
+__cast = nil
+function UnitCastingInfo(u) if u == "player" and __cast then return __cast[1], __cast[2], __cast[3], __cast[4], __cast[5] end end
+function UnitChannelInfo() return nil end
+GameTooltip_SetDefaultAnchor = function(tt, owner) tt:SetOwner(owner) end
+
+-- ---------------------------------------------------------------- the game's frames
+PlayerFrame = CreateFrame("Frame", "PlayerFrame", UIParent)
+TargetFrame = CreateFrame("Frame", "TargetFrame", UIParent)
+PlayerCastingBarFrame = CreateFrame("StatusBar", "PlayerCastingBarFrame", UIParent)
+MinimapCluster = CreateFrame("Frame", "MinimapCluster", UIParent)
+MinimapCluster.BorderTop = CreateFrame("Frame", nil, MinimapCluster)
+Minimap = CreateFrame("Frame", "Minimap", MinimapCluster)
+Minimap:SetSize(140, 140)
+Minimap:SetPoint("CENTER", MinimapCluster, "TOP", 9, -92)
+__zoom = 0
+function Minimap:GetZoom() return __zoom end
+function Minimap:SetZoom(z) __zoom = z end
+function Minimap:GetZoomLevels() return 6 end
+function Minimap:SetMaskTexture(t) __mask = t end
+MinimapBorder = Minimap:CreateTexture()
+MinimapZoomIn = CreateFrame("Button", "MinimapZoomIn", Minimap)
+MiniMapTracking = CreateFrame("Button", "MiniMapTracking", Minimap)
+MiniMapMailFrame = CreateFrame("Button", "MiniMapMailFrame", Minimap)
+-- another addon's button on the map, and the game's tracking button (which stays)
+__addonBtn = CreateFrame("Button", "LibDBIcon10_SomeAddon", Minimap)
+__addonBtn:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 4, -4)
+rawset(Minimap, "_kids", {__addonBtn, MinimapZoomIn, MiniMapTracking})
+function GetMinimapZoneText() return "Elwynn Forest" end
+function GetZonePVPInfo() return "friendly" end
+
+-- ---------------------------------------------------------------- gear, gold, the connection
+__dura = {[1] = {80, 100}, [5] = {30, 120}, [16] = {90, 90}}
+function GetInventoryItemDurability(s) local d = __dura[s]; if d then return d[1], d[2] end end
+function GetInventoryItemLink() return nil end
+function GetMoney() return 1234567 end
+function GetFramerate() return 59.6 end
+function GetNetStats() return 0, 0, 42, 61 end
+function GetGameTime() return 21, 7 end
+
+-- ---------------------------------------------------------------- the addon list
+__addons = {"BeautifulUI", "Bulwark"}
+C_AddOns = {
+  GetNumAddOns = function() return #__addons end,
+  GetAddOnInfo = function(i) return __addons[i] end,
+  IsAddOnLoaded = function(n) for _, a in ipairs(__addons) do if a == n then return true end end return false end,
+  GetAddOnMetadata = function(a, k) if k == "Version" then return __tocVersion end end,
+}
+
+-- ---------------------------------------------------------------- a launcher library with one launcher (read only)
+__clicked = nil
+local ldbObjects = {Academy = {type = "launcher", icon = 134400, label = "Academy", OnClick = function(self, b) __clicked = b end,
+  OnTooltipShow = function(tt) tt:AddLine("Academy") end}, Prices = {type = "data source", text = "12g"}}
+local LDB = {}
+function LDB:DataObjectIterator() return pairs(ldbObjects) end
+function LDB:RegisterCallback(owner, ev, fn) __ldbCallback = fn end
+LibStub = setmetatable({}, {__call = function(_, name, silent) if name == "LibDataBroker-1.1" then return LDB end end})
