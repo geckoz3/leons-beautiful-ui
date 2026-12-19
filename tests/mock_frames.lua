@@ -13,6 +13,7 @@ end
 function Obj:SetScript(name, fn) self.scripts = self.scripts or {}; self.scripts[name] = fn end
 function Obj:HookScript(name, fn) self.hooks = self.hooks or {}; self.hooks[name] = fn end
 function Obj:GetScript(name) return self.scripts and self.scripts[name] end
+function Obj:SetGradientAlpha(o, ...) self.grad = {o, ...} end
 function Obj:SetText(t) self.text = t end
 function Obj:GetText() return self.text or "" end
 function Obj:Show() self.shown = true; if self.scripts and self.scripts.OnShow then self.scripts.OnShow(self) end end

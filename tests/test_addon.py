@@ -1423,6 +1423,56 @@ local ok1 = NS.profiles.fits and true; return fail, NS.selfCheck.run().counts.fa
 check("(1.34) the pages with Also hide build and the self-check passes", r == (None, 0), r)
 check("no errors from pinning and hide rules", ns48.lastError is None, ns48.lastError)
 
+# ---------------------------------------------------------------- 49. 1.35: my own bar colours, experience and reputation, the Hunter's pet
+L49, ns49 = boot(saved="{schema = 2, setupDone = true}", before="""__xp = {cur = 6200, max = 10000, rest = 1800}
+function UnitXP() return __xp.cur end
+function UnitXPMax() return __xp.max end
+function GetXPExhaustion() return __xp.rest end
+__fac = {'Cenarion Circle', 5, 3000, 9000, 5640}
+function GetWatchedFactionInfo() if __fac then return unpack(__fac) end end
+FACTION_STANDING_LABEL5 = 'Friendly'
+FACTION_BAR_COLORS = {[5] = {r = 0, g = 0.6, b = 0.1}}
+__happy = 3
+function GetPetHappiness() return __happy, ({75, 100, 125})[__happy] end
+function UnitClassification(u) return 'normal' end
+__units.player.level = 42""")
+r = lua(L49, """local f = NS.uf.frames.player; NS.set('unitframes', 'color', 'own'); local h = f.health:GetStatusBarTexture()
+local g = rawget(h, 'grad') or rawget(h, '_grad'); local own = NS.uf.swatch('health')
+local p = f.power:GetStatusBarTexture(); local pg = rawget(p, 'grad') or rawget(p, '_grad')
+NS.set('unitframes', 'color', 'class'); return g ~= nil, pg ~= nil, own[1], NS.lastError""", ns49)
+check("(1.35) My own: health and mana bars run from one swatch to the other", r == (True, True, 0.36, None), r)
+r = lua(L49, """local all = {health = {1, 0, 0, 0, 0, 1}}; NS.set('unitframes', 'swatches', all); local a = NS.uf.swatch('health'); local b = NS.uf.swatch('mana')
+local s = NS.profiles.export(); local ok = NS.profiles.import(s); local c = NS.get('unitframes', 'swatches')
+return a[1], a[6], b[1], ok, c and c.health and c.health[1]""", ns49)
+check("(1.35) a swatch picked is saved per bar (the others keep theirs) and goes with a shared profile", r == (1, 1, 0.35, True, 1), r)
+r = lua(L49, """NS.ui.open('unitframes'); local fail = NS.ui.pages.unitframes.failed
+local picked; ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) picked = info end, GetColorRGB = function() return 0.2, 0.4, 0.6 end}
+NS.options.pickColour(1, 1, 1, function(r, g, b) picked.got = {r, g, b} end); picked.swatchFunc()
+return fail, picked.r, picked.got[2]""", ns49)
+check("(1.35) the Unit frames page builds with the swatches; a swatch opens the game's colour picker and follows it", r == (None, 1, 0.4), r)
+r = lua(L49, """local X = NS.bars.xp; local f, rp = X.frames.xp, X.frames.rep; X.update()
+f:GetScript('OnEnter')(f); local t = f.text:GetText() .. ' | ' .. f.right:GetText(); local tipShown = f.tip.shown; f:GetScript('OnLeave')(f)
+return f.shown, f.kind, rawget(f.bar, '_val'), rawget(f.rested, '_val'), t, tipShown, f.tip.shown, f:GetWidth() == NS.bars.width(NS.bars.byId.bar1)""", ns49)
+check("(1.35) the experience strip: 62% with 18% rested past it, its words only under the mouse, the main bar's width", r == (True, "xp", 6200, 8000, "Level 42 | 62% · 18% rested · 3800 to go", True, False, True), r)
+r = lua(L49, """local X = NS.bars.xp; local rp = X.frames.rep; X.update(); local t = rp.text:GetText(); local v = rawget(rp.bar, '_val'); local mx = rawget(rp.bar, '_max')
+local c = rp.bar:GetStatusBarTexture(); return rp.shown, rp.kind, t, v, mx""", ns49)
+check("(1.35) the reputation strip: the faction you watch, its standing, how far through it", r == (True, "rep", "Cenarion Circle, Friendly", 2640, 6000), r)
+r = lua(L49, """local X = NS.bars.xp; local x, rp = X.frames.xp, X.frames.rep
+local y1 = NS.presetPos('rep')[4]; local top1 = NS.bars.top()
+GetMaxPlayerLevel = function() return 60 end; __units.player.level = 60; X.update(); local a, b = x.kind, rp.shown
+__units.player.level = 42; GetMaxPlayerLevel = function() return 70 end; X.update()
+NS.set('actionbars', 'xp', false); local y2 = NS.presetPos('rep')[4]; local c = x.shown; NS.set('actionbars', 'xp', true)
+return a, b, c, y2 < y1, top1 > NS.bars.barsTop()""", ns49)
+check("(1.35) at the top level reputation takes the experience strip's place; Experience bar off moves reputation down; the bars above make room", r == ("rep", False, False, True, True), r)
+r = lua(L49, """__units.player.class = {'Hunter', 'HUNTER'}; __units.pet = {name = 'Broken Tooth', level = 58, hp = 900, hpMax = 1000, pp = 80, ppMax = 100}
+local f = NS.uf.frames.pet; NS.uf.update(f); local a = f.happy.shown and f.happy:GetText()
+__happy = 1; __fire('UNIT_HAPPINESS', 'pet'); local b = f.happy:GetText(); local k = f.alertKind
+__happy = 3; __fire('UNIT_HAPPINESS', 'pet'); local k2 = f.alertKind
+__units.player.class = {'Paladin', 'PALADIN'}; NS.uf.update(f)
+return a, b, k, k2, f.happy.shown""", ns49)
+check("(1.35) a Hunter's pet frame says how the pet feels and its damage; unhappy glows like an alert; other classes show nothing", r == ("Happy  125%", "Unhappy  75%", "unhappy", False, False), r)
+check("no errors from bar colours, experience and the pet", ns49.lastError is None, ns49.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

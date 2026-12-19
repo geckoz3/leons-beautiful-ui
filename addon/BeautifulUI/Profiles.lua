@@ -209,6 +209,14 @@ function PR.fits(d, v)
     return false
   end
   if d.kind == "theme" then return type(v) == "string" and #v <= 40 end
+  if d.kind == "swatches" then
+    if type(v) ~= "table" then return false end
+    for k, c in pairs(v) do
+      if type(k) ~= "string" or type(c) ~= "table" or #c ~= 6 then return false end
+      for i = 1, 6 do if type(c[i]) ~= "number" or c[i] < 0 or c[i] > 1 then return false end end
+    end
+    return true
+  end
   if d.kind == "flags" then return type(v) == "number" and v >= 0 and v < 256 and v == math.floor(v) end
   if d.kind == "picture" then
     if type(v) ~= "table" then return false end

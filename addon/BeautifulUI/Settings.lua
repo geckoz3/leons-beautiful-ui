@@ -12,7 +12,7 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 21, minimap = 12, profiles = 15, party = 16, actionbars = 12, nameplates = 15,
+NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 16, actionbars = 14, nameplates = 15,
   chat = 10, bags = 9, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
@@ -87,8 +87,8 @@ opt({mod = "unitframes", key = "powerText", kind = "choice", default = "value", 
   tip = "Numbers on the power bar of your player, target and focus frames (the bar grows to hold them).",
   choices = {{"both", "Both"}, {"value", "Power"}, {"percent", "Percent"}, {"none", "None"}}})
 opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
-  tip = "Class colours for players and friend-or-foe colours for creatures, or your theme's colour for everyone.",
-  choices = {{"class", "Class"}, {"theme", "Theme"}}})
+  tip = "Class colours for players and friend-or-foe colours for creatures, your theme's colour for everyone, or your own colours.",
+  choices = {{"class", "Class"}, {"theme", "Theme"}, {"own", "My own", "Your own two colours for health, mana and the cast bar (under More)."}}})
 opt({mod = "unitframes", key = "style", kind = "choice", default = "class", card = "Bars", label = "Bar style",
   tip = "Class: health in your class or the creature's colour, softened. Dark: slate bars, the colour on a strip and the name, lost health in deep red.",
   choices = {{"class", "Class"}, {"dark", "Dark"}}})
@@ -111,6 +111,9 @@ opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card
   tip = "When your player and pet frames show. The target and focus frames show with their unit."})
 opt({mod = "unitframes", key = "hide", kind = "flags", default = 0, card = "Frames", label = "Also hide", choices = HIDE, more = true,
   tip = "Hide your player and pet frames at these times too, whatever Show says. Mouse over still brings them back."})
+opt({mod = "unitframes", key = "swatches", kind = "swatches", default = nil, card = "Bars", label = "My own colours", more = true,
+  tip = "With Health colour on My own: each bar's colour runs from the left swatch to the right one. Click a swatch for the game's colour picker.",
+  choices = {{"health", "Health"}, {"mana", "Mana"}, {"cast", "Cast bar"}}})
 opt({mod = "unitframes", key = "alerts", kind = "toggle", default = true, card = "Bars", label = "Alerts on frames", more = true,
   tip = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
@@ -177,6 +180,10 @@ opt({mod = "actionbars", key = "keybinds", kind = "toggle", default = true, card
   tip = "The key for each button, shortened (S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4)."})
 opt({mod = "actionbars", key = "macros", kind = "toggle", default = true, card = "Buttons", label = "Macro names",
   tip = "A macro's name along the bottom of its button."})
+opt({mod = "actionbars", key = "xp", kind = "toggle", default = true, card = "Action bars", label = "Experience bar",
+  tip = "A slim experience strip over the bars, your rested part in soft blue past it. Its numbers show under the mouse. Hidden at the top level."})
+opt({mod = "actionbars", key = "rep", kind = "toggle", default = true, card = "Action bars", label = "Reputation bar", more = true,
+  tip = "The faction you watch, in its standing's colour, over the bars. At the top level it takes the experience bar's place."})
 opt({mod = "actionbars", key = "show", kind = "choice", default = "always", card = "Buttons", label = "Show", choices = SHOW,
   tip = "When the bars show. Faded bars still work: their keys and clicks go through."})
 opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = false, card = "Buttons", label = "Side bars on mouse over", more = true,
@@ -382,7 +389,7 @@ function NS.set(mod, key, v)
   local d = NS.SETTING[mod .. "." .. key]
   if d then
     local old = NS.get(mod, key)
-    if old ~= v then NS.undo.push({kind = "set", mod = mod, key = key, old = old, label = L[d.label], merge = d.kind == "slider" and d.id or nil}) end
+    if old ~= v then NS.undo.push({kind = "set", mod = mod, key = key, old = old, label = L[d.label], merge = (d.kind == "slider" or d.kind == "swatches") and d.id or nil}) end
   end
   if d and d.account then NS.DB()[key] = v
   elseif mod == "look" then NS.look()[key] = v

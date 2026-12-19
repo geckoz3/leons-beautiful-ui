@@ -3,6 +3,21 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.35.0 (2026-12-19)
+
+Your colours, your progress, your pet: board 11 of the redesign (round 2). Reload UI is enough.
+
+- **Unit frames > Health colour > My own** (new choice): health, mana and cast bars run from one colour to another,
+  left to right. Pick both ends of each under More (My own colours): click a swatch for the game's colour picker.
+  Saved in the profile and shared with it. Class and Theme work as before.
+- **Experience bar** (new, on, Action bars card): a slim purple strip over the bars, your rested part in soft blue
+  past it and a tick every tenth. Point at it for your level, percent, rested and how much to go.
+- **Reputation bar** (new, on, under More): the faction you watch, in its standing's colour, over the experience
+  strip. At the top level it takes the experience strip's place. Both move on their own in move-frames mode and
+  follow the action bars' Show and Also hide; the bars above them (pet, stance, cast bar) make room.
+- **Hunter pet**: the pet frame says Happy, Content or Unhappy with its damage (125%, 100%, 75%), and glows red when
+  it's unhappy, like other alerts.
+
 ## 1.34.0 (2026-12-19)
 
 Frames that hold together, and show when you want them: board 10 of the redesign (round 2). Reload UI is enough.

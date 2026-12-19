@@ -77,6 +77,12 @@ function NS.makeBar(parent)
   -- (1.13) a fine dark edge inside the bar, so the colour sits in the slate rather than on it
   b.inner = NS.skin.lines(b, "OVERLAY", {0, 0, 0}, 0.45)
   function b:Paint(r, g, bl) self:SetStatusBarColor(r, g, bl, 1); self.bg:SetColorTexture(r * 0.25, g * 0.25, bl * 0.25, 0.7) end
+  -- (1.35) My own colours: the fill runs from one swatch to the other, left to right
+  function b:PaintGrad(c)
+    self:Paint(c[1], c[2], c[3])
+    local st = self.GetStatusBarTexture and self:GetStatusBarTexture()
+    if type(st) == "table" and st.SetGradient then NS.skin.grad(st, "HORIZONTAL", {c[1], c[2], c[3], 1}, {c[4], c[5], c[6], 1}) end
+  end
   -- (1.13) the Class style's colour: softened 15% toward the slate, so a full raid of pale classes isn't glaring
   function b:PaintSoft(r, g, bl)
     local c = NS.kit.C.card
@@ -97,8 +103,19 @@ local function classColour(unit)
   if t then return t.r, t.g, t.b end
   return nil
 end
+-- (1.35) My own colours: two ends for health, mana and the cast bar, picked in the game's colour picker
+UF.SWATCH = {health = {0.36, 0.85, 0.45, 0.13, 0.5, 0.25}, mana = {0.35, 0.6, 1, 0.15, 0.3, 0.75}, cast = {1, 0.78, 0.35, 0.85, 0.45, 0.15}}
+UF.SWATCH_KEYS = {"health", "mana", "cast"}
+function UF.own() return NS.get("unitframes", "color") == "own" end
+function UF.swatch(which)
+  local t = NS.get("unitframes", "swatches")
+  local c = type(t) == "table" and t[which]
+  if type(c) == "table" and #c == 6 then return c end
+  return UF.SWATCH[which]
+end
 function UF.colour(unit)
   if NS.get("unitframes", "color") == "theme" then local c = NS.kit.C.line; return c[1], c[2], c[3] end
+  if UF.own() then local c = UF.swatch("health"); return c[1], c[2], c[3] end
   if NS.V(UnitIsPlayer, unit) then
     local r, g, b = classColour(unit)
     if r then return r, g, b end
@@ -261,7 +278,7 @@ function UF.button(unit, id, parent)
   f.header = function() return false end
   -- (1.15) the role tag (party and raid) and the alert edge
   f.role = NS.unitText(f.over, 9, true); f.role:Hide()
-  f.roles, f.alerts, f.alertKind = false, true, false
+  f.roles, f.alerts, f.alertKind, f.happy = false, true, false, false
   f.portrait = function() return "off" end
   f.style = function() return NS.get("unitframes", "style") end
   f:SetScript("OnEnter", function(self)
@@ -459,7 +476,8 @@ function UF.update(f)
   if NS.V(UnitIsConnected, unit) == false then r, g, b = 0.5, 0.5, 0.5 else r, g, b = UF.colour(unit) end
   local head = f.header()
   local dark = f.style() == "dark"
-  if dark then f.health:PaintDark() else f.health:PaintSoft(r, g, b) end
+  if dark then f.health:PaintDark() elseif UF.own() and NS.V(UnitIsConnected, unit) ~= false then f.health:PaintGrad(UF.swatch("health"))
+  else f.health:PaintSoft(r, g, b) end
   f.strip:SetColorTexture(r, g, b, 1); f.strip:SetShown(dark)
   -- the name in the unit's colour wherever it isn't on that colour (on a header, or on Dark's slate)
   if head or dark then f.name:SetTextColor(r, g, b) else local t = NS.kit.C.text; f.name:SetTextColor(t[1], t[2], t[3]) end
@@ -481,10 +499,12 @@ function UF.update(f)
   if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
   if f.auraRow then UF.auraUpdate(f) end
   UF.alert(f)
+  if f.happy then UF.happyUpdate(f) end
   if f.roles then UF.roleUpdate(f) end
   if f.power:IsShown() then
     local pr, pg, pb = UF.powerColour(unit)
-    f.power:Paint(pr, pg, pb)
+    local _, ptok = NS.V(UnitPowerType, unit)
+    if UF.own() and ptok == "MANA" then f.power:PaintGrad(UF.swatch("mana")) else f.power:Paint(pr, pg, pb) end
     local pmax, pcur = NS.raw(UnitPowerMax, unit), NS.raw(UnitPower, unit)
     if pmax ~= nil then pcall(f.power.SetMinMaxValues, f.power, 0, pmax) end
     if pcur ~= nil then pcall(f.power.SetValue, f.power, pcur) end
@@ -528,11 +548,13 @@ function UF.alert(f)
   local k = false
   if f.alerts and NS.get("unitframes", "alerts") and NS.V(UnitExists, f.unit) then k = UF.alertKind(f.unit) end
   -- (1.21) the target's slow pulse while it's in a fight (only with Depth on, and never over an alert)
+  -- (1.35) an unhappy Hunter's pet glows like other alerts
+  if not k and f.id == "pet" and UF.happiness() == 1 then k = "unhappy" end
   if not k and f.pulses and NS.skin.depth > 0 and NS.V(UnitExists, f.unit) and NS.V(UnitAffectingCombat, f.unit) == true then k = "pulse" end
   if k == f.alertKind then return end
   f.alertKind = k
   local c = NS.kit.C.edge
-  if k == "aggro" then c = {0.95, 0.25, 0.25} elseif k == "pulse" then c = NS.kit.C.edge elseif k then c = UF.DEBUFF_COLOUR[k] end
+  if k == "aggro" then c = {0.95, 0.25, 0.25} elseif k == "unhappy" then c = UF.HAPPY[1][2] elseif k == "pulse" then c = NS.kit.C.edge elseif k then c = UF.DEBUFF_COLOUR[k] end
   f.edge:SetColorTexture(c[1], c[2], c[3], 1)
   -- (1.21) D8: a soft glow outside the edge in the alert's colour, easier to catch in a fight than a 1px line
   if NS.skin.depth > 0 and k and k ~= "pulse" then NS.skin.glowOn(f.glow, c) else NS.skin.glowOn(f.glow, nil) end
@@ -547,6 +569,24 @@ function UF.pulseTick()
     local a = 0.12 + 0.28 * (0.5 + 0.5 * math.sin(t * 3))
     for f in pairs(UF.pulsing) do NS.skin.glowOn(f.glow, NS.kit.C.line, a) end
   end)
+end
+-- (1.35) a Hunter's pet: how it feels (1 unhappy, 2 content, 3 happy), the word and its colour beside the pet frame
+UF.HAPPY = {{"Unhappy", {0.95, 0.3, 0.25}}, {"Content", {0.95, 0.8, 0.3}}, {"Happy", {0.35, 0.85, 0.4}}}
+function UF.happiness()
+  local _, token = NS.V(UnitClass, "player")
+  if token ~= "HUNTER" or not NS.V(UnitExists, "pet") then return nil end
+  local h, dmg = NS.V(rawget(_G, "GetPetHappiness"))
+  if type(h) ~= "number" or h < 1 or h > 3 then return nil end
+  return h, dmg
+end
+function UF.happyUpdate(f)
+  if not f.happy then return end
+  local h, dmg = UF.happiness()
+  if not h then f.happy:Hide(); return end
+  local w = UF.HAPPY[h]
+  f.happy:SetText(type(dmg) == "number" and string.format("%s  %d%%", L[w[1]], dmg) or L[w[1]])
+  f.happy:SetTextColor(w[2][1], w[2][2], w[2][3])
+  f.happy:Show()
 end
 UF.ROLE = {TANK = {"T", {0.62, 0.72, 0.84}}, HEALER = {"H", {0.62, 0.84, 0.66}}}
 function UF.roleUpdate(f)
@@ -757,7 +797,7 @@ function UF.castStart(f, channel)
   -- (1.13) grey when it can't be interrupted (a channel's 7th answer, a cast's 8th), else the theme's colour
   local locked = (channel and a7 or a8) == true
   local c = locked and {0.55, 0.58, 0.62} or NS.kit.C.line
-  f.bar:Paint(c[1], c[2], c[3])
+  if not locked and UF.own() then f.bar:PaintGrad(UF.swatch("cast")) else f.bar:Paint(c[1], c[2], c[3]) end
   f.lat:Hide()
   if f.own and not channel then
     local ns = rawget(_G, "GetNetStats")
@@ -895,7 +935,9 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     UF.make("target", "target", "Target", {sizeKey = "targetSize", portrait = true, side = "right"}).pulses = true
     UF.make("targettarget", "tot", "Target of target", {dims = UF.TOT, small = true, noPower = true, shown = shownIf("tot")})
     UF.make("focus", "focus", "Focus", {dims = UF.FOCUS, portrait = true, shown = shownIf("focus")})
-    UF.make("pet", "pet", "Pet", {dims = UF.PET, small = true, shown = shownIf("pet")})
+    local pet = UF.make("pet", "pet", "Pet", {dims = UF.PET, small = true, shown = shownIf("pet")})
+    pet.happy = NS.unitText(pet.over, 10, true)
+    pet.happy:SetPoint("BOTTOMRIGHT", pet, "TOPRIGHT", -2, 2); pet.happy:SetJustifyH("RIGHT"); pet.happy:Hide()
     UF.cast = UF.castBar("player", "castbar")
     UF.tcast = UF.castBar("target", "targetcast", UF.frames.target)
     UF.fcast = UF.castBar("focus", "focuscast", UF.frames.focus)
@@ -912,6 +954,8 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
     NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)
     NS.on("UNIT_PET", function(u) local f = UF.frames.pet; if u == "player" and f and f:IsShown() then UF.update(f) end end)
+    local function happy() local f = UF.frames.pet; if f then UF.happyUpdate(f); UF.alert(f) end end
+    NS.on("UNIT_HAPPINESS", happy); NS.on("PET_UI_UPDATE", happy)
     NS.on("PLAYER_ENTERING_WORLD", UF.updateAll)
     NS.LK.tick("bui-tot", 0.25, totTick)
     UF.on = true
