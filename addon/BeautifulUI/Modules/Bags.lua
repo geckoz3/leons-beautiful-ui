@@ -683,7 +683,7 @@ function B.draw(w)
     local h = B.head(w, nh)
     h.key = key
     local folded = key and B.folded()[key]
-    h.t:SetText((key and (folded and "+  " or "-  ") or "") .. string.upper(label) .. "  (" .. n .. ")")
+    h.t:SetText((key and (folded and "+  " or "-  ") or "") .. string.upper(label) .. (n and ("  (" .. n .. ")") or ""))
     h:ClearAllPoints()
     h:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, y)
     h:SetWidth(cols * (S + G) - G)
@@ -700,7 +700,22 @@ function B.draw(w)
     if #list > 0 then y = y - (S + G) end
   end
   if NS.get("bags", "view") == "grid" then
-    rows(entries)
+    -- one grid: each bag under its own title with how many slots it has used (all items only; a picked section is one grid)
+    if pick ~= "all" then rows(entries)
+    else
+      local byBag, order = {}, {}
+      for _, e in ipairs(entries) do
+        if not byBag[e.bag] then byBag[e.bag] = {}; table.insert(order, e.bag) end
+        table.insert(byBag[e.bag], e)
+      end
+      for _, bag in ipairs(order) do
+        local list, used = byBag[bag], 0
+        for _, e in ipairs(list) do if e.it then used = used + 1 end end
+        head(nil, string.format(L["%s  %d/%d"], B.bagName(bag, w), used, #list), nil)
+        rows(list)
+        y = y - 4
+      end
+    end
   else
     local by, empty, reag = {}, {}, {}
     local rb = B.reagentBag()
@@ -784,6 +799,30 @@ function B.dim(w)
   end
 end
 
+-- a bag's name for its title in one grid: the backpack, the bank, the reagent bag, else the bag's own name
+function B.bagName(bag, w)
+  if bag == 0 then return L["Backpack"] end
+  if bag == -1 then return L["Bank"] end
+  if bag == B.reagentBag() then return L["Reagent bag"] end
+  if w and w.live then
+    local name = NS.V(fn("Container", "GetBagName"), bag)
+    if type(name) == "string" and name ~= "" then return name end
+  end
+  return string.format(L["Bag %d"], bag)
+end
+-- the currencies you show on your backpack (the game's list), as text for the footer
+function B.currencies()
+  local get = NS.api("CurrencyInfo", "GetBackpackCurrencyInfo")
+  if not get then return "" end
+  local out = {}
+  for i = 1, 3 do
+    local c = NS.V(get, i)
+    if type(c) ~= "table" or not c.quantity then break end
+    table.insert(out, (c.iconFileID and ("|T" .. c.iconFileID .. ":12:12:0:0|t ") or "") .. tostring(c.quantity))
+  end
+  return table.concat(out, "   ")
+end
+
 -- ---------------------------------------------------------------- the header and footer
 function B.bagIcon(bag)
   if bag == 0 then return "Interface\\Buttons\\Button-Backpack-Up", nil end
@@ -864,7 +903,9 @@ function B.header(w)
     local v, n = B.junkValue()
     w.junk:SetText(n > 0 and string.format(L["Junk: %s"], NS.money(v)) or L["No junk"])
     w.sell:SetShown(B.atMerchant and n > 0)
+    w.cur:SetText(w.sell:IsShown() and "" or B.currencies())
   else
+    w.cur:SetText("")
     w.junk:SetText("")
     w.sell:Hide()
   end
@@ -1026,6 +1067,10 @@ function B.build(kind)
   w.goldBox:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   w.junk = K.text(w, 11, C.mute)
   w.junk:SetPoint("LEFT", w.goldBox, "RIGHT", 4, 0)
+  -- the currencies you track on your backpack, right of the footer (Sell junk takes the place at a merchant)
+  w.cur = K.text(w, 11, C.text)
+  w.cur:SetPoint("BOTTOMRIGHT", -B.PAD - 2, 11)
+  w.cur:SetJustifyH("RIGHT")
   w.sell = K.button(w, L["Sell junk"], 78, 22, true)
   w.sell:SetPoint("BOTTOMRIGHT", -B.PAD + 2, 6)
   w.sell.tip = L["Sell every grey item in your bags to this merchant."]
