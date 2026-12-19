@@ -1,1 +1,1 @@
-A clean, modern UI for WoW: Forever: unit, party and raid frames, action bars, minimap, info bar, tooltips, chat, nameplates and the game's windows in the Soft Slate look, with drag-to-move frames, layouts and profiles.
+A clean, modern UI for WoW: Forever: unit, party and raid frames, action bars, minimap, info bar, tooltips, chat, nameplates, bags and the game's windows in the Soft Slate look, with drag-to-move frames, layouts and profiles.

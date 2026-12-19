@@ -82,7 +82,7 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (5 of them)", len(later) == 5, later)
+check("the later modules are placeholders (4 of them)", len(later) == 4, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -92,7 +92,7 @@ for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -697,6 +697,35 @@ check("game windows off: every window stays the game's", r == ("off", 1, None), 
 L19, ns19 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {skins = {merchant = false}}, pos = {}}}}")
 r = lua(L19, "return __merchantArt[1]:GetAlpha(), NS.skins.done.MerchantFrame, CharacterFrame.NineSlice:GetAlpha()", ns19)
 check("one window off from the start: that one is left alone, the others restyled", r == (1, None, 0), r)
+
+# ---------------------------------------------------------------- 26. 1.7: bags
+L20, ns20 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L20, """ContainerFrameCombinedBags:Show(); local B = NS.bags; local s1, s2, s3 = B.slots[__bagButtons[1]], B.slots[__bagButtons[2]], B.slots[__bagButtons[3]]
+local e1, e3 = s1.edge.rgba, s3.edge.rgba; local C = NS.kit.C.edge
+return NS.modules.bags.state, __cvars.combinedBags, ContainerFrameCombinedBags.NineSlice:GetAlpha(), __bagButtons[1].NormalTexture:GetAlpha(),
+  e1[1], e3[1] == C[1], __bagButtons[2].icon:GetAlpha(), __bagButtons[2].icon._desat, __bagButtons[1].icon:GetAlpha()""", ns20)
+check("bags: one bag (the game's setting), the window's art faded, each slot a slate square; an epic edged purple, empty slots plain, junk faded",
+      r == ("on", "1", 0, 0, 0.64, True, 0.45, True, 1), r)
+r = lua(L20, "local ft = NS.bags.foot; return ft:GetParent() == ContainerFrameCombinedBags, ft.free:GetText(), ft.points[1][1], ft.points[1][3]", ns20)
+check("a strip under the bags: 5 of 16 free", r == (True, "5 of 16 free", "TOPLEFT", "BOTTOMLEFT"), r)
+r = lua(L20, "local b = NS.bags.foot.sort; b.scripts.OnClick(b); local a = __sorted; __combat = true; b.scripts.OnClick(b); __combat = false; return a, __sorted", ns20)
+check("Sort tidies the bags, but not in a fight", r == (1, 1), r)
+r = lua(L20, "UpdateContainerFrameAnchors(); local p = ContainerFrameCombinedBags.points[1]; return p[1], p[2] == NS.bags.spot, NS.mover.byId.bags ~= nil, NS.bags.spot.points[1][1]", ns20)
+check("the one-bag window goes to its own spot after the game places it; the spot moves in move-frames mode", r == ("BOTTOMRIGHT", True, True, "BOTTOMRIGHT"), r)
+r = lua(L20, "NS.set('bags', 'place', 'game'); UpdateContainerFrameAnchors(); local p = ContainerFrameCombinedBags.points[1]; NS.set('bags', 'place', 'spot'); return p[2] == UIParent", ns20)
+check("Where: the game's place leaves it where the game puts it", r is True, r)
+r = lua(L20, """NS.set('bags', 'junk', false); local a = __bagButtons[2].icon:GetAlpha(); NS.set('bags', 'quality', false); local e = NS.bags.slots[__bagButtons[1]].edge.rgba[1]
+NS.set('bags', 'oneBag', false); local cv = __cvars.combinedBags; NS.set('bags', 'free', false); local f = NS.bags.foot.free:GetText()
+NS.set('bags', 'junk', true); NS.set('bags', 'quality', true); NS.set('bags', 'oneBag', true); NS.set('bags', 'free', true); return a, e == NS.kit.C.edge[1], cv, f""", ns20)
+check("Fade junk, Quality edges, One bag and Free slots each turn off at once", r == (1, True, "0", ""), r)
+r = lua(L20, "__fire('BANKFRAME_OPENED'); local b = NS.bags.bankSort; b.scripts.OnClick(b); return BankFrame.NineSlice:GetAlpha(), NS.bags.slots[BankFrameItem1].edge.rgba[2], __bankSorted", ns20)
+check("the bank: the same card, a green item edged green, and its own Sort", r == (0, 1, 1), r)
+r = lua(L20, "NS.ui.open('bags'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'bags' then return NS.ui.pages.bags.failed, c.status end end", ns20)
+check("the Bags page builds and its self-check passes", r == (None, "pass"), r)
+check("no errors from bags", ns20.lastError is None, ns20.lastError)
+L21, ns21 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {bags = {enabled = false}}, pos = {}}}}")
+r = lua(L21, "ContainerFrameCombinedBags:Show(); return NS.modules.bags.state, __cvars.combinedBags, ContainerFrameCombinedBags.NineSlice:GetAlpha(), next(NS.bags.slots)", ns21)
+check("bags off: the game's bags and its one-bag setting are left alone", r == ("off", "0", 1, None), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

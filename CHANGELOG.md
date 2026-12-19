@@ -3,6 +3,28 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.7.0 (2026-12-19)
+
+Bags in Beautiful UI's look, on a new **Bags** page (`/bui bags`). After installing, Reload UI is enough (no full
+restart): every file was already in the addon from 1.0.0.
+
+- **One bag**: all your bags in one window, using the game's own one-bag setting (Beautiful UI turns it on for you;
+  turn One bag off for a window per bag). The window sits on a Soft Slate card with the game's frame art faded.
+- **Slots**: each slot is a slate square edged in its item's quality colour, from green up (**Quality edges**), and
+  grey junk shows faded and colourless so what's left to sell stands out (**Fade junk**).
+- **Free slots and Sort**: a strip under your bags says how many slots are free (for example "5 of 16 free") beside a
+  **Sort** button that has the game tidy your bags. Sorting waits until you're out of a fight.
+- **Where**: the one-bag window opens at its own spot, bottom right, which moves in move-frames mode like any frame;
+  or pick **The game's place**. Each layout places it.
+- **The game's buttons**: the item buttons stay the game's, so using, moving, selling and dragging items work as
+  before, and marks other addons put on them (Leon's Academy's among them) stay.
+- **Bank**: the bank gets the same card, quality edges and its own Sort button.
+- Each choice applies at once; the whole part turns off under Quick > Modules (after Reload UI), leaving the game's
+  bags and its one-bag setting alone. Beside another UI addon's bags, ours stay off.
+- **Guide**: a new Bags area; `/bui bags` under Commands; 1.7 taken off Coming next.
+- **Self-check**: which bag windows were found, the one-bag setting, how many slots were dressed, how the game fills
+  them, your free slots, and whether the sort calls exist.
+
 ## 1.6.0 (2026-12-19)
 
 Six of the game's windows in Beautiful UI's look, on a new **Game windows** page (`/bui windows`). After installing,

@@ -205,6 +205,19 @@ add("skins", "Game windows", function()
   if not S.done.CharacterFrame and NS.get("skins", "character") then return "fail", "CharacterFrame wasn't found" end
   return "pass", "restyled: " .. table.concat(parts, "; ") .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
 end)
+add("bags", "Bags", function()
+  need(NS.bags and NS.bags.on, "bags are off")
+  local B = NS.bags
+  local n = 0
+  for _ in pairs(B.slots) do n = n + 1 end
+  local wins = {}
+  for _, f in ipairs(B.windows()) do table.insert(wins, (f.GetName and f:GetName()) or "?") end
+  if #wins == 0 then return "fail", "no bag windows found (ContainerFrameCombinedBags, ContainerFrame1...)" end
+  local free, total = B.freeSlots()
+  return "pass", string.format("windows: %s; one-bag setting: %s; slots dressed so far: %d (open your bags first); filled by: %s; free: %d of %d; sort call: %s; bank sort: %s",
+    table.concat(wins, ", "), tostring(B.combined), n, tostring(B.how), free, total,
+    (NS.api("Container", "SortBags") or rawget(_G, "SortBags")) and "yes" or "no", (NS.api("Container", "SortBankBags") or rawget(_G, "SortBankBags")) and "yes" or "no")
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

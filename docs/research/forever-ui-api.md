@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-to 1.6 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+to 1.7 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -45,5 +45,7 @@ that settles one.
 | 36 | Unit events (`UNIT_HEALTH`, `UNIT_AURA`, `UNIT_SPELLCAST_*`, `UNIT_THREAT_SITUATION_UPDATE`) fire for `nameplateN` units when registered without a unit | Nameplates | Assumed |
 | 37 | The windows are `CharacterFrame`, `SpellBookFrame` or `PlayerSpellsFrame`, `PlayerTalentFrame`, `ClassTalentFrame` or `TalentFrame`, `MailFrame` and `OpenMailFrame`, `MerchantFrame`, `GameMenuFrame`; the spellbook and talents may come from load-on-demand addons (`Blizzard_PlayerSpells`, `Blizzard_SpellBook`, `Blizzard_TalentUI`, `Blizzard_ClassTalentUI`) | Game windows (1.6) | **Unknown**: check `skins` lists the ones found; Forever's own talent window may have another name |
 | 38 | A window's frame art is its `NineSlice`, `Bg`, `TopTileStreaks`, `Border` or `Header` and its insets' (`Inset`, `LeftInset`...), or, in older frames, its own textures in the BACKGROUND and BORDER layers; fading them by alpha leaves the window working | Game windows | Assumed (check `skins` counts the art faded per window; look at each window in game) |
+| 39 | The game's one-bag window is `ContainerFrameCombinedBags`, shown while the `combinedBags` setting (`C_CVar`) is 1; separate bags are `ContainerFrame1`-`13`. Item buttons come from the window's `EnumerateValidItems` (else `<window>Item<n>`) and know their bag (`GetBagID`) and slot (`GetID`); `UpdateItems` (or `ContainerFrame_Update`) fills them and can be post-hooked; `UpdateContainerFrameAnchors` places the windows | Bags (1.7) | **Unknown**: check `bags` lists the windows, the one-bag setting and how slots are filled |
+| 40 | `C_Container.GetContainerItemInfo(bag, slot).quality`, `GetContainerNumFreeSlots`, `GetContainerNumSlots`, `SortBags`, `SortBankBags`; the bank is `BankFrame` with `BankFrameItem1`-`28` | Bags | Assumed (check `bags` says whether the sort calls exist) |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

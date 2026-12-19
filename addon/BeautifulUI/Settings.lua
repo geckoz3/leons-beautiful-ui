@@ -230,6 +230,23 @@ opt({mod = "skins", key = "merchant", kind = "toggle", default = true, card = "G
 opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game windows", label = "Game menu",
   tip = "The menu Escape opens."})
 
+-- ---------------------------------------------------------------- Bags (1.7)
+opt({mod = "bags", key = "enabled", kind = "toggle", default = true, card = "Bags", label = "Bags", reload = true,
+  tip = "The game's bags in Beautiful UI's look. The item buttons stay the game's: using, moving and selling items work as before."})
+opt({mod = "bags", key = "oneBag", kind = "toggle", default = true, card = "Bags", label = "One bag",
+  tip = "All your bags in one window (the game's own one-bag setting). Off: a window for each bag."})
+opt({mod = "bags", key = "place", kind = "choice", default = "spot", card = "Bags", label = "Where",
+  tip = "The one-bag window at its own spot, bottom right (move-frames mode moves it), or where the game puts it.",
+  choices = {{"spot", "Its own spot"}, {"game", "The game's place"}}})
+opt({mod = "bags", key = "free", kind = "toggle", default = true, card = "Bags", label = "Free slots",
+  tip = "A strip under your bags with how many slots are free, beside the Sort button."})
+opt({mod = "bags", key = "quality", kind = "toggle", default = true, card = "Slots", label = "Quality edges",
+  tip = "Each slot edged in its item's quality colour, from green up."})
+opt({mod = "bags", key = "junk", kind = "toggle", default = true, card = "Slots", label = "Fade junk",
+  tip = "Grey items show faded and colourless, so what's left to sell stands out."})
+opt({mod = "bags", key = "bank", kind = "toggle", default = true, card = "Slots", label = "Bank",
+  tip = "The bank in the same look, with its own Sort button."})
+
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
   tip = "Frames snap to this grid as you drag them. Off: no snapping.",
@@ -306,15 +323,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
     focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

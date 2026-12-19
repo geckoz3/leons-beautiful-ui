@@ -364,3 +364,43 @@ MailFrame = CreateFrame("Frame", "MailFrame", UIParent)
 MailFrame.NineSlice = CreateFrame("Frame", nil, MailFrame)
 SpellBookFrame = CreateFrame("Frame", "SpellBookFrame", UIParent)
 SpellBookFrame.NineSlice = CreateFrame("Frame", nil, SpellBookFrame)
+
+-- ---------------------------------------------------------------- 1.7: bags and the bank
+-- the game's one-bag window, the modern way: its item buttons come from EnumerateValidItems and UpdateItems fills it.
+-- Bag 0 slot 1: an epic, slot 2: grey junk, slot 3: empty. 16 slots in all, 5 free.
+__bagItems = {[0] = {[1] = {quality = 4}, [2] = {quality = 0}}}
+__cvars = {combinedBags = "0"}
+C_CVar = {GetCVar = function(k) return __cvars[k] end, SetCVar = function(k, v) __cvars[k] = v end}
+__sorted, __bankSorted = 0, 0
+C_Container = {
+  GetContainerItemInfo = function(bag, slot) return __bagItems[bag] and __bagItems[bag][slot] end,
+  GetContainerNumFreeSlots = function(bag) return bag == 0 and 5 or 0 end,
+  GetContainerNumSlots = function(bag) return bag == 0 and 16 or 0 end,
+  SortBags = function() __sorted = __sorted + 1 end,
+  SortBankBags = function() __bankSorted = __bankSorted + 1 end,
+}
+ContainerFrameCombinedBags = CreateFrame("Frame", "ContainerFrameCombinedBags", UIParent)
+ContainerFrameCombinedBags.NineSlice = CreateFrame("Frame", nil, ContainerFrameCombinedBags)
+__bagButtons = {}
+for i = 1, 3 do
+  local b = CreateFrame("Button", nil, ContainerFrameCombinedBags)
+  b.icon = b:CreateTexture()
+  b.NormalTexture = b:CreateTexture()
+  function b:GetNormalTexture() return self.NormalTexture end
+  function b:GetBagID() return 0 end
+  function b:GetID() return i end
+  function b:SetDesaturated() end
+  __bagButtons[i] = b
+end
+function ContainerFrameCombinedBags:EnumerateValidItems() local i = 0; return function() i = i + 1; if __bagButtons[i] then return i, __bagButtons[i] end end end
+function ContainerFrameCombinedBags:UpdateItems() end
+function Obj:SetDesaturated(v) rawset(self, "_desat", v) end
+function UpdateContainerFrameAnchors() ContainerFrameCombinedBags:ClearAllPoints(); ContainerFrameCombinedBags:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -100, 100) end
+ITEM_QUALITY_COLORS[4] = {r = 0.64, g = 0.21, b = 0.93}; ITEM_QUALITY_COLORS[2] = {r = 0.12, g = 1, b = 0}
+BankFrame = CreateFrame("Frame", "BankFrame", UIParent)
+BankFrame.NineSlice = CreateFrame("Frame", nil, BankFrame)
+BankFrameItem1 = CreateFrame("Button", "BankFrameItem1", BankFrame)
+function BankFrameItem1:GetBagID() return -1 end
+function BankFrameItem1:GetID() return 1 end
+BankFrameItem1.icon = BankFrameItem1:CreateTexture()
+__bagItems[-1] = {[1] = {quality = 2}}
