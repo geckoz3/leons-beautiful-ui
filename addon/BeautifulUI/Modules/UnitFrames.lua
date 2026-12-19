@@ -253,10 +253,10 @@ function UF.onEvent(f, e, u)
 end
 function UF.updateAll() for _, f in pairs(UF.frames) do UF.update(f) end end
 
--- ---------------------------------------------------------------- buffs and debuffs (party frames now, raid frames later)
+-- ---------------------------------------------------------------- buffs and debuffs (party and raid frames)
 -- UF.auras(f, o) gives a frame a row of aura icons beside it: debuffs first (edged in their kind's colour), then
 -- smaller buffs. o = {debuffs() -> "all" | "dispel" | "none", buffs() -> "mine" | "all" | "none", max = 3, side() ->
--- "right" | "below"}. Hidden values: an aura's picture goes straight to the texture; its count, kind and timer are used
+-- "right" | "below" | "inside"}. Hidden values: an aura's picture goes straight to the texture; its count, kind and timer are used
 -- only when the game shows them (a hidden timer goes to the game's own cooldown swipe if it offers one, else none).
 UF.MAX_AURAS = 3
 UF.DEBUFF_COLOUR = {Magic = {0.2, 0.6, 1}, Curse = {0.6, 0, 1}, Disease = {0.6, 0.4, 0}, Poison = {0, 0.6, 0}}
@@ -300,6 +300,11 @@ function UF.auras(f, o)
   row:SetSize(1, 1)
   f.auraRow, f.auraOpts, f.auraIcons = row, o, {}
   for i = 1, (o.max or UF.MAX_AURAS) * 2 do f.auraIcons[i] = UF.auraIcon(row, f) end
+  -- inside the frame (raid frames): above its bars and text, and clicks go through to the frame (click to target)
+  if o.side and o.side() == "inside" then
+    row:SetFrameLevel((f:GetFrameLevel() or 1) + 5)
+    for _, b in ipairs(f.auraIcons) do b:EnableMouse(false) end
+  end
   if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, "UNIT_AURA", f.unit) else pcall(f.RegisterEvent, f, "UNIT_AURA") end
   return row
 end
@@ -351,6 +356,7 @@ function UF.auraUpdate(f)
   local max = o.max or UF.MAX_AURAS
   local _, h = f.dims()
   local big, small = math.max(14, h - 10), math.max(12, math.floor((h - 10) * 0.7))
+  if o.side and o.side() == "inside" then big = math.max(10, math.floor(h * 0.42)); small = big end
   local n = 0
   local exists = NS.V(UnitExists, f.unit)
   local function fill(filter, harm, size)
@@ -373,15 +379,18 @@ function UF.auraUpdate(f)
   f.auraCount = n
   UF.auraPlace(f)
 end
--- the icons in a line beside the frame (to its right) or under it, when frames stand side by side
+-- the icons in a line beside the frame (to its right), under it when frames stand side by side, or inside it at the
+-- bottom left (raid frames)
 function UF.auraPlace(f)
-  local below = f.auraOpts.side and f.auraOpts.side() == "below"
+  local side = f.auraOpts.side and f.auraOpts.side()
+  local below = side == "below"
   local prev
   for i = 1, f.auraCount or 0 do
     local b = f.auraIcons[i]
     b:ClearAllPoints()
     if not prev then
-      if below then b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3) else b:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, -2) end
+      if side == "inside" then b:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 2, 2)
+      elseif below then b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3) else b:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, -2) end
     elseif below then b:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
     else b:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0) end
     prev = b

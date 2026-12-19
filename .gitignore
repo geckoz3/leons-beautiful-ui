@@ -43,3 +43,5 @@ luac.out
 __pycache__/
 .release/
 graphify-out/
+.missing_words
+.unused_words

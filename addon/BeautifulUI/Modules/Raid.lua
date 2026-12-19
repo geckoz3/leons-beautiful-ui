@@ -1,5 +1,148 @@
--- Leon's Beautiful UI: raid frames (coming in 1.3). Raid frames, and a profile per talent spec.
--- In the addon list from 1.0.0 so the release that fills it needs only Reload UI (new files need a full restart).
+-- Leon's Beautiful UI: raid frames (1.3). Your raid's frames in one block that moves as one in move-frames mode, built
+-- from the unit frames' pieces (UF.button, UF.layout, UF.update, UF.auras), like the party frames. There are 40 secure
+-- unit buttons (raid1 to raid40), each shown by the game's unit watch while that member exists, placed in their raid
+-- group's column (or row) by the raid roster. Places change only out of combat (LeonKit's combat queue): a member who
+-- swaps groups in a fight keeps their old spot until it ends, but every button always shows its own member.
+-- Health text, power bars, range fading, debuffs and Show follow the party frames' choices, so the two look alike;
+-- debuffs sit inside each frame (two at most), and buffs are left off to keep a full raid readable.
 local _, NS = ...
 NS = NS or {}
-NS.module("raid", {name = "Raid frames", order = 6, since = "1.3"})
+local L = NS.L
+local R = {frames = {}, on = false, groups = 8}
+NS.raid = R
+R.SIZE = {S = {72, 32}, M = {90, 38}, L = {110, 44}}
+R.GAP = 4
+R.MAX = 40
+R.FADE = 0.45
+-- the game's raid frames; the raid manager beside them (raid tools, markers) stays
+R.GAME = {"CompactRaidFrameContainer"}
+
+local function dims()
+  local s = R.SIZE[NS.get("raid", "size")] or R.SIZE.M
+  return s[1], s[2]
+end
+
+-- the name at the top, the health text at the bottom right: a raid frame is too narrow for both on one line
+local function afterLayout(f)
+  local w = f.dims()
+  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", 4, -3); f.name:SetWidth(w - 12)
+  f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, 10, "")
+  f.name:SetJustifyH("LEFT")
+  f.htext:ClearAllPoints(); f.htext:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -3, 2); f.htext:SetWidth(w - 8)
+  f.htext:SetFont(NS.font(), 9, "")
+end
+
+function R.member(i)
+  local f = NS.uf.button("raid" .. i, "raid" .. i, R.holder)
+  f.dims = dims
+  f.showPower = function() return NS.get("party", "power") end
+  f.showLevel = function() return false end
+  f.hmode = function() return NS.get("party", "healthText") end
+  f.afterLayout = afterLayout
+  NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return "none" end,
+    max = 2, side = function() return "inside" end})
+  R.frames[i] = f
+  return f
+end
+
+-- where each raid member goes: {group, place in the group}, by the roster; members it doesn't place fill the gaps
+function R.slots()
+  local count, slot, spare = {}, {}, {}
+  local info = rawget(_G, "GetRaidRosterInfo")
+  for i = 1, R.MAX do
+    local g
+    if info then local _, _, sub = NS.V(info, i); g = tonumber(sub) end
+    if g and g >= 1 and g <= 8 and (count[g] or 0) < 5 then
+      count[g] = (count[g] or 0) + 1
+      slot[i] = {g, count[g]}
+    else table.insert(spare, i) end
+  end
+  local g = 1
+  for _, i in ipairs(spare) do
+    while g <= 8 and (count[g] or 0) >= 5 do g = g + 1 end
+    if g > 8 then break end
+    count[g] = (count[g] or 0) + 1
+    slot[i] = {g, count[g]}
+  end
+  return slot
+end
+-- every member's place, and the block's size (waits for the end of combat)
+function R.layout()
+  NS.LK.safe("raid layout", function()
+    local w, h = dims()
+    local rows = NS.get("raid", "grow") == "rows"
+    local slot = R.slots()
+    for i, f in ipairs(R.frames) do
+      local s = slot[i] or {8, 5}
+      local g, k = s[1], s[2]
+      f:ClearAllPoints()
+      if rows then f:SetPoint("TOPLEFT", R.holder, "TOPLEFT", (k - 1) * (w + R.GAP), -(g - 1) * (h + R.GAP))
+      else f:SetPoint("TOPLEFT", R.holder, "TOPLEFT", (g - 1) * (w + R.GAP), -(k - 1) * (h + R.GAP)) end
+    end
+    local G = R.groups
+    if rows then R.holder:SetSize(5 * w + 4 * R.GAP, G * h + (G - 1) * R.GAP)
+    else R.holder:SetSize(G * w + (G - 1) * R.GAP, 5 * h + 4 * R.GAP) end
+    if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
+  end)
+  for _, f in ipairs(R.frames) do NS.uf.layout(f) end
+end
+function R.setDriver()
+  R.driver = "[group:raid] show; hide"
+  NS.LK.safe("raid driver", function()
+    if RegisterStateDriver then RegisterStateDriver(R.holder, "visibility", R.driver) end
+  end)
+end
+function R.rangeTick()
+  for _, f in ipairs(R.frames) do
+    if f:IsShown() then f:SetAlpha(NS.party.near(f.unit) and 1 or R.FADE) end
+  end
+end
+function R.setRange()
+  if NS.get("party", "range") then NS.LK.tick("bui-raid", 0.4, R.rangeTick); R.rangeTick()
+  else
+    NS.LK.untick("bui-raid")
+    for _, f in ipairs(R.frames) do f:SetAlpha(1) end
+  end
+end
+function R.updateAll()
+  for _, f in ipairs(R.frames) do if f:IsShown() then NS.uf.update(f) end end
+end
+function R.roster()
+  R.layout()
+  R.updateAll()
+end
+
+NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
+  enable = function()
+    R.holder = CreateFrame("Frame", "BeautifulUI_Raid", UIParent, "SecureHandlerStateTemplate")
+    R.holder:SetFrameStrata("LOW")
+    for i = 1, R.MAX do
+      local f = R.member(i)
+      if RegisterUnitWatch then RegisterUnitWatch(f) end
+    end
+    NS.scaleFrame(R.holder)
+    R.layout()
+    R.setDriver()
+    for _, n in ipairs(R.GAME) do NS.hideGame(n) end
+    NS.mover.add(R.holder, "raid", L["Raid frames"], "raid")
+    NS.on("GROUP_ROSTER_UPDATE", R.roster)
+    NS.on("PARTY_LEADER_CHANGED", R.updateAll)
+    NS.on("PLAYER_ENTERING_WORLD", R.roster)
+    R.setRange()
+    NS.fader.add(R.holder, function() return NS.get("party", "show") end)
+    R.on = true
+  end,
+  disable = function()
+    for _, n in ipairs(R.GAME) do NS.giveBack(n) end
+    NS.LK.untick("bui-raid")
+  end,
+})
+NS.on("BUI_SET", function(mod, key)
+  if not R.on then return end
+  if mod == "unitframes" and key == "color" then R.updateAll(); return end
+  if mod == "raid" then R.layout(); R.updateAll(); return end
+  if mod ~= "party" then return end
+  if key == "power" then R.layout(); R.updateAll()
+  elseif key == "range" then R.setRange()
+  elseif key == "healthText" or key == "debuffs" then R.updateAll() end
+end)

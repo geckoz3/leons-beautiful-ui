@@ -3,6 +3,32 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.3.0 (2026-12-19)
+
+Raid frames, and a profile for each talent spec. After installing, Reload UI is enough (no full restart): every file
+was already in the addon from 1.0.0.
+
+- **Raid frames** (new Raid card on the page now called **Party and raid**, `/bui raid`): your raid's frames in place
+  of the game's, in one block you move as one in move-frames mode. Each raid group gets a column (**Groups: Side by
+  side**, the default) or a row (**Stacked**), members in roster order. **Size**: small, medium or large. Click a
+  member to target them; right-click for their menu. The block shows only in a raid; the game's raid tools (ready
+  check, markers) stay where they were. Names sit at the top of each frame and the health text at the bottom right.
+- **Like the party**: the raid frames follow the party's **Health text**, **Power bars**, **Fade out of range** and
+  **Show**, and its **Debuffs** choice, with up to two debuffs inside each frame (edged in their kind's colour). Raid
+  frames leave buffs off. These choices' tips now say they cover both.
+- **Group changes in a fight**: a member who changes group keeps their spot until the fight ends (frames can't move in
+  combat), and their frame always shows the right person.
+- **Talent specs** (new card on Profiles): pick a profile for each of this character's specs. Changing spec switches
+  to it, with a line in chat, and logging in on that spec starts on it. **Don't switch** (the default) leaves the
+  profile alone. Deleting a profile takes it off the specs.
+- **Switching profile applies at once**: every setting that differs between the two profiles takes effect straight
+  away, as if you'd picked it. Only a new theme, edges, font or a part turned on or off still waits for Reload UI.
+- **Layouts**: each places the raid block (Classic puts it where the party sits; Compact makes it small).
+- **Guide**: new Raid frames area; Talent specs and the new Switch wording under Profiles; `/bui raid` under
+  Commands; 1.3 taken off Coming next.
+- **Self-check**: checks the raid frames (buttons, the game's raid frames found and hidden, the roster call) and which
+  talent calls this client has.
+
 ## 1.2.0 (2026-12-19)
 
 Buffs and debuffs on party frames, action bars, a Show choice for each part, three setup questions, and profile
