@@ -129,6 +129,27 @@ local function short(n)
   if n >= 1e6 then return string.format("%.1fm", n / 1e6) elseif n >= 1e4 then return string.format("%.0fk", n / 1e3) end
   return tostring(math.floor(n + 0.5))
 end
+-- (1.30) the power numbers: value, percent or both; hidden ones only through the game's formatting
+UF.PTEXT_H = 11
+function UF.powerText(f)
+  local fs, mode = f.ptext, f.pmode()
+  if not (fs and fs:IsShown()) or mode == "none" then return end
+  local cur, max = NS.raw(UnitPower, f.unit), NS.raw(UnitPowerMax, f.unit)
+  if cur == nil or max == nil then fs:SetText(""); return end
+  if NS.issecret(cur) or NS.issecret(max) then
+    local ok = pcall(function()
+      local ab = rawget(_G, "AbbreviateLargeNumbers") or rawget(_G, "AbbreviateNumbers")
+      if mode ~= "percent" and ab then fs:SetFormattedText("%s", ab(cur)) else fs:SetText("") end
+    end)
+    if not ok then fs:SetText("") end
+    return
+  end
+  if max <= 0 then fs:SetText(""); return end
+  local pct = math.floor(cur / max * 100 + 0.5)
+  if mode == "percent" then fs:SetText(pct .. "%")
+  elseif mode == "value" then fs:SetText(short(cur))
+  else fs:SetText(short(cur) .. " · " .. pct .. "%") end
+end
 -- the health text for a unit: plain numbers in our own maths; hidden ones only through the game's formatting
 function UF.healthText(fs, unit, mode)
   if mode == "none" then fs:SetText(""); return end
@@ -190,6 +211,9 @@ function UF.button(unit, id, parent)
   f.over:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
   f.name = NS.unitText(f.over, 12, true)
   f.htext = NS.unitText(f.over, 11)
+  -- (1.30) the power numbers, on a power bar tall enough to hold them (player, target and focus)
+  f.ptext = NS.unitText(f.over, 9); f.ptext:SetJustifyH("RIGHT"); f.ptext:Hide()
+  f.pmode = function() return f.big and NS.get("unitframes", "powerText") or "none" end
   f.htext:SetJustifyH("RIGHT")
   f.level = NS.unitText(f.over, 10)
   f.level:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
@@ -249,6 +273,7 @@ function UF.layout(f)
     f:SetSize(w, h)
     local head = f.header()
     local pw = f.showPower() and math.max(f.big and 5 or 4, math.floor((h - (head and UF.HEAD or 0)) * 0.12)) or 0
+    if pw > 0 and f.pmode() ~= "none" then pw = math.max(pw, UF.PTEXT_H) end
     -- (1.13) the portrait: a square the frame's inner height, left of the bars (right for the target)
     local pk = f.portrait()
     local ps = (pk ~= "off") and (h - 6) or 0
@@ -292,6 +317,8 @@ function UF.layout(f)
     -- (1.24) with the name on the header line, the health text has the whole bar (it was cut off at "5,721 10...")
     f.htext:SetWidth(head and (bw - 12) or (bw * 0.45))
     f.htext:SetShown(big)
+    f.ptext:ClearAllPoints(); f.ptext:SetPoint("RIGHT", f.power, "RIGHT", -4, 0); f.ptext:SetWidth(bw - 8)
+    f.ptext:SetShown(pw > 0 and f.pmode() ~= "none")
     f.strip:ClearAllPoints(); f.strip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0); f.strip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
     f.role:ClearAllPoints(); f.role:SetPoint("TOPRIGHT", f.health, "TOPRIGHT", -3, -2)
     if f.afterLayout then f.afterLayout(f) end
@@ -419,6 +446,7 @@ function UF.update(f)
     local pmax, pcur = NS.raw(UnitPowerMax, unit), NS.raw(UnitPower, unit)
     if pmax ~= nil then pcall(f.power.SetMinMaxValues, f.power, 0, pmax) end
     if pcur ~= nil then pcall(f.power.SetValue, f.power, pcur) end
+    UF.powerText(f)
   end
 end
 function UF.onEvent(f, e, u)
@@ -435,6 +463,7 @@ function UF.onEvent(f, e, u)
       local pmax, pcur = NS.raw(UnitPowerMax, f.unit), NS.raw(UnitPower, f.unit)
       if pmax ~= nil then pcall(f.power.SetMinMaxValues, f.power, 0, pmax) end
       if pcur ~= nil then pcall(f.power.SetValue, f.power, pcur) end
+      UF.powerText(f)
     end
   else UF.update(f) end
 end
@@ -801,7 +830,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "unitframes" or not UF.on then return end
-  if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" or key == "portrait" then
+  if key == "playerSize" or key == "targetSize" or key == "power" or key == "level" or key == "portrait" or key == "powerText" then
     for _, f in pairs(UF.frames) do UF.layout(f) end
   elseif key == "tot" or key == "pet" then UF.setWatch(key)
   elseif key == "focus" then UF.setWatch(key); UF.setCast()

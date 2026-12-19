@@ -1184,6 +1184,21 @@ rs = rawget(c, 'resetBtn')
 local cw = c:GetWidth(); return note and note:GetWidth() + 14 <= cw - 10 - rs:GetWidth(), rs:GetWidth(), rs:GetHeight()""", ns38)
 check("(1.28.1) a card's Reset is small, and its note stops short of it", r == (True, 48, 18), r)
 
+# ---------------------------------------------------------------- 40. 1.30: the Look page's example
+r = lua(L38, """NS.ui.open('look'); local O = NS.options; local first = O.lookBox
+local sq = NS.skin.square; NS.set('look', 'edges', 'square'); local second = O.lookBox
+local after = NS.skin.square; NS.set('look', 'edges', 'round')
+return first ~= nil, second ~= first, first.shown, after == sq, NS.lastError""", ns38)
+check("(1.30) the Look page shows an example that's drawn again with each choice, and the kit's own edges stay as they are until Reload UI", r == (True, True, False, True, None), r)
+
+# ---------------------------------------------------------------- 41. 1.30: power numbers
+r = lua(L38, """local f = NS.uf.frames.player; NS.uf.update(f); local shown, txt = f.ptext:IsShown(), f.ptext:GetText()
+local h = f.power and f.power:GetHeight() or 0
+NS.set('unitframes', 'powerText', 'none'); local off = f.ptext:IsShown()
+NS.set('unitframes', 'powerText', 'value')
+return shown, txt ~= nil and txt ~= '', h >= 11, off, NS.lastError""", ns38)
+check("(1.30) the player's power bar shows its number, tall enough to read; None hides it", r == (True, True, True, False, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

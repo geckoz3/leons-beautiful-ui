@@ -79,6 +79,9 @@ opt({mod = "unitframes", key = "pet", kind = "toggle", default = true, card = "F
   tip = "A small frame for your pet, with its power bar. Off: the game's own pet frame."})
 opt({mod = "unitframes", key = "healthText", kind = "choice", default = "both", card = "Bars", label = "Health text",
   tip = "What the health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
+opt({mod = "unitframes", key = "powerText", kind = "choice", default = "value", card = "Bars", label = "Power text",
+  tip = "Numbers on the power bar of your player, target and focus frames (the bar grows to hold them).",
+  choices = {{"both", "Both"}, {"value", "Power"}, {"percent", "Percent"}, {"none", "None"}}})
 opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
   tip = "Class colours for players and friend-or-foe colours for creatures, or your theme's colour for everyone.",
   choices = {{"class", "Class"}, {"theme", "Theme"}}})

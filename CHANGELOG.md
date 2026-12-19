@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.30.0 (2026-12-19)
+
+- **Look > Example**: the Look page now shows a small example beside the options (a unit frame, a bar and a card) that
+  redraws with each choice, so you can see Edges, Font, Bars, Cards and Depth before you Reload UI.
+- **Unit frames > Bars > Power text**: the player, target and focus power bars now show their mana, rage or energy
+  number on the right (Value by default; Percent, Both or None). The power bar grows a little so the number is
+  readable.
+
 ## 1.29.0 (2026-12-19)
 
 - **Action bars > Menu and bag bars**: Beautiful UI's own buttons now replace the game's ornate menu and bag buttons
