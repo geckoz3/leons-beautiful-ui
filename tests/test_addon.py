@@ -965,6 +965,14 @@ b.scripts.OnLeave(b); return a, h, up, p[1], p[2] == b, p[3], b.tag.shown""", ns
 check("a frame's name is on a tag outside its box, shown while pointed at (under it at the top of the screen)", r == (False, True, "BOTTOMLEFT", "TOPLEFT", True, "BOTTOMLEFT", False), r)
 r = lua(L28, "local M = NS.mover; local pv = M.byId.player.box.pv; M.syncBoxes(); local same = M.byId.player.box.pv == pv; NS.set('unitframes', 'playerSize', 'L'); local again = M.byId.player.box.pv ~= pv; NS.set('unitframes', 'playerSize', 'M'); return same, again", ns28)
 check("a preview is drawn again only when its frame's size or settings change", r == (True, True), r)
+r = lua(L28, '''NS.set("mover", "grid", 0); local M = NS.mover; local b = M.byId.player.box; local t = M.byId.target.box
+local tx, ty = M.centreOf(t)
+b:ClearAllPoints(); b:SetPoint("CENTER", UIParent, "CENTER", -150, ty + 3)
+b.dragging = true; b.scripts.OnUpdate(b); local guide = M.hline.shown; b.dragging = nil
+local _, ay = M.align(b, M.centreOf(b))
+b.scripts.OnDragStop(b); local y = NS.profile().pos.player[4] == ay and ay ~= ty + 3; ty = true; NS.set("mover", "grid", 8); NS.undo.clear()
+return guide, y == ty, M.hline.shown''', ns28)
+check("(1.17) dragging a frame in line with another shows a guide, and with Grid off it lands exactly in line", r == (True, True, False), r)
 r = lua(L28, "NS.mover.lock(); return NS.mover.byId.player.box.shown, NS.mover.byId.bags.box.shown", ns28)
 check("Done hides the boxes and their previews", r == (False, False), r)
 check("no errors from the previews", ns28.lastError is None, ns28.lastError)

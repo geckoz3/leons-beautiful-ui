@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.17.0 (2026-12-19)
+
+Lining frames up in move-frames mode: the fourth step of the redesign. Reload UI is enough.
+
+- **Move frames > lining up**: while you drag a frame, a line in your theme's colour runs across the screen when its
+  left edge, middle or right edge (or top, middle or bottom) lines up with another frame's. With Grid off, letting go
+  there puts it exactly in line; with a grid on, the grid places it as before.
+
 ## 1.16.0 (2026-12-19)
 
 Calmer party and raid frames, and alerts on the frames: the third step of the redesign. Reload UI is enough.

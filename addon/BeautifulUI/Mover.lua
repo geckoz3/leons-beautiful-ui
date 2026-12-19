@@ -52,9 +52,9 @@ function MV.remember(id, nudge)
     label = string.format(L["%s moved"], e and e.label or id), merge = nudge and ("nudge " .. id) or nil})
 end
 -- save a frame's place: its centre against the screen's centre, snapped to the grid
-function MV.save(id, x, y)
+function MV.save(id, x, y, exact)
   local g = tonumber(NS.get("mover", "grid")) or 0
-  if g > 0 then x, y = math.floor(x / g + 0.5) * g, math.floor(y / g + 0.5) * g end
+  if g > 0 and not exact then x, y = math.floor(x / g + 0.5) * g, math.floor(y / g + 0.5) * g end
   MV.remember(id)
   NS.profile().pos[id] = {"CENTER", "CENTER", x, y}
   MV.place(id)
@@ -216,7 +216,11 @@ function MV.makeBox(e)
     self:StopMovingOrSizing()
     self.dragging = nil
     local x, y = MV.centreOf(self)
-    MV.save(self.e.id, x, y)
+    -- (1.17) with Grid off, a frame lined up with another lands exactly in line (with a grid, the grid places it)
+    local ax, ay = MV.align(self, x, y)
+    MV.showGuides(false)
+    local g = tonumber(NS.get("mover", "grid")) or 0
+    if g <= 0 and (ax or ay) then MV.save(self.e.id, ax or x, ay or y, true) else MV.save(self.e.id, x, y) end
     self.moved = true
     MV.syncBoxes()
   end)
@@ -225,6 +229,8 @@ function MV.makeBox(e)
     local x, y = MV.centreOf(self)
     local f, s = self.e.frame, self.e.frame:GetScale() or 1
     if not NS.LK.inCombat() then f:ClearAllPoints(); f:SetPoint("CENTER", UIParent, "CENTER", x / s, y / s) end
+    local ax, ay, gx, gy = MV.align(self, x, y)
+    MV.showGuides(true, gx, gy)
   end)
   b:SetScript("OnClick", function(self)
     if self.moved then self.moved = nil end
@@ -282,6 +288,48 @@ function MV.syncBoxes()
       MV.syncTag(b)
     end
   end
+end
+
+-- (1.17) alignment: while you drag, a line in your theme's colour shows when the box's left edge, centre or right edge
+-- (or top, middle, bottom) is within MV.NEAR of another frame's. Returns the centre that puts it exactly in line, and
+-- where the lines go.
+MV.NEAR = 5
+function MV.edges(b, x, y)
+  local w, h = b:GetWidth() or 0, b:GetHeight() or 0
+  return {x - w / 2, x, x + w / 2}, {y + h / 2, y, y - h / 2}
+end
+function MV.align(b, x, y)
+  local xs, ys = MV.edges(b, x, y)
+  local bestX, bestY, ax, ay, gx, gy = MV.NEAR + 1, MV.NEAR + 1, nil, nil, nil, nil
+  for _, e in ipairs(MV.list) do
+    local o = e.box
+    if o and o ~= b and o:IsShown() then
+      local oxs, oys = MV.edges(o, MV.centreOf(o))
+      for i = 1, 3 do
+        for j = 1, 3 do
+          local d = math.abs(xs[i] - oxs[j])
+          if d < bestX then bestX, ax, gx = d, x + (oxs[j] - xs[i]), oxs[j] end
+          d = math.abs(ys[i] - oys[j])
+          if d < bestY then bestY, ay, gy = d, y + (oys[j] - ys[i]), oys[j] end
+        end
+      end
+    end
+  end
+  return ax, ay, gx, gy
+end
+function MV.showGuides(on, gx, gy)
+  local f = MV.frame
+  if not f then return end
+  if not MV.vline then
+    local c = NS.kit.C.line
+    MV.vline = f:CreateTexture(nil, "OVERLAY"); MV.vline:SetColorTexture(c[1], c[2], c[3], 0.85); MV.vline:SetWidth(1)
+    MV.hline = f:CreateTexture(nil, "OVERLAY"); MV.hline:SetColorTexture(c[1], c[2], c[3], 0.85); MV.hline:SetHeight(1)
+  end
+  MV.vline:ClearAllPoints(); MV.hline:ClearAllPoints()
+  if on and gx then MV.vline:SetPoint("TOP", f, "TOP", gx, 0); MV.vline:SetPoint("BOTTOM", f, "BOTTOM", gx, 0) end
+  if on and gy then MV.hline:SetPoint("LEFT", f, "LEFT", 0, gy); MV.hline:SetPoint("RIGHT", f, "RIGHT", 0, gy) end
+  MV.vline:SetShown(on and gx and true or false)
+  MV.hline:SetShown(on and gy and true or false)
 end
 
 -- (1.12.1) the party box shows with Preview: Party, the raid box with a raid size
