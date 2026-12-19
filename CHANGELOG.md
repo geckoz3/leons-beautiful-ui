@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.27.0 (2026-12-19)
+
+The glass look of Leon's Academy on your frames, and chat tabs you can read, from your 11:01 screenshot. Reload UI is
+enough.
+
+- **Look > Cards** (new, Glass by default): frames out in the world (unit, party and raid frames, the minimap, chat,
+  the quest tracker, bags, tooltips, action and menu buttons, the game's windows) get a darker, deeper fill and a faint
+  sheen over their top half, the look of Leon's Academy's cards over its picture. Text stands out on any ground.
+  Slate keeps the lighter 1.26 fill. The settings window's own cards are unchanged.
+- **Fixed:** the chat's tab names couldn't be read: the tabs sat under the new chat card. They now sit over it, the
+  chosen tab white and underlined, the others light grey with a dark shadow (`CH.tabLook` in Chat.lua).
+
 ## 1.26.1 (2026-12-19)
 
 - **Fixed:** the quest tracker's count (37/40) sat on top of the game's "All Objectives" header. The card now has a

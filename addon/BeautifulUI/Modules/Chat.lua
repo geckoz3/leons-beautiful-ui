@@ -43,7 +43,7 @@ function CH.cardBehind(f, pad, a)
   c:SetPoint("TOPLEFT", f, "TOPLEFT", -pad, pad)
   c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", pad, -pad)
   K.dress(c, K.C.card, a, K.C.edge, 8)
-  NS.skin.lift(c, 8)
+  NS.skin.lift(c, 8, true)
   c:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   return c
 end
@@ -68,9 +68,9 @@ function CH.dress(i)
   if tab then
     art(tab, name .. "Tab", "chat:" .. name .. "Tab", CH.TAB_ART)
     CH.tabs[i] = tab
-    local tx = rawget(tab, "Text") or rawget(_G, name .. "TabText")
+    local tx = CH.tabText(tab, i)
     -- the font at the game's tab size, so names fit the tab the game sized for them (bold cut them: "Gene...")
-    if tx and tx.SetFont then tx:SetFont(NS.kit.BOLD, 10, "") end
+    if tx and tx.SetFont then tx:SetFont(NS.kit.BOLD, 10, ""); if tx.SetShadowOffset then tx:SetShadowOffset(1, -1); tx:SetShadowColor(0, 0, 0, 1) end end
     local resize = rawget(_G, "PanelTemplates_TabResize")
     if resize then pcall(resize, tab, 8) end
     -- the chosen tab underlined in the theme's colour
@@ -124,16 +124,27 @@ function CH.fitCard(i)
 end
 -- the chosen tab: white text and the accent line; the others muted, and always readable (the game fades them)
 function CH.tabLook()
-  local sel = rawget(_G, "SELECTED_CHAT_FRAME") or rawget(_G, "SELECTED_DOCK_FRAME")
+  local sel = rawget(_G, "SELECTED_CHAT_FRAME") or rawget(_G, "SELECTED_DOCK_FRAME") or CH.frames[1]
   local K = NS.kit
   for i, tab in pairs(CH.tabs) do
     local on = sel == CH.frames[i]
-    local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
-    local c = on and K.C.text or K.C.mute
+    local tx = CH.tabText(tab, i)
+    -- (1.27) never under the card (it was, and the names couldn't be read); the others a light grey, not muted
+    local card = CH.cards[i]
+    if card and tab.SetFrameLevel and tab.GetFrameLevel and (tab:GetFrameLevel() or 0) <= (card:GetFrameLevel() or 0) + 1 then
+      tab:SetFrameLevel((card:GetFrameLevel() or 0) + 3)
+    end
+    local c = on and K.C.text or CH.TAB_OFF
     if tx and tx.SetTextColor then tx:SetTextColor(c[1], c[2], c[3]) end
     if tab.buiLine then tab.buiLine:SetShown(on) end
     if NS.get("chat", "tabs") and tab.SetAlpha and tab.IsShown and tab:IsShown() then tab:SetAlpha(1) end
   end
+end
+CH.TAB_OFF = {0.74, 0.78, 0.82}
+function CH.tabText(tab, i)
+  local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
+  if not tx and tab.GetFontString then local ok, fs = pcall(tab.GetFontString, tab); if ok and type(fs) == "table" then tx = fs end end
+  return tx
 end
 function CH.side()
   local show = NS.get("chat", "buttons")

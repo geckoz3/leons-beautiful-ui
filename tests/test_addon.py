@@ -1146,6 +1146,20 @@ check("(1.26) the character window: the slots' gold frames, the model's backdrop
 r = lua(L8, """local c = NS.quests.card; return c.points[1][5], c.title:GetText(), c.count.points[1][5]""", ns8)
 check("(1.26.1) the quest card has a title row of its own above the game's header (Quests at the left, the count at the right)", r == (28, "Quests", -8), r)
 
+# ---------------------------------------------------------------- 37. 1.27: glass cards, readable chat tabs
+L37, ns37 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L37, """local f = NS.uf.frames.player; local C = NS.kit.C; local c = NS.kit.card(UIParent, 100, 60)
+local bg = f.bg.rgba; local q = NS.quests.card
+return NS.skin.glassOn, bg[1] == C.bg[1], bg[4], rawget(f, 'glassy') ~= nil, rawget(q, 'glassy') ~= nil, rawget(c, 'glassy')""", ns37)
+check("(1.27) Look > Cards Glass by default: frames out in the world get the deep fill and a sheen; the settings window's cards don't", r == (True, True, 0.86, True, True, None), r)
+r = lua(L37, """local CH = NS.chat; local tab = CH.tabs[1]; CH.cards[1]:SetFrameLevel(5); tab:SetFrameLevel(2); CH.tabLook()
+local t2 = CH.tabText(CH.tabs[2], 2)
+return tab:GetFrameLevel() > CH.cards[1]:GetFrameLevel(), t2 ~= nil, CH.tabs[1].buiLine.shown""", ns37)
+check("(1.27) chat tabs sit over the card, the chosen one white and underlined", r[0] == True and r[2] == True, r)
+L37b, ns37b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {cards = 'slate'}}, pos = {}}}}")
+r = lua(L37b, "local f = NS.uf.frames.player; return NS.skin.glassOn, rawget(f, 'glassy'), f.bg.rgba[1] == NS.kit.C.card[1]", ns37b)
+check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, None, True), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

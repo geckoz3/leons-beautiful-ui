@@ -103,6 +103,8 @@ function NS.depth()
   local v = NS.get and NS.get("look", "depth") or "soft"
   return (v == "flat" and 0) or (v == "deep" and 2) or 1
 end
+-- (1.27) Look > Cards: Glass (darker, with a sheen, like Leon's Academy) or Slate (the 1.x fill)
+function NS.glass() return (NS.get and NS.get("look", "cards") or "glass") ~= "slate" end
 function NS.look()
   local m = NS.mods("look")
   if m.theme == nil then m.theme = "class" end

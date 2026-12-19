@@ -159,7 +159,7 @@ function AB.dress(b, d)
     bg:SetAllPoints()
     bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
     K.dress(bg, C.card, 0.92, C.edge, 4)
-    NS.skin.lift(bg, 4)
+    NS.skin.lift(bg, 4, true)
     rawset(b, "buiBack", bg)
   end
   local font = NS.font()
@@ -431,7 +431,7 @@ function AB.buildMenus()
       local h = CreateFrame("Frame", "BeautifulUI_" .. def.id, UIParent)
       h:SetFrameStrata("LOW")
       K.dress(h, K.C.card, 0.9, K.C.edge, 8)
-      NS.skin.lift(h, 8)
+      NS.skin.lift(h, 8, true)
       local m = {id = def.id, game = g, holder = h, parent = g:GetParent(), points = {}, seating = false}
       for i = 1, (g.GetNumPoints and g:GetNumPoints() or 0) do m.points[i] = {g:GetPoint(i)} end
       AB.menus[def.id] = m

@@ -57,6 +57,9 @@ opt({mod = "look", key = "font", kind = "choice", default = "inter", card = "Loo
 opt({mod = "look", key = "bars", kind = "choice", default = "smooth", card = "Look", label = "Bars", reload = true,
   tip = "Health, power and cast bars: shaded top to bottom, glossy like polished stone, or one flat colour.",
   choices = {{"smooth", "Smooth"}, {"gloss", "Gloss"}, {"flat", "Flat"}}})
+opt({mod = "look", key = "cards", kind = "choice", default = "glass", card = "Look", label = "Cards", reload = true,
+  tip = "Your frames' fill: Glass, darker with a faint sheen so text reads on any ground (Leon's Academy's look), or the lighter Slate.",
+  choices = {{"glass", "Glass"}, {"slate", "Slate"}}})
 opt({mod = "look", key = "depth", kind = "choice", default = "soft", card = "Look", label = "Depth", reload = true,
   tip = "Shadows under frames, a light top edge, shaded bars and soft glows. Flat turns them all off.",
   choices = {{"flat", "Flat"}, {"soft", "Soft"}, {"deep", "Deep"}}})
