@@ -1220,6 +1220,14 @@ r = lua(L37, """local CH = NS.chat; local tab = CH.tabs[1]; tab:SetFrameStrata('
 CH.tabLook(); return tab:GetFrameStrata(), tab:GetFrameLevel() > CH.cards[1]:GetFrameLevel(), NS.lastError""", ns37)
 check("(1.30.2) a chat tab in a lower layer than the card moves up to the card's layer, over it", r == ("LOW", True, None), r)
 
+# ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
+L44, ns44 = boot(saved="{schema = 2, setupDone = true}", before="""PaperDollFrame = CreateFrame('Frame', 'PaperDollFrame', CharacterFrame)
+CharacterStatsPane = CreateFrame('Frame', 'CharacterStatsPane', CharacterFrame); CharacterStatsPane.Header = CreateFrame('Frame', nil, CharacterStatsPane)
+ReputationFrame = CreateFrame('Frame', 'ReputationFrame', CharacterFrame); __rowHost = CreateFrame('Frame', nil, ReputationFrame)
+ReputationFrame.Header = CreateFrame('Frame', nil, ReputationFrame); ReputationFrame.Bg = ReputationFrame:CreateTexture(nil, 'BACKGROUND')""")
+r = lua(L44, "return CharacterStatsPane.Header:GetAlpha(), PaperDollFrame:GetAlpha(), ReputationFrame.Header:GetAlpha(), ReputationFrame.Bg:GetAlpha(), NS.lastError", ns44)
+check("(1.30.3) the Character tab's stats pane is left alone, and a pane's frames (only its pictures) never fade", r == (1, 1, 1, 0, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
