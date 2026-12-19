@@ -130,6 +130,8 @@ opt({mod = "actionbars", key = "rows", kind = "choice", default = 2, card = "Act
   choices = {{1, "1"}, {2, "2"}, {3, "3"}}})
 opt({mod = "actionbars", key = "side", kind = "toggle", default = true, card = "Action bars", label = "Side bars",
   tip = "The game's two right-hand bars, standing up at the right edge."})
+opt({mod = "actionbars", key = "extra", kind = "toggle", default = true, card = "Action bars", label = "Extra bars",
+  tip = "The game's bars 6, 7 and 8 (those it showed), stacked above the bottom bars."})
 opt({mod = "actionbars", key = "petStance", kind = "toggle", default = true, card = "Action bars", label = "Pet and stance bars",
   tip = "Your pet's buttons (while you have a pet) and your stances, forms or auras, above the bottom bars."})
 opt({mod = "actionbars", key = "size", kind = "choice", default = "M", card = "Action bars", label = "Button size", choices = SIZES,

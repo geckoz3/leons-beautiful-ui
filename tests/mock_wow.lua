@@ -231,7 +231,15 @@ function Obj:Clear() rawset(self, "_cd", false) end
 function UnregisterStateDriver(f, state) __drivers[f] = nil end
 __mouseOver = {}
 function MouseIsOver(f) return __mouseOver[f] and true or false end
-function Obj:IsVisible() return self.shown ~= false end
+-- shown, and every parent shown too (a frame under a hidden one is not on screen)
+function Obj:IsVisible()
+  local f = self
+  while f do
+    if f.shown == false then return false end
+    f = rawget(f, "_p")
+  end
+  return true
+end
 function UnitAffectingCombat(u) return __combat end
 RANGE_INDICATOR = "●"
 -- the game's action bars, the modern way round: the micro menu and bags in frames of their own
@@ -239,6 +247,7 @@ MicroMenuContainer = CreateFrame("Frame", "MicroMenuContainer", UIParent)
 MainMenuBar = CreateFrame("Frame", "MainMenuBar", UIParent)
 local function gameBar(frameName, prefix, n)
   local bar = frameName and CreateFrame("Frame", frameName, UIParent) or nil
+  if bar then bar:Show() end
   for i = 1, n do
     local b = CreateFrame("CheckButton", prefix .. i, bar or MainMenuBar)
     b:SetSize(45, 45)
@@ -258,6 +267,10 @@ gameBar("MultiBarBottomLeft", "MultiBarBottomLeftButton", 12)
 gameBar("MultiBarBottomRight", "MultiBarBottomRightButton", 12)
 gameBar("MultiBarRight", "MultiBarRightButton", 12)
 gameBar("MultiBarLeft", "MultiBarLeftButton", 12)
+gameBar("MultiBar5", "MultiBar5Button", 12)
+gameBar("MultiBar6", "MultiBar6Button", 12)
+gameBar("MultiBar7", "MultiBar7Button", 12)
+MultiBar7:Hide() -- the game shows bars 6 and 7, not 8
 gameBar("StanceBar", "StanceButton", 10)
 gameBar("PetActionBar", "PetActionButton", 10)
 -- the modern client lays a bar's buttons out again after its own layout changes
