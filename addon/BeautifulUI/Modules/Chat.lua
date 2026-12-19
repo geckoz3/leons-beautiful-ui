@@ -79,6 +79,15 @@ function CH.dress(i)
     local c = NS.kit.C.line
     tab.buiLine:SetColorTexture(c[1], c[2], c[3], 1)
     tab.buiLine:Hide()
+    -- (1.28) the game fades tabs out frame by frame (UIFrameFade); with Tabs always shown, each fade step is undone
+    if tab.SetAlpha and not rawget(tab, "buiAlphaHook") then
+      rawset(tab, "buiAlphaHook", true)
+      hooksecurefunc(tab, "SetAlpha", function(self, a)
+        if CH.on and NS.get("chat", "tabs") and not CH.settingAlpha and type(a) == "number" and a < 1 and self:IsShown() then
+          CH.settingAlpha = true; self:SetAlpha(1); CH.settingAlpha = false
+        end
+      end)
+    end
   end
   local eb = rawget(_G, name .. "EditBox")
   if eb then

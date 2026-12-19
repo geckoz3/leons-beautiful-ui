@@ -161,6 +161,18 @@ function LK.makeKit(NS)
     f:Set(0)
     return f
   end
+  -- (LeonKit 5) a label that's wider than its button steps down a size at a time (to 9), so it never spills over
+  function K.fitText(fs, maxW)
+    if not (fs and fs.GetStringWidth and fs.GetFont) then return end
+    local file, size, flags = fs:GetFont()
+    size = size or 12
+    while size > 9 do
+      local wd = fs:GetStringWidth()
+      if type(wd) ~= "number" or wd <= maxW then return end
+      size = size - 1
+      fs:SetFont(file, size, flags or "")
+    end
+  end
   -- a row of choices; get() returns the current value, set(v) picks one
   function K.seg(parent, opts, get, set, w)
     local f = CreateFrame("Frame", nil, parent)
@@ -171,6 +183,7 @@ function LK.makeKit(NS)
       b:SetPoint("TOPLEFT", x, 0)
       b.value = o[1]
       b.tip = o[3]
+      K.fitText(b.t, (w or 70) - 10)
       b:SetScript("OnClick", function() set(o[1]); f:Sync() end)
       table.insert(f.btns, b)
       x = x + (w or 70) + 6

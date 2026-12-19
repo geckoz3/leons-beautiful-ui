@@ -234,7 +234,7 @@ opt({mod = "nameplates", key = "fade", kind = "toggle", default = true, card = "
   tip = "While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour."})
 opt({mod = "nameplates", key = "threat", kind = "choice", default = "auto", card = "Threat and casts", label = "Threat colours",
   tip = "In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you.",
-  choices = {{"auto", "By your spec", "Tank colours on a tank spec, otherwise damage or healer."}, {"tank", "Tank"}, {"dps", "Damage or healer"}, {"off", "Off"}}})
+  choices = {{"auto", "By your spec", "Tank colours on a tank spec, otherwise damage or healer."}, {"tank", "Tank"}, {"dps", "Damage", "Damage or healer: orange when you're close to pulling it, red when it's on you."}, {"off", "Off"}}})
 opt({mod = "nameplates", key = "classColours", kind = "toggle", default = true, card = "Threat and casts", label = "Class colours",
   tip = "Players' plates in their class colour. Off: friend-or-foe colours for everyone."})
 opt({mod = "nameplates", key = "cast", kind = "toggle", default = true, card = "Threat and casts", label = "Cast bars",

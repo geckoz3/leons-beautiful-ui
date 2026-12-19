@@ -1160,6 +1160,18 @@ L37b, ns37b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {
 r = lua(L37b, "local f = NS.uf.frames.player; return NS.skin.glassOn, rawget(f, 'glassy'), f.bg.rgba[1] == NS.kit.C.card[1]", ns37b)
 check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, None, True), r)
 
+# ---------------------------------------------------------------- 38. 1.28: setup answers apply and stay, profile switch, labels fit
+L38, ns38 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {}, pos = {}}, Raid = {mods = {}, pos = {}}}}")
+r = lua(L38, """local O = NS.options; local a = O.saved(); a.role = 'tank'; a.look = 'corner'
+local layout = O.applySetup(a)
+return layout, NS.get('quick', 'preset'), NS.get('nameplates', 'threat'), NS.profile().setup.role, NS.profile().setup.look""", ns38)
+check("(1.28) a setup answer applies at once and is kept in the profile; Tank sets the nameplates' tank colours", r == ("classic", "classic", "tank", "tank", "corner"), r)
+r = lua(L38, """NS.ui.open('quick'); local b = NS.ui.headBtns[4]; local label = b.t:GetText()
+b.scripts.OnClick(b); local M = NS.kit.plainMenu; local row
+for _, x in ipairs(M.rows) do if x.value == 'Raid' then row = x end end
+row.scripts.OnClick(row); return label, NS.profileName(), NS.ui.headBtns[4].t:GetText()""", ns38)
+check("(1.28) the Profile button in the header lists your profiles and switches with one click", r == ("Default  v", "Raid", "Raid  v"), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
