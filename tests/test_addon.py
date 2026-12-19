@@ -82,7 +82,7 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (3 of them)", len(later) == 3, later)
+check("only the two parts kept for later stay placeholders (damage meter, cooldown viewer)", sorted(later) == ["cooldowns", "meter"], later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -92,7 +92,7 @@ for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "reminders", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -754,6 +754,42 @@ check("quest tracker off: the game's tracker is left alone", r == ("off", 1, Tru
 L24, ns24 = boot(before="ObjectiveTrackerFrame = nil")
 r = lua(L24, "return NS.modules.questtracker.state, NS.lastError ~= nil", ns24)
 check("no tracker on this client: the part says it couldn't start, nothing else breaks", r == ("failed", True), r)
+
+# ---------------------------------------------------------------- 28. 1.9: buff reminders
+L25, ns25 = boot(saved="{schema = 2, setupDone = true}", before="__auras.player = {HELPFUL = {}, HARMFUL = {}}")
+def shown(Lr, nsr):
+    return lua(Lr, "local o = {}; for _, m in ipairs(NS.reminders.shown) do o[#o+1] = m[1] end; return table.concat(o, ', ')", nsr)
+r = lua(L25, "local R = NS.reminders; return NS.modules.reminders.state, NS.mover.byId.reminders ~= nil, R.icons[1].shown, R.icons[1].label:GetText(), R.icons[1].tex.file, R.icons[3] == nil", ns25)
+check("buff reminders: a paladin with no aura or blessing on sees both, with the spell's picture and a label", r == ("on", True, True, "An aura", 135893, True), r)
+check("the row lists exactly what's missing", shown(L25, ns25) == "An aura, A blessing", shown(L25, ns25))
+lua(L25, "table.insert(__auras.player.HELPFUL, {name = 'Devotion Aura', icon = 135893}); __fire('UNIT_AURA', 'player')", ns25)
+check("an aura on: only the blessing is left", shown(L25, ns25) == "A blessing", shown(L25, ns25))
+lua(L25, "__fire('PLAYER_REGEN_DISABLED')", ns25)
+a = shown(L25, ns25)
+lua(L25, "__fire('PLAYER_REGEN_ENABLED')", ns25)
+check("the row hides in a fight and comes back after", (a, shown(L25, ns25)) == ("", "A blessing"), (a, shown(L25, ns25)))
+r = lua(L25, """table.insert(__auras.player.HELPFUL, {name = __secret(1)}); __fire('UNIT_AURA', 'player'); local a = NS.lastError
+NS.set('reminders', 'class', false); local b = #NS.reminders.shown; NS.set('reminders', 'class', true); return a, b""", ns25)
+check("a buff whose name the game hides raises no error; Your class's buffs off empties the row", r == (None, 0), r)
+lua(L25, "NS.set('reminders', 'food', true); __instance = 'party'; __fire('PLAYER_ENTERING_WORLD')", ns25)
+a = shown(L25, ns25)
+lua(L25, "NS.set('reminders', 'when', 'instance'); __instance = nil; __fire('PLAYER_ENTERING_WORLD')", ns25)
+b = shown(L25, ns25)
+lua(L25, "NS.set('reminders', 'when', 'always'); NS.set('reminders', 'food', false)", ns25)
+check("Well Fed in a dungeon; When: Dungeons and raids shows nothing outside one", (a, b) == ("A blessing, Well Fed", ""), (a, b))
+r = lua(L25, "NS.set('reminders', 'size', 'L'); local w = NS.reminders.icons[1]:GetWidth(); NS.set('reminders', 'size', 'M'); return w", ns25)
+check("Size makes the icons larger", r == 46, r)
+r = lua(L25, "NS.ui.open('reminders'); local run = NS.selfCheck.run(); local st = {}; for _, c in ipairs(run.checks) do st[c.id] = c.status end; return NS.ui.pages.reminders.failed, st.reminders, st.cooldownviewer", ns25)
+check("the Reminders page builds, its self-check passes, and the cooldown viewer probe skips on a client without one", r == (None, "pass", "skip"), r)
+check("no errors from buff reminders", ns25.lastError is None, ns25.lastError)
+L26, ns26 = boot(saved="{schema = 2, setupDone = true}", before="""__auras.player = {HELPFUL = {}, HARMFUL = {}}; __units.player.class = {'Rogue', 'ROGUE'}
+GetInventoryItemLink = function(u, s) if s == 16 then return 'item:1' end end""")
+check("a rogue without a poison on their weapon gets a Weapon buff reminder", shown(L26, ns26) == "A weapon buff", shown(L26, ns26))
+lua(L26, "__mainEnchant = true; NS.reminders.update(); __mainEnchant = false", ns26)
+check("with one on, nothing", shown(L26, ns26) == "", shown(L26, ns26))
+L27, ns27 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {reminders = {enabled = false}}, pos = {}}}}")
+r = lua(L27, "return NS.modules.reminders.state, BeautifulUI_Reminders == nil", ns27)
+check("buff reminders off: nothing is built", r == ("off", True), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

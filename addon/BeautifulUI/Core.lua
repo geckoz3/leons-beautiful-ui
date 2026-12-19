@@ -336,7 +336,7 @@ NS.HELP = {
 }
 local PAGES = {quick = "quick", look = "look", profiles = "profiles", guide = "guide", unitframes = "unitframes",
   frames = "unitframes", party = "party", raid = "party", minimap = "minimap", map = "minimap", info = "minimap", bars = "actionbars",
-  actionbars = "actionbars", setup = "quick", tooltips = "tooltips", tips = "tooltips", chat = "tooltips", plates = "nameplates", nameplates = "nameplates", windows = "skins", skins = "skins", bags = "bags", bag = "bags", quests = "skins", quest = "skins"}
+  actionbars = "actionbars", setup = "quick", tooltips = "tooltips", tips = "tooltips", chat = "tooltips", plates = "nameplates", nameplates = "nameplates", windows = "skins", skins = "skins", bags = "bags", bag = "bags", quests = "skins", quest = "skins", reminders = "reminders", buffs = "reminders"}
 function NS.slash(msg)
   msg = tostring(msg or "")
   local cmd, rest = msg:match("^%s*(%S*)%s*(.-)%s*$")

@@ -3,6 +3,28 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.9.0 (2026-12-19)
+
+Buff reminders, on a new **Reminders** page (`/bui reminders`): the last part of the plan. After installing, Reload UI
+is enough for the addon itself; only the AddOns list's short description of it waits for a full restart.
+
+- **Buff reminders**: a short row of icons in the middle of the screen for what's missing from you, each named under
+  it and drawn with the spell's own picture. The row moves in move-frames mode (each layout places it) and comes in
+  three sizes. It takes no clicks, so it never gets in your way.
+- **Your class's buffs** (on by default): your own buffs that you know: a paladin's aura and blessing, a priest's
+  fortitude and Inner Fire, a mage's intellect and armour, a druid's Mark of the Wild, a warlock's demon armour, a
+  hunter's aspect. Any one of a kind fills it (any aura, any blessing).
+- **Weapon buffs** (on by default): rogues and shamans get a reminder when their main-hand weapon has no poison or
+  imbue.
+- **Well Fed** (off by default): in dungeons and raids, a reminder to eat.
+- **When**: always (the default), only in a group, or only in dungeons and raids. Reminders always hide in a fight,
+  when the game can hide buffs from addons.
+- **Coming next** in the guide now says every part of the plan is in; a damage meter and a cooldown viewer are kept
+  for later, and the threat meter, flight timer and zone levels go in Leon's Academy.
+- **Self-check**: the buffs it knows for your class and what's missing now; and a new check that looks for the
+  game's cooldown viewer, so we know whether the Cooldown viewer part can be built.
+- **Guide**: a new Buff reminders area; `/bui reminders` under Commands.
+
 ## 1.8.0 (2026-12-19)
 
 The quest tracker in Beautiful UI's look, on the page now called **Windows and quests** (`/bui quests` or
