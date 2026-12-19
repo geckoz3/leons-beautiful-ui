@@ -3,6 +3,20 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.12.1 (2026-12-19)
+
+Fixes from the first look at the new bag window in game. Reload UI is enough.
+
+- **Fixed: free slots** counted the reagent bag's slots with the rest (24 free where the game said 10). The header now
+  matches the game's backpack button and gives the reagent bag apart ("10 of 76 free, reagents 14"); in sections the
+  reagent bag's free slots have their own tile.
+- **Fixed: the bank** showed a bag that isn't in your bank (a 48-slot one). It now shows exactly the bags in the bank's
+  bag slots, asked of the game (`B.bankList` guessed them as the bag ids right after your own bags), and never the
+  reagent bag.
+- **Item glow**: the game's bright blue glow over items is gone; new items get a faint gold glow instead.
+- **Self-check**: the Bags line also says which bags count as the bank's, the reagent bag's free slots and which of
+  the game's glows were hidden.
+
 ## 1.12.0 (2026-12-19)
 
 A bag window of Beautiful UI's own, in place of the game's restyled one-bag window. After installing, Reload UI is
