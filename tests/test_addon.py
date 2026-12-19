@@ -1094,6 +1094,24 @@ r = lua(L32c, """local f = NS.uf.frames.player; local s = f.health.shine.rgba
 return NS.skin.depth, s and s[4], f.lift.near.rgba[4], NS.lastError""", ns32c)
 check("(1.21) Depth Deep with Gloss bars: a glassy top half and a darker shadow", r == (2, 0.2, 0.34, None), r)
 
+# ---------------------------------------------------------------- 33. 1.24: menu and bag bars, right-click to move
+L33, ns33 = boot(saved="{schema = 2, setupDone = true}", before="""MicroMenuContainer = CreateFrame('Frame', 'MicroMenuContainer', UIParent); MicroMenuContainer:SetSize(300, 40)
+BagsBar = CreateFrame('Frame', 'BagsBar', UIParent); BagsBar:SetSize(220, 44)
+CharacterBag0Slot = CreateFrame('Button', 'CharacterBag0Slot', BagsBar); CharacterBag0Slot.icon = CharacterBag0Slot:CreateTexture()""")
+r = lua(L33, """local AB = NS.bars; local m, b = AB.menus.micro, AB.menus.bagbar
+local inCard = MicroMenuContainer:GetParent() == m.holder and BagsBar:GetParent() == b.holder
+local w = m.holder:GetWidth(); local moved = NS.mover.byId.micro ~= nil and NS.mover.byId.bagbar ~= nil
+MicroMenuContainer:SetPoint('TOPLEFT', UIParent, 'TOPLEFT', 5, 5); local back = MicroMenuContainer.points[1][2] == m.holder
+local dressed = rawget(CharacterBag0Slot, 'buiBack') ~= nil
+NS.set('actionbars', 'menus', false); local given = MicroMenuContainer:GetParent() == UIParent and AB.menus.micro == nil
+return inCard, w, moved, back, dressed, given, NS.lastError""", ns33)
+check("(1.24) the game's menu and bag buttons sit in slate cards that move-frames mode places; the game moving them puts them back; off gives them back",
+      r == (True, 312, True, True, True, True, None), r)
+r = lua(L33, """local b = NS.minimap.buiBtn; local was = NS.mover.on and true or false
+b.scripts.OnClick(b, 'RightButton'); local on = NS.mover.on; NS.mover.toggle()
+return was, on, NS.ui.frame and NS.ui.frame:IsShown() or false""", ns33)
+check("(1.24) right-clicking the minimap's Beautiful UI button opens move-frames mode (left-click still opens the settings)", r == (False, True, False), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

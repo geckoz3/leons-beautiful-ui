@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.24.0 (2026-12-19)
+
+From your 10:45 screenshot: the menu bars, the minimap button and the player's health text. Reload UI is enough.
+
+- **Action bars > Menu and bag bars** (new, on by default): the game's menu buttons and bag buttons sit in slate cards
+  of their own at the bottom right, with the same shadow as the other frames. The bag buttons are dressed like the
+  action buttons. Move them in move-frames mode (Game menu, Bag buttons); turn it off to give them back to the game.
+- **Minimap > Beautiful UI button**: right-click opens move-frames mode; left-click still opens the settings.
+- **Fixed:** the player's health text was cut off ("5,721 10...") when the name sits on the header line. With a
+  header, the text now has the whole bar (`UF.layout` in UnitFrames.lua gave it under half the bar's width).
+
 ## 1.23.0 (2026-12-19)
 
 - **Bags, Small**: a new button in the bag and bank windows' header shrinks both windows: smaller slots, closer

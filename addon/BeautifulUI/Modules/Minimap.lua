@@ -92,12 +92,18 @@ function MM.build()
   o.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   o.icon:SetTexture("Interface\\Icons\\INV_Misc_Gem_Pearl_04")
   o:RegisterForClicks("AnyUp")
-  o:SetScript("OnClick", function() if NS.ui then NS.ui.toggle() end end)
+  -- (1.24) right-click: move-frames mode (it says so and stays shut in a fight)
+  o:SetScript("OnClick", function(_, btn)
+    if btn == "RightButton" then
+      if NS.mover then NS.mover.toggle() end
+    elseif NS.ui then NS.ui.toggle() end
+  end)
   o:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
     GameTooltip:SetText(L["Beautiful UI"])
     GameTooltip:AddLine(L["Click for the settings (/bui)."], 1, 1, 1)
+    GameTooltip:AddLine(L["Right-click to move frames."], 1, 1, 1)
     GameTooltip:Show()
   end)
   o:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)

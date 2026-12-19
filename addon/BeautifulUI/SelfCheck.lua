@@ -145,6 +145,20 @@ add("depth", "Depth (shadows, shaded bars, glows)", function()
   return "pass", string.format("depth %d; gradients: %s; bar shading: %s; deepen: %s; glow: %s", SK.depth, grad,
     rawget(h, "shade") and "yes" or "no", rawget(h, "deepen") and "yes" or "no", rawget(f, "glow") and "yes" or "no")
 end)
+-- (1.24) the menu and bag bars: found and in our cards
+add("menus", "Menu and bag bars", function()
+  need(NS.bars and NS.bars.on, "action bars are off")
+  need(NS.get("actionbars", "menus"), "Menu and bag bars is off")
+  local out, bad = {}, {}
+  for _, def in ipairs(NS.bars.MENUS) do
+    local m = NS.bars.menus[def.id]
+    if not m then table.insert(out, def.id .. ": not on this client (" .. table.concat(def.game, " or ") .. ")")
+    elseif m.game:GetParent() ~= m.holder then table.insert(bad, def.id .. " left our card")
+    else table.insert(out, def.id .. string.format(" %dx%d", m.game:GetWidth() or 0, m.game:GetHeight() or 0)) end
+  end
+  if #bad > 0 then return "fail", table.concat(bad, "; ") end
+  return "pass", table.concat(out, ", ")
+end)
 add("party", "Party frames", function()
   need(NS.party and NS.party.on, "party frames are off")
   local P = NS.party
