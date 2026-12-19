@@ -26,6 +26,10 @@ restart: it's all drawn with the corner pictures the addon already has.
   when it can't be used.
 - **Tooltips**: an item's quality now shows as a coloured strip down the tooltip's left side; the outline stays slate.
 
+## 1.20.1 (2026-12-19)
+
+- **Keyring**: moved to the bottom, last in the sidebar and below the free slots in the bag window. Reload UI is enough.
+
 ## 1.20.0 (2026-12-19)
 
 The keyring in the bag window. Reload UI is enough.
