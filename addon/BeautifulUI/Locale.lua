@@ -568,7 +568,7 @@ T.GUIDE = {
   {"Move frames", "Our own move mode: /bui move, or Move frames in the settings window.", {
     {"Previews", "Each frame shows a preview of itself while you move it: sample unit, party and raid frames with names and health, filled bars, a cast, buff reminders, a tooltip, and the quest tracker and bags (your own items) at their real size. The real frame fades out behind its preview, so each shows once. Done brings them back."},
     {"Preview: Party or Raid", "On the bar: which group's frames show, the party's or a raid of 10, 25 or 40. One at a time, so they never cover each other."},
-    {"Drag and nudge", "Drag a frame's box where you want it: it snaps to the grid. Point at a frame for its name. Click it, then the arrow keys move it 1 point (with Shift, 10)."},
+    {"Drag and nudge", "Drag a frame's box where you want it: it snaps to the grid. Point at a frame for its name. Click it, then the arrow keys move it 1 point (with Shift, 10). A line in your theme's colour shows when it lines up with another frame (edges or middles); with Grid off, it lands exactly in line."},
     {"Grid", "8, 16 or 32 points, or Off for no snapping. The two lines in your theme's colour cross at the middle of the screen."},
     {"Its settings", "Clicking a frame opens its settings beside it, so you can resize it where it sits. Reset position there puts it back where your layout has it."},
     {"Combat", "Frames can't move in a fight: move mode closes when combat starts."},
