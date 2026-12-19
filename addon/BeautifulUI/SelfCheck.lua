@@ -147,6 +147,33 @@ add("specs", "Talent specs for Profiles > Talent specs", function()
   need(#specs > 0, "one set of talents on this character (calls: " .. how .. ")")
   return "pass", string.format("calls: %s; specs: %s; in use: %s", how, table.concat(names, ", "), tostring(PR.activeSpec()))
 end)
+add("tooltips", "Tooltips", function()
+  need(NS.tooltips and NS.tooltips.on, "tooltips are off")
+  local T = NS.tooltips
+  local dressed, plain = {}, {}
+  for _, n in ipairs(T.TIPS) do
+    local tt = rawget(_G, n)
+    if tt then
+      if T.cards[n] and NS.hiddenBits["tip:" .. n] then table.insert(dressed, n) else table.insert(plain, n) end
+    end
+  end
+  if not T.cards.GameTooltip then return "fail", "GameTooltip wasn't restyled" end
+  return "pass", string.format("restyled: %s; no border to fade (left as they are): %s; contents read by: %s; default place hooked: %s; health bar: %s",
+    table.concat(dressed, ", "), #plain > 0 and table.concat(plain, ", ") or "none", tostring(T.how),
+    rawget(_G, "GameTooltip_SetDefaultAnchor") and "yes" or "no", rawget(_G, "GameTooltipStatusBar") and "yes" or "no")
+end)
+add("chat", "Chat", function()
+  need(NS.chat and NS.chat.on, "chat is off")
+  local CH = NS.chat
+  local n, faded = 0, 0
+  for _ in pairs(CH.frames) do n = n + 1 end
+  for k in pairs(NS.hiddenBits) do if k:sub(1, 5) == "chat:" then faded = faded + 1 end end
+  if n == 0 then return "fail", "no chat windows found (ChatFrame1 and on)" end
+  local cf = CH.frames[1]
+  local lines = cf and CH.lines(cf)
+  return "pass", string.format("windows: %d; game art faded: %d pieces; message filter: %s; link clicks by: %s; lines readable for copying: %s",
+    n, faded, rawget(_G, "ChatFrame_AddMessageEventFilter") and "yes" or "no", tostring(CH.how), lines and tostring(#lines) or "no")
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

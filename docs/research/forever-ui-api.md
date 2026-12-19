@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-to 1.3 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+to 1.4 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -36,5 +36,9 @@ that settles one.
 | 27 | `raid1`-`raid40` secure unit buttons with `RegisterUnitWatch` show raid members; `GetRaidRosterInfo(i)` gives the subgroup third; `RegisterStateDriver(holder, "visibility", "[group:raid] show; hide")` | Raid frames (1.3) | Assumed (check `raid` counts members in the roster) |
 | 28 | The game's raid frames are `CompactRaidFrameContainer` (hidden); `CompactRaidFrameManager` (raid tools) is left alone | Raid frames | Unknown: check `raid` lists the ones found |
 | 29 | Talent specs: `GetNumSpecializations` / `GetSpecialization` / `GetSpecializationInfo` (modern), else `GetNumTalentGroups` / `GetActiveTalentGroup` (dual spec); `PLAYER_SPECIALIZATION_CHANGED` or `ACTIVE_TALENT_GROUP_CHANGED` fire on a change | Profiles > Talent specs (1.3) | **Unknown**: check `specs` says which calls this client has |
+| 30 | The game's tooltips (`GameTooltip`, `ItemRefTooltip`, `ShoppingTooltip1`-`2`, ...) draw their border with a `NineSlice` child we can fade; a child frame one level under the tooltip draws behind its text | Tooltips (1.4) | Assumed (check `tooltips` lists which were restyled) |
+| 31 | Tooltip contents: `TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item/Unit, fn)` (modern), else `OnTooltipSetItem` / `OnTooltipSetUnit`; `GameTooltip:GetItem()`, `GetUnit()`; `GameTooltip_SetDefaultAnchor` can be post-hooked to move the tooltip | Tooltips | Unknown: check `tooltips` says which way it reads them |
+| 32 | Chat windows are `ChatFrame1`-`NUM_CHAT_WINDOWS` with art named `ChatFrame1Background` and so on, tabs `ChatFrame1Tab` (`Left`, `Middle`, `Right`, ...), typing boxes `ChatFrame1EditBox` (`ChatFrame1EditBoxLeft`, ...); `SetFading`, `SetFont`, `GetNumMessages`, `GetMessageInfo` | Chat (1.4) | Assumed (check `chat` counts the art faded and the lines it can read) |
+| 33 | `ChatFrame_AddMessageEventFilter` can rewrite a line; a link `\|Haddon:BeautifulUI:url:...\|h` reaches us through `EventRegistry`'s `SetItemRef` callback (modern) or a post-hook of `SetItemRef` without the game erroring on it | Chat links | **Unknown**: check `chat` says how clicks are heard; click a link in game |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

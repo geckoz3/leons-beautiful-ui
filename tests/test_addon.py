@@ -82,17 +82,17 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (9 of them)", len(later) == 9, later)
+check("the later modules are placeholders (7 of them)", len(later) == 7, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
   table.insert(out, k .. ": " .. tostring(e or NS.ui.pages[k].failed)) end end
-for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "profiles", "guide", "help", "reset", "preset classic", "preset bogus", "undo", "undo", "selftest", "move", "move", "bars", "setup", "export", "bogus"}) do
+for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "chat", "raid", "profiles", "guide", "help", "reset", "preset classic", "preset bogus", "undo", "undo", "selftest", "move", "move", "bars", "setup", "export", "bogus"}) do
   local ok, e = pcall(SlashCmdList.BEAUTIFULUI, c); if not ok then table.insert(out, "/bui " .. c .. ": " .. tostring(e)) end end
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -566,6 +566,58 @@ check("an older client's two talent groups count as two specs", r == (2, "Main t
 L12, ns12 = boot(before="GetNumSpecializations = nil; GetSpecialization = nil")
 r = lua(L12, "NS.ui.open('profiles'); return #NS.profiles.specs(), NS.profiles.activeSpec(), #NS.options.specDrops, NS.lastError", ns12)
 check("one set of talents: nothing to switch, and the page says so", r == (0, None, 0, None), r)
+
+# ---------------------------------------------------------------- 22. 1.4: tooltips
+r = lua(L8, "local T = NS.tooltips; local c = T.cards.GameTooltip; return NS.modules.tooltips.state, GameTooltip.NineSlice:GetAlpha(), c:GetParent() == GameTooltip, c.bg ~= nil, T.cards.ItemRefTooltip ~= nil, T.how", ns8)
+check("tooltips: the game's border fades and a card sits behind GameTooltip and ItemRefTooltip (older client: script hooks)", r == ("on", 0, True, True, True, "script hooks"), r)
+r = lua(L8, "__ttLink = 'item:19019'; GameTooltip.scripts.OnTooltipSetItem(GameTooltip); local e = NS.tooltips.cards.GameTooltip.edge.rgba; return e[1], e[2], e[3]", ns8)
+check("a legendary item's tooltip is edged in its quality colour", r == (1, 0.5, 0), r)
+r = lua(L8, "GameTooltip.scripts.OnTooltipCleared(GameTooltip); __ttLink = 'item:2589'; GameTooltip.scripts.OnTooltipSetItem(GameTooltip); local e = NS.tooltips.cards.GameTooltip.edge.rgba; local c = NS.kit.C.edge; __ttLink = nil; return e[1] == c[1] and e[2] == c[2]", ns8)
+check("a common item keeps the theme's edge", r is True, r)
+r = lua(L8, """GameTooltip.lines = nil; __ttUnit = 'party1'; __units.party1target = __units.target
+GameTooltip.scripts.OnTooltipSetUnit(GameTooltip); local e = NS.tooltips.cards.GameTooltip.edge.rgba; local c = GameTooltipTextLeft1.color
+return e[1], c[1], GameTooltip.lines and GameTooltip.lines[1], GameTooltipStatusBar:GetAlpha(), GameTooltipStatusBar:GetHeight()""", ns8)
+check("Mira's tooltip: edged and named in her class colour, a Target line for Hogger, a thin health bar", r == (0.96, 0.96, "Target: Hogger", 1, 4), r)
+r = lua(L8, "__units.party1target = __units.player; GameTooltip.lines = nil; GameTooltip.scripts.OnTooltipSetUnit(GameTooltip); local a = GameTooltip.lines[1]; NS.set('tooltips', 'target', false); GameTooltip.lines = nil; GameTooltip.scripts.OnTooltipSetUnit(GameTooltip); NS.set('tooltips', 'target', true); __units.party1target = nil; __ttUnit = nil; return a, GameTooltip.lines", ns8)
+check("targeting you says You; Target line off leaves it out", r == ("Target: You", None), r)
+r = lua(L8, "NS.set('tooltips', 'health', false); local a = GameTooltipStatusBar:GetAlpha(); NS.set('tooltips', 'health', true); return a, GameTooltipStatusBar:GetAlpha()", ns8)
+check("Health bar turns off and on", r == (0, 1), r)
+r = lua(L8, "GameTooltip_SetDefaultAnchor(GameTooltip, UIParent); local p = GameTooltip.points[1]; return p[1], p[2] == NS.tooltips.anchor, NS.mover.byId.tooltip ~= nil, NS.tooltips.anchor.points[1][1]", ns8)
+check("tooltips at the game's default place go to their own spot (bottom right, moved in move-frames mode)", r == ("BOTTOMRIGHT", True, True, "BOTTOMRIGHT"), r)
+r = lua(L8, "NS.set('tooltips', 'anchor', 'cursor'); GameTooltip_SetDefaultAnchor(GameTooltip, UIParent); local o = GameTooltip._owner; NS.set('tooltips', 'anchor', 'spot'); return o[2]", ns8)
+check("At the mouse: they follow the cursor", r == "ANCHOR_CURSOR_RIGHT", r)
+r = lua(L8, """NS.set('tooltips', 'combat', 'shift'); __combat = true; GameTooltip:Show(); local a = GameTooltip.shown
+__shift = true; GameTooltip:Show(); local b = GameTooltip.shown; __shift = false
+NS.set('tooltips', 'combat', 'show'); GameTooltip:Show(); local c = GameTooltip.shown; __combat = false; return a, b, c""", ns8)
+check("In a fight: With Shift hides tooltips unless Shift is held; Show leaves them", r == (False, True, True), r)
+check("no errors from tooltips", ns8.lastError is None, ns8.lastError)
+
+# ---------------------------------------------------------------- 23. 1.4: chat
+r = lua(L8, "local CH = NS.chat; return NS.modules.chat.state, ChatFrame1Background:GetAlpha(), ChatFrame1Tab.Left:GetAlpha(), ChatFrame2EditBoxLeft:GetAlpha(), CH.cards[1]:GetParent() == ChatFrame1, CH.cards[2] ~= nil, ChatFrame1._fade", ns8)
+check("chat: the game's window, tab and typing-box art fades, a card behind each window, old lines fade as before", r == ("on", 0, 0, 0, True, True, True), r)
+r = lua(L8, "local f = ChatFrame1:GetFont(); NS.set('chat', 'size', 'L'); local a = select(1, ChatFrame1:GetFont()); NS.set('chat', 'fade', false); local b = ChatFrame1._fade; NS.set('chat', 'fade', true); NS.set('chat', 'size', 'M'); return f == NS.kit.FONT, a == NS.kit.FONT, b", ns8)
+check("the look's font at the chosen size; Fade old lines turns off", r == (True, True, False), r)
+r = lua(L8, """local f = __chatFilters.CHAT_MSG_GUILD
+local _, a = f(nil, 'CHAT_MSG_GUILD', 'see https://example.com/a?b=1 now')
+local _, b = f(nil, 'CHAT_MSG_GUILD', 'www.example.org and |Hitem:1|h[www.not.this]|h')
+local c = select(2, f(nil, 'CHAT_MSG_GUILD', 'no links here'))
+local d = select(2, f(nil, 'CHAT_MSG_GUILD', __secret(1)))
+return a, b, c, d""", ns8)
+check("web addresses become links; the game's own links and hidden lines are left alone", r == (
+    "see |cff8fb8ff|Haddon:BeautifulUI:url:https://example.com/a?b=1|h[https://example.com/a?b=1]|h|r now",
+    "|cff8fb8ff|Haddon:BeautifulUI:url:www.example.org|h[www.example.org]|h|r and |Hitem:1|h[www.not.this]|h", None, None), r)
+r = lua(L8, "__itemRefCallbacks.SetItemRef(nil, 'addon:BeautifulUI:url:https://example.com'); local B = NS.chat.boxFrame; return B.shown, B.edit:GetText(), B.title:GetText(), B.edit:HasFocus(), NS.chat.how", ns8)
+check("clicking one opens the copy box with the address selected", r == (True, "https://example.com", "Copy the link", True, "addon links + SetItemRef"), r)
+r = lua(L8, "NS.set('chat', 'links', false); local a = select(2, __chatFilters.CHAT_MSG_SAY(nil, 'x', 'https://a.b')); NS.set('chat', 'links', true); return a", ns8)
+check("Web links off: addresses stay plain text", r is None, r)
+r = lua(L8, "local b = NS.chat.cards[1].copyBtn; b.scripts.OnClick(b); return NS.chat.boxFrame.edit:GetText(), NS.chat.boxFrame.title:GetText()", ns8)
+check("the copy button puts the window's lines in the box as plain text", r == ("[Guild] Mira: hi\n[Thunderfury] for sale\nplain line", "Copy this chat"), r)
+r = lua(L8, "NS.set('chat', 'copy', false); local a = NS.chat.cards[1].copyBtn.shown; NS.set('chat', 'copy', true); return a, NS.chat.cards[1].copyBtn.shown", ns8)
+check("Copy button turns off and on", r == (False, True), r)
+check("no errors from chat", ns8.lastError is None, ns8.lastError)
+L13, ns13 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {tooltips = {enabled = false}, chat = {enabled = false}}, pos = {}}}}")
+r = lua(L13, "return NS.modules.tooltips.state, NS.modules.chat.state, GameTooltip.NineSlice:GetAlpha(), ChatFrame1Background:GetAlpha(), NS.tooltips.cards.GameTooltip", ns13)
+check("tooltips and chat off: the game's own look stays untouched", r == ("off", "off", 1, 1, None), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

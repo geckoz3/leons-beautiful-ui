@@ -3,6 +3,32 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.4.0 (2026-12-19)
+
+Tooltips and a slim chat, both in Beautiful UI's look, on a new **Tooltips and chat** page (`/bui tips` or
+`/bui chat`). After installing, Reload UI is enough (no full restart): every file was already in the addon from 1.0.0.
+
+- **Tooltips**: the game's tooltips get a Soft Slate card behind them; their own border fades out. An item's tooltip
+  is edged in its quality's colour (green and up), a player's in their class colour (their name too), a creature's in
+  friend-or-foe colour. Nothing in the tooltip is replaced, so lines other addons add (prices, notes) stay.
+- **Where**: tooltips that would sit in the game's corner go to **Their own spot**, bottom right, which moves in
+  move-frames mode like any frame, or **At the mouse**.
+- **In a fight**: **Show** (the default), **With Shift** (only while you hold Shift) or **Hide**.
+- **Health bar** (on by default): a thin bar under a player's or creature's tooltip, in their colour. **Target line**
+  (on by default): who they're targeting, or You.
+- **Chat**: a card behind each chat window and its typing box, flat tabs, your look's font at **Text size** small,
+  medium or large. Docking, tabs, channels and the game's own chat settings are untouched.
+- **Web links** (on by default): web addresses in chat become links; clicking one opens a box with the address
+  selected for Ctrl+C (the game can't open web pages itself). The game's own links are left alone.
+- **Copy button** (on by default): a faint button at each window's top right puts its last 300 lines in a box to copy
+  from, as plain text.
+- **Fade old lines** (on by default, as the game does): turn it off to keep lines until they scroll away.
+- Each part can be turned off on its own (Quick > Modules, then Reload UI) and the game's own look comes back; beside
+  another UI addon's tooltips or chat, ours stay off.
+- **Guide**: new Tooltips and Chat areas; `/bui chat` under Commands; 1.4 taken off Coming next.
+- **Self-check**: which tooltips were restyled and how their contents are read; chat windows found, art faded, how
+  link clicks are heard and whether lines can be read for copying.
+
 ## 1.3.0 (2026-12-19)
 
 Raid frames, and a profile for each talent spec. After installing, Reload UI is enough (no full restart): every file

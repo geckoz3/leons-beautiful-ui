@@ -1,5 +1,5 @@
 -- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
--- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Profiles (with talent specs and sharing),
+-- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Profiles (with talent specs and sharing),
 -- Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
@@ -43,6 +43,8 @@ O.NOTES = {
   ["Party"] = "Your group's frames: one block you move as one in move-frames mode.",
   ["Health and range"] = "What each party and raid member's bars show.",
   ["Raid"] = "Your raid's frames, group by group: one block you move as one in move-frames mode.",
+  ["Tooltips"] = "The game's tooltips in Beautiful UI's look. Move their spot in move-frames mode.",
+  ["Chat"] = "A slim chat: the look, clickable web links and a copy button. The windows stay the game's.",
   ["Talent specs"] = "A profile for each talent spec: changing spec switches to it.",
   ["Bars"] = "Health, power and cast bars.",
   ["Minimap"] = "The map in the top right corner.",
@@ -350,6 +352,13 @@ UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Minimap", defsOf("minimap"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"minimap"}) end},
     {"Info bar", defsOf("infobar"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"infobar"}) end},
+  })
+end, function() drawStates() end)
+
+UI.addPage("tooltips", L["Tooltips and chat"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Tooltips", defsOf("tooltips"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"tooltips"}) end},
+    {"Chat", defsOf("chat"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"chat"}) end},
   })
 end, function() drawStates() end)
 
