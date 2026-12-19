@@ -35,6 +35,7 @@ function LK.makeKit(NS)
   function K.text(parent, size, c, font, layer)
     local s = parent:CreateFontString(nil, layer or "OVERLAY")
     s:SetFont(font or FONT, size or 12, "")
+    s.lkSize = size or 12
     local col = c or C.text
     s:SetTextColor(col[1], col[2], col[3], col[4] or 1)
     s:SetJustifyH("LEFT")
@@ -642,7 +643,21 @@ function LK.makeKit(NS)
     if not note or note == "" then return y - 26, t end
     local n = K.text(parent, 11, C.mute)
     n:SetPoint("TOPLEFT", x, y - 20); n:SetWidth(w or 300); n:SetWordWrap(true); n:SetText(note)
-    return y - 44, t, n
+    return y - 20 - K.textH(n) - 10, t, n
+  end
+  -- (MINOR 2) the height a font string's text takes once wrapped at its width: the game's measure, or (before the font
+  -- is ready, or outside the game) an estimate from its length. Cards size themselves from it, so a note that wraps to
+  -- three lines pushes what's under it down instead of running into it.
+  function K.textH(fs)
+    local size = fs.lkSize or 12
+    local line = math.ceil(size * 1.25)
+    local h = fs.GetStringHeight and fs:GetStringHeight()
+    if type(h) == "number" and h > 0 then return math.max(line, math.ceil(h)) end
+    local w, sw = fs:GetWidth(), fs:GetStringWidth()
+    local lines = 1
+    if fs.CanWordWrap and fs:CanWordWrap() == false then return line end
+    if type(w) == "number" and w > 0 and type(sw) == "number" then lines = math.max(1, math.ceil(sw / w)) end
+    return lines * line
   end
   return K
 end

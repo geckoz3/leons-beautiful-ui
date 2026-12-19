@@ -37,6 +37,8 @@ function Obj:SetFormattedText(fmt, ...)
   self.text = string.format(fmt, ...)
 end
 function Obj:GetStringWidth() return #(self.text or "") * 6 end
+function Obj:SetWordWrap(v) rawset(self, "_wrap", v and true or false) end
+function Obj:CanWordWrap() return rawget(self, "_wrap") end
 -- frames' centres from their first point (enough for the move-frames maths)
 function Obj:GetCenter()
   if self == UIParent then return 960, 540 end

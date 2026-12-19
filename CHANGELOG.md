@@ -3,6 +3,25 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.9.1 (2026-12-19)
+
+The settings window keeps every card and every line of text inside it. Reload UI is enough after installing.
+
+- **Cards fit their text**: each card now grows to fit its note however many lines it wraps to, so the first choice no
+  longer sits on the note's last line (Quick > Modules), and headings like "Where do you look in a fight?" have room
+  under the note (Quick > Setup).
+- **A taller window**: the settings window is 80 taller, so the Quick page fits without running past the bottom, and
+  the background picture stays behind the cards.
+- **Pages scroll**: a page taller than the window, such as one with a card's More open, scrolls with the mouse wheel
+  and shows a slim bar on the right, instead of running out of the window.
+- **The guide** sizes each feature's description to its text, so long descriptions are no longer cut short and an area
+  with many features shows them all.
+- **A wider sidebar**: page names like "Minimap and info bar" and "Windows and quests" no longer touch the sidebar's
+  edge; a name that's still too long steps down a size. A long setting name stays inside its card too.
+- **Module states** on the Quick page stay on one line between the module's name and its switch.
+- **Self-check**: a new check measures the settings window with the game's own fonts and reports any card whose text
+  runs past it, and which pages scroll.
+
 ## 1.9.0 (2026-12-19)
 
 Buff reminders, on a new **Reminders** page (`/bui reminders`): the last part of the plan. After installing, Reload UI

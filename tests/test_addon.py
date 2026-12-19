@@ -94,6 +94,50 @@ check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
 check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "reminders", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
+# every page's cards and text stay inside the window: a card is as tall as its wrapped text, no two lines of text in a
+# card run into each other, and a page taller than the window's body scrolls (the mock measures 6 per letter)
+r = lua(L, '''local UI, K, out = NS.ui, NS.kit, {}
+local function bad(s) out[#out + 1] = s end
+for _, key in ipairs(UI.order) do
+  UI.open(key)
+  local p = UI.pages[key]
+  local pf, sc = p.page, p.scroll
+  local cards = rawget(pf, "cards") or {}
+  local bottom = 0
+  for ci, c in ipairs(cards) do
+    local pt = c.points and c.points[1]
+    local top = pt and -pt[5] or 0
+    local ch = c:GetHeight()
+    if top + ch > bottom then bottom = top + ch end
+    local lines = {}
+    for _, fs in ipairs(__fonts) do
+      local q = fs.points and fs.points[1]
+      if fs:GetParent() == c and q and q[1] == "TOPLEFT" and q[2] == nil and (fs.text or "") ~= "" then
+        local h = K.textH(fs)
+        local w = math.min(fs:GetWidth() or 1e9, fs:GetStringWidth())
+        if -q[5] + h > ch + 2 then bad(key .. " card " .. ci .. ": text runs past the card's bottom: " .. fs.text:sub(1, 30)) end
+        for _, o in ipairs(lines) do
+          if q[4] < o[1] + o[3] and o[1] < q[4] + w and -q[5] < o[2] + o[4] and o[2] < -q[5] + h then
+            bad(key .. " card " .. ci .. ": " .. fs.text:sub(1, 30) .. " runs into " .. o[5]:sub(1, 30))
+          end
+        end
+        lines[#lines + 1] = {q[4], -q[5], w, h, fs.text}
+      end
+    end
+  end
+  if #cards > 0 then
+    if bottom > pf:GetHeight() + 0.5 then bad(key .. ": cards end at " .. bottom .. ", the page is " .. pf:GetHeight()) end
+    if (bottom > UI.BH + 0.5) ~= (sc.max > 0) then bad(key .. ": scroll " .. sc.max .. " for cards " .. bottom .. " in " .. UI.BH) end
+  end
+end
+for key, b in pairs(UI.nav) do
+  local q = b.t.points and b.t.points[2]
+  if not (q and q[1] == "RIGHT") then bad(key .. ": the sidebar name isn't held inside its button") end
+end
+return table.concat(out, "; ")''', ns)
+check("every page's cards fit their wrapped text, no text runs into other text, and a tall page scrolls", r == "", r)
+r = lua(L, "NS.ui.open('quick'); local p = NS.ui.pages.quick; local sc = p.scroll; NS.ui.fit(p.page, NS.ui.BH + 200); sc.scripts.OnMouseWheel(sc, -1); local a = sc:GetVerticalScroll(); sc.scripts.OnMouseWheel(sc, -100); return sc.max > 0, a > 0, sc:GetVerticalScroll() == sc.max, sc.bar.shown, sc.max", ns)
+check("a page taller than the window scrolls with the mouse wheel, no further than its end, and shows its bar", r == (True, True, True, True, 200), r)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
 # ---------------------------------------------------------------- 3. settings: budgets, storage
@@ -793,7 +837,8 @@ check("buff reminders off: nothing is built", r == ("off", True), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")
-check("LeonKit registers itself once, with its version", r == 1, r)
+kit_minor = int(re.search(r'MINOR = "LeonKit-1", (\d+)', open(os.path.join(ROOT, "leonkit", "LeonKit.lua"), encoding="utf-8").read()).group(1))
+check("LeonKit registers itself once, with its version", r == kit_minor, (r, kit_minor))
 L.execute("local LK = LeonKit['LeonKit-1']; LK.copyTest = 1; local src = ...; local f = loadstring(src); LeonKit.loading = nil; f('Other', {})",
           open(os.path.join(ROOT, "leonkit", "LeonKit.lua"), encoding="utf-8").read())
 check("a second copy of the same version defines nothing (the first stays in charge)", L.eval("LeonKit['LeonKit-1'].copyTest") == 1 and L.eval("LeonKit.loading") is None)

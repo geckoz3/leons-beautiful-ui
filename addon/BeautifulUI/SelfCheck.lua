@@ -48,6 +48,37 @@ add("budget", "Settings within their budgets", function()
   if #over > 0 then return "fail", "over budget: " .. table.concat(over, ", ") end
   return "pass", total .. " settings in all"
 end)
+-- the settings window with the game's own fonts: every card as tall as its wrapped text, no text running into other
+-- text, and which pages scroll (the tests can only estimate text sizes)
+add("window", "Settings window layout", function()
+  local UI = NS.ui
+  need(UI and UI.build, "no settings window")
+  UI.build()
+  local K = NS.kit
+  local bad, scroll = {}, {}
+  for _, key in ipairs(UI.order) do
+    local p = UI.pages[key]
+    for ci, c in ipairs((p.page and rawget(p.page, "cards")) or {}) do
+      need(c.GetRegions, "no GetRegions in this client")
+      local ch, lines = c:GetHeight(), {}
+      for _, fs in ipairs({c:GetRegions()}) do
+        local pt, rel, _, x, y = fs:GetPoint(1)
+        if fs.GetObjectType and fs:GetObjectType() == "FontString" and pt == "TOPLEFT" and (rel == nil or rel == c) and fs:IsShown() and (fs:GetText() or "") ~= "" then
+          local h, w = K.textH(fs), math.min(fs:GetWidth() or 1e9, fs:GetStringWidth() or 0)
+          if -y + h > ch + 2 then table.insert(bad, key .. " " .. ci .. ": past the card") end
+          for _, o in ipairs(lines) do
+            if x < o[1] + o[3] and o[1] < x + w and -y < o[2] + o[4] and o[2] < -y + h then table.insert(bad, key .. " " .. ci .. ": overlap") end
+          end
+          table.insert(lines, {x, -y, w, h})
+        end
+      end
+    end
+    if p.scroll and (p.scroll.max or 0) > 0 then table.insert(scroll, key .. " +" .. p.scroll.max) end
+  end
+  local note = "scrolls: " .. (#scroll > 0 and table.concat(scroll, ", ") or "none")
+  if #bad > 0 then return "warn", table.concat(bad, "; ") .. "; " .. note end
+  return "pass", note
+end)
 add("modules", "Modules", function()
   local parts, bad = {}, nil
   for _, k in ipairs(NS.moduleOrder) do

@@ -119,14 +119,34 @@ function LK.window(NS, opts)
       b.mark:SetSize(3, 16); b.mark:SetPoint("LEFT", 2, 0); b.mark:Hide()
       SK.shape(b, "HIGHLIGHT", {1, 1, 1}, 0.05, 8)
       b.t = K.text(b, 13, C.text, K.BOLD)
-      b.t:SetPoint("LEFT", 14, 0)
+      b.t:SetPoint("LEFT", 14, 0); b.t:SetPoint("RIGHT", -8, 0)
       b.t:SetText(p.name)
+      -- a long name steps down a size or two rather than touching the sidebar's edge
+      for _, size in ipairs({12, 11}) do
+        local sw = b.t:GetStringWidth()
+        if type(sw) ~= "number" or sw <= UI.SIDE - 16 - 22 then break end
+        b.t:SetFont(K.BOLD, size, ""); b.t.lkSize = size
+      end
       b:SetScript("OnClick", function() UI.show(key) end)
       UI.nav[key] = b
-      local pf = CreateFrame("Frame", nil, body)
-      pf:SetAllPoints()
-      pf:Hide()
-      p.frame = pf
+      -- each page scrolls when its cards are taller than the body: p.frame holds the scroll frame and a slim bar in the
+      -- margin on the right; the page builds into pf (p.page), which UI.fit(pf, h) makes as tall as its cards
+      local wrap = CreateFrame("Frame", nil, body)
+      wrap:SetAllPoints()
+      wrap:Hide()
+      local sc = CreateFrame("ScrollFrame", nil, wrap)
+      sc:SetAllPoints()
+      sc.max = 0
+      local pf = CreateFrame("Frame", nil, sc)
+      pf:SetSize(UI.BW, UI.BH)
+      sc:SetScrollChild(pf)
+      sc:EnableMouseWheel(true)
+      sc:SetScript("OnMouseWheel", function(self, d) UI.scrollTo(self, self:GetVerticalScroll() - (d or 0) * 48) end)
+      sc.bar = K.tex(wrap, "ARTWORK", C.line, 0.5)
+      sc.bar:SetWidth(3)
+      sc.bar:Hide()
+      pf.lkScroll = sc
+      p.frame, p.page, p.scroll = wrap, pf, sc
       local ok, err = pcall(p.build, pf, K)
       if not ok then
         p.failed = tostring(err)
@@ -146,6 +166,29 @@ function LK.window(NS, opts)
     UI.show(UI.current or UI.order[1])
     SK.drawArt()
     return f
+  end
+  -- a page's content is h tall: the page scrolls when that's more than the body
+  function UI.fit(pf, h)
+    local sc = pf and pf.lkScroll
+    if not sc then return end
+    h = math.ceil(h or 0)
+    pf:SetHeight(math.max(h, UI.BH))
+    sc.max = math.max(0, h - UI.BH)
+    UI.scrollTo(sc, sc:GetVerticalScroll())
+  end
+  function UI.scrollTo(sc, v)
+    local max = sc.max or 0
+    v = math.max(0, math.min(max, v or 0))
+    sc:SetVerticalScroll(v)
+    if max > 0 then
+      local th = math.max(24, math.floor(UI.BH * UI.BH / (UI.BH + max)))
+      sc.bar:SetHeight(th)
+      sc.bar:ClearAllPoints()
+      sc.bar:SetPoint("TOPLEFT", sc, "TOPRIGHT", 4, -math.floor((UI.BH - th) * v / max))
+      sc.bar:Show()
+    else
+      sc.bar:Hide()
+    end
   end
   function UI.show(key)
     if not UI.pages[key] then key = UI.order[1] end
@@ -219,12 +262,15 @@ function LK.guidePage(NS, key, name)
     UI.guideTitle = K.text(c, 16, C.line, K.BOLD); UI.guideTitle:SetPoint("TOPLEFT", 16, -14)
     UI.guideNote = K.text(c, 11, C.mute); UI.guideNote:SetPoint("TOPLEFT", 16, -36); UI.guideNote:SetWidth(RW - 32); UI.guideNote:SetWordWrap(true)
     UI.guideRows = {}
-    local rowH = 52
-    for n = 1, math.floor((H - 70) / rowH) do
-      local a = K.text(c, 13, C.text, K.BOLD); a:SetPoint("TOPLEFT", 16, -64 - (n - 1) * rowH); a:SetWidth(RW - 32)
-      local b = K.text(c, 12, C.mute); b:SetPoint("TOPLEFT", 16, -82 - (n - 1) * rowH); b:SetWidth(RW - 32)
-      b:SetWordWrap(true); b:SetJustifyV("TOP"); b:SetHeight(30)
-      UI.guideRows[n] = {a, b}
+    -- each feature's name, its description wrapped under it, and the card as tall as they are
+    local function row(n)
+      local r = UI.guideRows[n]
+      if r then return r end
+      local a = K.text(c, 13, C.text, K.BOLD); a:SetWidth(RW - 32)
+      local b = K.text(c, 12, C.mute); b:SetWidth(RW - 32); b:SetWordWrap(true); b:SetJustifyV("TOP")
+      r = {a, b}
+      UI.guideRows[n] = r
+      return r
     end
     function UI.guideDraw()
       local areas = guide()
@@ -233,10 +279,21 @@ function LK.guidePage(NS, key, name)
       UI.guideList:SetData(areas)
       UI.guideTitle:SetText(area and area[1] or "")
       UI.guideNote:SetText(area and area[2] or "")
-      for n, r in ipairs(UI.guideRows) do
-        local it = area and area[3][n]
-        r[1]:SetText(it and it[1] or ""); r[2]:SetText(it and it[2] or "")
+      local y = -36 - K.textH(UI.guideNote) - 14
+      local items = area and area[3] or {}
+      for n = 1, math.max(#items, #UI.guideRows) do
+        local it = items[n]
+        local r = row(n)
+        r[1]:SetShown(it ~= nil); r[2]:SetShown(it ~= nil)
+        if it then
+          r[1]:ClearAllPoints(); r[1]:SetPoint("TOPLEFT", 16, y); r[1]:SetText(it[1])
+          r[2]:ClearAllPoints(); r[2]:SetPoint("TOPLEFT", 16, y - 18); r[2]:SetText(it[2])
+          y = y - 18 - K.textH(r[2]) - 12
+        end
       end
+      local h = math.max(H, -y + 4)
+      c:SetHeight(h)
+      UI.fit(pf, h)
     end
     UI.guideDraw()
   end, function() if UI.guideDraw then UI.guideDraw() end end)
