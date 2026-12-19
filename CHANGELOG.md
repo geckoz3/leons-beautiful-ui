@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.15.0 (2026-12-19)
+
+Bag window polish from the redesign proposal (P7). Reload UI is enough.
+
+- **One grid**: each bag gets its own title with its used and total slots ("BACKPACK  14/16", the bank, the reagent
+  bag and each bag by name), instead of one unbroken grid.
+- **Footer**: the currencies you show on your backpack (up to three, the game's list) sit on the right of the bag
+  window's footer. At a merchant, Sell junk takes their place.
+- Quality edges on slots were already in since 1.12, with their own switch on the Bags page.
+
 ## 1.14.0 (2026-12-19)
 
 New unit frames, the second step of the redesign. Reload UI is enough.

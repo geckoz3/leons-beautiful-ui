@@ -780,8 +780,11 @@ r = lua(L20, """local w = NS.bags.win.bags; local B = NS.bags; w.heads[1].script
 local f = NS.DB().bagFold.gear; local t = w.heads[1].t:GetText(); w.heads[1].scripts.OnClick(w.heads[1]); return hidden, f, t, B.btns[0][1]:IsShown()""", ns20)
 check("a section folds when you click its title (remembered), and opens again", r == (True, True, "+  GEAR  (2)", True), r)
 r = lua(L20, """local B = NS.bags; NS.set('bags', 'view', 'grid'); local w = B.win.bags; local n = 0; for b in pairs(w.used) do n = n + 1 end
-local heads = 0; for _, h in ipairs(w.heads) do if h:IsShown() then heads = heads + 1 end end; NS.set('bags', 'view', 'sections'); return n, heads""", ns20)
-check("one big grid: every slot, no sections", r == (16, 0), r)
+local heads = {}; for _, h in ipairs(w.heads) do if h:IsShown() then heads[#heads+1] = h.t:GetText() end end; NS.set('bags', 'view', 'sections'); return n, table.concat(heads, ' | ')""", ns20)
+check("one big grid: every slot, no sections; each bag titled with its used and total slots", r == (16, "BACKPACK  5/16"), r)
+r = lua(L20, """C_CurrencyInfo = C_CurrencyInfo or {}; C_CurrencyInfo.GetBackpackCurrencyInfo = function(i) if i == 1 then return {quantity = 25, iconFileID = 123} end end
+local B = NS.bags; B.draw(B.win.bags); local t = B.win.bags.cur:GetText(); C_CurrencyInfo.GetBackpackCurrencyInfo = nil; return t""", ns20)
+check("the footer shows the currencies you track on your backpack", r == "|T123:12:12:0:0|t 25", r)
 r = lua(L20, """__bagItems[0][3] = {hyperlink = __links[1006], itemID = 1006, iconFileID = 137000, stackCount = 1, quality = 2}; __fire('BAG_UPDATE_DELAYED'); __runTimers()
 local w = NS.bags.win.bags; local first = w.heads[1].t:GetText(); w:Hide(); w.scripts.OnHide(w); local closed = ContainerFrameCombinedBags:IsShown()
 OpenAllBags(); local again = w.heads[1].t:GetText(); return first, closed, w:IsShown(), again""", ns20)
