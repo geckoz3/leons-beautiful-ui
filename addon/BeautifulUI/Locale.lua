@@ -384,6 +384,20 @@ local T = {
   ["What a plate's health bar says. Small plates leave it out."] = "What a plate's health bar says. Small plates leave it out.",
   ["While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour."] = "While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour.",
   ["Your debuffs"] = "Your debuffs",
+  ["A vendor's window, and its buyback page."] = "A vendor's window, and its buyback page.",
+  ["Character"] = "Character",
+  ["Each window turns on or off at once. Nothing in them moves: only the look changes."] = "Each window turns on or off at once. Nothing in them moves: only the look changes.",
+  ["Game menu"] = "Game menu",
+  ["Mail"] = "Mail",
+  ["Merchant"] = "Merchant",
+  ["Six of the game's windows in Beautiful UI's look: a card behind each, its frame art faded. The windows work as before."] = "Six of the game's windows in Beautiful UI's look: a card behind each, its frame art faded. The windows work as before.",
+  ["Spellbook"] = "Spellbook",
+  ["Talents"] = "Talents",
+  ["The mailbox, the letter you open and the send page."] = "The mailbox, the letter you open and the send page.",
+  ["The menu Escape opens."] = "The menu Escape opens.",
+  ["The spellbook and its tabs."] = "The spellbook and its tabs.",
+  ["The talent window."] = "The talent window.",
+  ["Your character window, with its reputation and skills tabs."] = "Your character window, with its reputation and skills tabs.",
 }
 NS.L = setmetatable(T, {__index = function(_, k) return k end})
 
@@ -499,6 +513,13 @@ T.GUIDE = {
     {"Raid markers", "A unit's raid marker beside its plate."},
     {"Friendly plates", "Get the look too, unless you turn them off. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
   }},
+  {"Game windows", "Six of the game's windows in Beautiful UI's look (Game windows page, /bui windows).", {
+    {"Which", "Character, spellbook, talents, mail, merchant and the game menu (Escape)."},
+    {"Look", "A Soft Slate card behind each window, edged in your theme, with a thin theme-coloured line under the title. The window's own frame art fades out."},
+    {"Nothing moves", "Every button, tab, item slot and list stays the game's, where the game put it, so the windows work as before."},
+    {"One at a time", "Each window turns on or off on its own, at once: off gives it the game's look back."},
+    {"Later windows", "The spellbook and talents can load only when first opened: they get the look then."},
+  }},
   {"Look", "Shared by every part of Beautiful UI.", {
     {"Theme", "The colour through every frame. Your class (the default) follows the class you log in on."},
     {"Picture", "A loading screen from the game behind the settings window, and how strongly it shows."},
@@ -516,20 +537,20 @@ T.GUIDE = {
     {"Talent specs", "Pick a profile for each of this character's specs: changing spec switches to it, and so does logging in. Don't switch leaves the profile alone."},
   }},
   {"Beside another UI addon", "While you build your UI, Beautiful UI runs beside another full UI addon.", {
-    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat, nameplates) is loaded."},
+    {"Off beside it", "A part of Beautiful UI stays off while the other addon's matching part (unit frames, party or raid frames, action bars, minimap, info bar, tooltips, chat, nameplates, game windows) is loaded."},
     {"Switching over", "Turn that part off in the other addon, then Reload UI: Beautiful UI's part starts."},
     {"Quick page", "Modules shows what's on, what's off, and what waits for the other addon."},
   }},
   {"Coming next", "One new part in each release.", {
-    {"1.6", "The game's windows restyled: character, spellbook, talents, mail, merchant and the game menu."},
-    {"1.7 to 1.9", "Bags, the quest tracker, and buff reminders."},
+    {"1.7", "Bags."},
+    {"1.8 and 1.9", "The quest tracker, then buff reminders."},
   }},
   {"Commands and self-check", "Typed in chat.", {
     {"/bui", "Open or close the settings. /bui help lists everything."},
     {"/bui move", "Move frames."},
     {"/bui preset centred", "Put every frame where a layout has it (centred, classic or compact)."},
     {"/bui undo", "Take back your last change."},
-    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page, /bui plates the nameplates page; /bui export copies this profile as text."},
+    {"/bui setup", "The three setup questions. /bui bars opens the action bars page, /bui raid the party and raid page, /bui chat the tooltips and chat page, /bui plates the nameplates page, /bui windows the game windows page; /bui export copies this profile as text."},
     {"/bui selftest", "Checks Beautiful UI in the game. Reload UI afterwards to save the results for tools/read_selfcheck.py."},
   }},
 }

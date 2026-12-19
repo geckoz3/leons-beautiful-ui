@@ -189,6 +189,22 @@ add("nameplates", "Nameplates", function()
     NP.count, shown, faded, NS.api("NamePlate", "GetNamePlates") and "yes" or "no", NS.LK.fn("UnitThreatSituation") and "yes" or "no",
     NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role())
 end)
+add("skins", "Game windows", function()
+  need(NS.skins and NS.skins.on, "game windows are off")
+  local S = NS.skins
+  local parts, missing = {}, {}
+  for _, w in ipairs(S.WINDOWS) do
+    local got = {}
+    for _, name in ipairs(w.names) do
+      local d = S.done[name]
+      if d then table.insert(got, name .. " (" .. d.faded .. " art)") end
+    end
+    if #got > 0 then table.insert(parts, w.key .. ": " .. table.concat(got, ", "))
+    elseif NS.get("skins", w.key) then table.insert(missing, w.key .. " (tried " .. table.concat(w.names, ", ") .. ")") end
+  end
+  if not S.done.CharacterFrame and NS.get("skins", "character") then return "fail", "CharacterFrame wasn't found" end
+  return "pass", "restyled: " .. table.concat(parts, "; ") .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
+end)
 add("actionbars", "Action bars", function()
   need(NS.bars and NS.bars.on, "action bars are off")
   local AB = NS.bars

@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
 WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-to 1.5 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+to 1.6 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -43,5 +43,7 @@ that settles one.
 | 34 | `C_NamePlate.GetNamePlateForUnit(unit)` gives the plate for `nameplateN` (nil for the plates the game keeps to itself, friendly ones in dungeons), `GetNamePlates()` the ones on screen; `NAME_PLATE_UNIT_ADDED` / `_REMOVED` fire as they come and go; the game's look is the plate's `UnitFrame` child, which can be faded with `SetAlpha(0)` and keeps taking clicks | Nameplates (1.5) | Assumed (check `nameplates` counts the plates made and the game looks faded) |
 | 35 | `UnitThreatSituation("player", unit)` gives 0-3 (3 tanking securely, 2 tanking but losing it, 1 higher threat without tanking); `GetSpecializationRole(spec)` gives `TANK` for a tank spec | Nameplates: threat colours | **Unknown** on a classic-content client: check `nameplates` says which calls exist; without the role call, By your spec means damage colours |
 | 36 | Unit events (`UNIT_HEALTH`, `UNIT_AURA`, `UNIT_SPELLCAST_*`, `UNIT_THREAT_SITUATION_UPDATE`) fire for `nameplateN` units when registered without a unit | Nameplates | Assumed |
+| 37 | The windows are `CharacterFrame`, `SpellBookFrame` or `PlayerSpellsFrame`, `PlayerTalentFrame`, `ClassTalentFrame` or `TalentFrame`, `MailFrame` and `OpenMailFrame`, `MerchantFrame`, `GameMenuFrame`; the spellbook and talents may come from load-on-demand addons (`Blizzard_PlayerSpells`, `Blizzard_SpellBook`, `Blizzard_TalentUI`, `Blizzard_ClassTalentUI`) | Game windows (1.6) | **Unknown**: check `skins` lists the ones found; Forever's own talent window may have another name |
+| 38 | A window's frame art is its `NineSlice`, `Bg`, `TopTileStreaks`, `Border` or `Header` and its insets' (`Inset`, `LeftInset`...), or, in older frames, its own textures in the BACKGROUND and BORDER layers; fading them by alpha leaves the window working | Game windows | Assumed (check `skins` counts the art faded per window; look at each window in game) |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

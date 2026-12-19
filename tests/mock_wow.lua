@@ -333,3 +333,34 @@ function GetRaidTargetIndex(u) return __marks[u] end
 function UnitCanAttack(a, u) return U(u) ~= nil and (U(u).reaction or 5) <= 4 end
 __role = "DAMAGER"
 function GetSpecializationRole() return __role end
+
+-- ---------------------------------------------------------------- 1.6: the game's windows
+-- the character window the modern way (NineSlice, Bg, an inset), the merchant the older way (textures of its own, one
+-- of them a portrait in the background layer), the game menu with a border; the talent window loads later
+function Obj:GetObjectType() return rawget(self, "kind") == "Texture" and "Texture" or "Frame" end
+function Obj:SetDrawLayer(l) rawset(self, "_layer", l) end
+function Obj:GetDrawLayer() return rawget(self, "_layer") end
+local baseCreateTexture = Obj.CreateTexture
+function Obj:CreateTexture(name, layer)
+  local t = baseCreateTexture(self)
+  rawset(t, "_layer", layer)
+  local regs = rawget(self, "_regs") or {}; rawset(self, "_regs", regs); table.insert(regs, t)
+  return t
+end
+function Obj:GetRegions() local r = rawget(self, "_regs"); if r then return unpack(r) end end
+CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
+CharacterFrame.NineSlice = CreateFrame("Frame", nil, CharacterFrame)
+CharacterFrame.Bg = CharacterFrame:CreateTexture(nil, "BACKGROUND")
+CharacterFrame.Inset = CreateFrame("Frame", nil, CharacterFrame)
+CharacterFrame.Inset.NineSlice = CreateFrame("Frame", nil, CharacterFrame.Inset)
+CharacterFrame.Inset.Bg = CharacterFrame.Inset:CreateTexture(nil, "BACKGROUND")
+CharacterFrame.title = CharacterFrame:CreateTexture(nil, "ARTWORK")
+MerchantFrame = CreateFrame("Frame", "MerchantFrame", UIParent)
+__merchantArt = {MerchantFrame:CreateTexture(nil, "BORDER"), MerchantFrame:CreateTexture(nil, "BACKGROUND"), MerchantFrame:CreateTexture(nil, "OVERLAY")}
+GameMenuFrame = CreateFrame("Frame", "GameMenuFrame", UIParent)
+GameMenuFrame.Border = CreateFrame("Frame", nil, GameMenuFrame)
+GameMenuFrame.Header = CreateFrame("Frame", nil, GameMenuFrame)
+MailFrame = CreateFrame("Frame", "MailFrame", UIParent)
+MailFrame.NineSlice = CreateFrame("Frame", nil, MailFrame)
+SpellBookFrame = CreateFrame("Frame", "SpellBookFrame", UIParent)
+SpellBookFrame.NineSlice = CreateFrame("Frame", nil, SpellBookFrame)

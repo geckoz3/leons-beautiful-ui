@@ -82,7 +82,7 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (6 of them)", len(later) == 6, later)
+check("the later modules are placeholders (5 of them)", len(later) == 5, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -92,7 +92,7 @@ for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -673,6 +673,30 @@ check("nameplates off: the game's plates stay as they are, nothing is built", r 
 L16, ns16 = boot(before="__addons = {'BeautifulUI', 'EllesmereUI', 'EllesmereUINameplates'}")
 r = lua(L16, "return NS.modules.nameplates.state, NamePlate1.UnitFrame:GetAlpha()", ns16)
 check("beside another UI addon's nameplates: ours stay off", r == ("beside", 1), r)
+
+# ---------------------------------------------------------------- 25. 1.6: game windows
+L17, ns17 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L17, """local S = NS.skins; local d = S.done.CharacterFrame
+return NS.modules.skins.state, CharacterFrame.NineSlice:GetAlpha(), CharacterFrame.Bg:GetAlpha(), CharacterFrame.Inset.NineSlice:GetAlpha(), CharacterFrame.Inset.Bg:GetAlpha(),
+  CharacterFrame.title:GetAlpha(), d.card:GetParent() == CharacterFrame, d.faded""", ns17)
+check("game windows: the character window's frame art and its inset fade, its own artwork stays, a card behind it", r == ("on", 0, 0, 0, 0, 1, True, 4), r)
+r = lua(L17, "return __merchantArt[1]:GetAlpha(), __merchantArt[2]:GetAlpha(), __merchantArt[3]:GetAlpha(), GameMenuFrame.Border:GetAlpha(), GameMenuFrame.Header:GetAlpha(), MailFrame.NineSlice:GetAlpha(), SpellBookFrame.NineSlice:GetAlpha()", ns17)
+check("older-style art (background and border textures) fades on the merchant; the game menu, mail and spellbook too", r == (0, 0, 1, 0, 0, 0, 0), r)
+r = lua(L17, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame; local a = {CharacterFrame.NineSlice:GetAlpha(), CharacterFrame.Inset.Bg:GetAlpha(), d.card.shown}
+NS.set('skins', 'character', true); return a[1], a[2], a[3], CharacterFrame.NineSlice:GetAlpha(), CharacterFrame.Inset.Bg:GetAlpha(), d.card.shown""", ns17)
+check("a window turned off gets its art back at once; on again, faded again with the same card", r == (1, 1, False, 0, 0, True), r)
+r = lua(L17, """PlayerTalentFrame = CreateFrame('Frame', 'PlayerTalentFrame', UIParent); PlayerTalentFrame.NineSlice = CreateFrame('Frame', nil, PlayerTalentFrame)
+__fire('ADDON_LOADED', 'Blizzard_TalentUI'); return PlayerTalentFrame.NineSlice:GetAlpha(), NS.skins.done.PlayerTalentFrame ~= nil""", ns17)
+check("the talent window, loaded later by the game, is dressed when it loads", r == (0, True), r)
+r = lua(L17, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return NS.ui.pages.skins.failed, c.status end end", ns17)
+check("the Game windows page builds and its self-check passes", r == (None, "pass"), r)
+check("no errors from game windows", ns17.lastError is None, ns17.lastError)
+L18, ns18 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {skins = {enabled = false}}, pos = {}}}}")
+r = lua(L18, "return NS.modules.skins.state, CharacterFrame.NineSlice:GetAlpha(), next(NS.skins.done)", ns18)
+check("game windows off: every window stays the game's", r == ("off", 1, None), r)
+L19, ns19 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {skins = {merchant = false}}, pos = {}}}}")
+r = lua(L19, "return __merchantArt[1]:GetAlpha(), NS.skins.done.MerchantFrame, CharacterFrame.NineSlice:GetAlpha()", ns19)
+check("one window off from the start: that one is left alone, the others restyled", r == (1, None, 0), r)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

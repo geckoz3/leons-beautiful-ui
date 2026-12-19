@@ -3,6 +3,25 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.6.0 (2026-12-19)
+
+Six of the game's windows in Beautiful UI's look, on a new **Game windows** page (`/bui windows`). After installing,
+Reload UI is enough (no full restart): every file was already in the addon from 1.0.0.
+
+- **Game windows**: the character window, spellbook, talents, mail (the mailbox, an opened letter and the send page),
+  merchant and the game menu (Escape) each get a Soft Slate card behind them, edged in your theme, with a thin
+  theme-coloured line under the title. The windows' own frame art fades out.
+- **Nothing moves**: every button, tab, item slot and list stays the game's, where the game put it, so the windows
+  work exactly as before and other addons' additions to them stay.
+- **One at a time**: each window has its own switch on the Game windows card and changes at once, no reload; off
+  gives that window the game's look back. The whole part turns off under Quick > Modules (after Reload UI).
+- **Later windows**: the spellbook and talents, which the game can load only when you first open them, get the look
+  as soon as they load.
+- Beside another UI addon that restyles the game's windows, ours stay off.
+- **Guide**: a new Game windows area; `/bui windows` under Commands; 1.6 taken off Coming next.
+- **Self-check**: which windows were found and restyled, how much art was faded on each, and which weren't found
+  yet.
+
 ## 1.5.0 (2026-12-19)
 
 Nameplates in Beautiful UI's look, on a new **Nameplates** page (`/bui plates`). After installing, Reload UI is enough
