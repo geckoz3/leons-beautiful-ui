@@ -90,6 +90,8 @@ opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, ca
   tip = "A thin bar under the target and focus frames while they cast."})
 opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card = "Frames", label = "Show", choices = SHOW, more = true,
   tip = "When your player and pet frames show. The target and focus frames show with their unit."})
+opt({mod = "unitframes", key = "alerts", kind = "toggle", default = true, card = "Bars", label = "Alerts on frames", more = true,
+  tip = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
   tip = "The level beside the name."})
 
@@ -105,7 +107,11 @@ opt({mod = "party", key = "player", kind = "toggle", default = false, card = "Pa
 opt({mod = "party", key = "hideInRaid", kind = "toggle", default = true, card = "Party", label = "Hide in a raid", more = true,
   tip = "The party block hides while you're in a raid, where the raid frames show everyone. Off: it shows your own raid group too."})
 opt({mod = "party", key = "healthText", kind = "choice", default = "percent", card = "Health and range", label = "Health text",
-  tip = "What each party and raid member's health bar says.", choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"none", "None"}}})
+  tip = "What each party and raid member's health bar says. Missing: how much health they've lost, the number a healer needs.",
+  choices = {{"both", "Both"}, {"value", "Health"}, {"percent", "Percent"}, {"missing", "Missing"}, {"none", "None"}}})
+opt({mod = "party", key = "style", kind = "choice", default = "dark", card = "Health and range", label = "Bar style",
+  tip = "For party and raid frames. Dark: slate bars, the class colour on a strip and the name, lost health in deep red, so trouble stands out. Class: the class colour, softened.",
+  choices = {{"dark", "Dark"}, {"class", "Class"}}})
 opt({mod = "party", key = "power", kind = "toggle", default = true, card = "Health and range", label = "Power bars",
   tip = "A thin mana, rage or energy bar under each party and raid member's health."})
 opt({mod = "party", key = "range", kind = "toggle", default = true, card = "Health and range", label = "Fade out of range",

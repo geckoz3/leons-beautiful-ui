@@ -3,6 +3,21 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.16.0 (2026-12-19)
+
+Calmer party and raid frames, and alerts on the frames: the third step of the redesign. Reload UI is enough.
+
+- **Party and raid > Bar style** (Health and range card): Dark by default, so a full raid reads as one calm block:
+  slate bars, the class colour on a strip and on the name, and lost health in deep red. Class gives the softened
+  class colour instead. The raid follows the party's choice.
+- **Party and raid > Health text**: a new choice, **Missing**, shows how much health a member has lost (-2.1k).
+- **Alerts on frames** (Unit frames, under More, on by default): a frame's edge turns red while that unit has the
+  enemy's attention, or blue, purple, green or brown for a debuff you can remove. Party, raid, player and target.
+- **Roles**: tanks and healers carry a small T or H at the top right of their party or raid frame.
+- **Raid frames**: a small Group label tops each column that has someone in it, names and numbers have the dark
+  outline, and medium frames are a little smaller (86 by 34), so a 40-player raid takes less room.
+- **Move frames**: the party and raid previews follow the party's Bar style.
+
 ## 1.15.0 (2026-12-19)
 
 Bag window polish from the redesign proposal (P7). Reload UI is enough.
