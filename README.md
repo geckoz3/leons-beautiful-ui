@@ -7,7 +7,7 @@ moved by dragging it.
 
 `/bui` opens the settings; `/bui move` moves frames; `/bui help` lists the commands.
 
-## In 1.9
+## In 1.11
 
 | Part | What it does |
 |---|---|
@@ -24,7 +24,7 @@ moved by dragging it.
 | Bags | The game's one-bag window on a card at its own spot, slots edged by quality, junk faded, free slots and a Sort button; the bank in the same look |
 | Quest tracker | The game's quest tracker on a card at its own spot under the minimap, faint or hidden in a fight |
 | Buff reminders | Icons in the middle of the screen for your class's missing buffs, a weapon poison or imbue, and Well Fed in dungeons, out of a fight |
-| Move frames | Drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
+| Move frames | Each frame shows a preview of itself (sample unit frames, filled bars, a cast, a tooltip, quests and bags at their real size); drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
 | Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
 | Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
 | Profiles | One shared layout, or one per character or per talent spec, shared with others as a line of text |

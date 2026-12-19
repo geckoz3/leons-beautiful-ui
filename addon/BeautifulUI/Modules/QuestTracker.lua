@@ -12,6 +12,7 @@ NS.quests = Q
 -- the tracker's name: modern client first, then the older ones
 Q.FRAMES = {"ObjectiveTrackerFrame", "WatchFrame", "QuestWatchFrame"}
 Q.SPOT = {260, 420}
+Q.TALL = 560 -- the spot's height at most (some clients make the tracker as tall as the screen)
 Q.FIGHT = {show = 1, fade = 0.3, hide = 0}
 
 function Q.find()
@@ -48,6 +49,9 @@ function Q.place()
     f:ClearAllPoints()
     f:SetPoint("TOPRIGHT", Q.spot, "TOPRIGHT", 0, 0)
     Q.placing = false
+    -- the spot takes the tracker's real size, so its box in move-frames mode matches it
+    local w, h = f.GetWidth and f:GetWidth(), f.GetHeight and f:GetHeight()
+    if type(w) == "number" and type(h) == "number" and w > 40 and h > 40 then Q.spot:SetSize(w, math.min(h, Q.TALL)) end
   end)
 end
 -- In a fight: Show, Fade (faint until the fight ends) or Hide; alpha only, so it's safe in combat

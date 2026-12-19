@@ -846,6 +846,38 @@ L27, ns27 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mo
 r = lua(L27, "return NS.modules.reminders.state, BeautifulUI_Reminders == nil", ns27)
 check("buff reminders off: nothing is built", r == ("off", True), r)
 
+# ---------------------------------------------------------------- 29. 1.10: previews in move-frames mode
+L28, ns28 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L28, "return NS.bags.spot.points[1][4], NS.quests.spot.points[1][4], NS.tooltips.anchor.points[1][4]", ns28)
+check("with the side bars on, the bags, the quest tracker and the tooltip spot sit left of them", r == (-100, -104, -100), r)
+r = lua(L28, "NS.set('actionbars', 'side', false); local a, b = NS.bags.spot.points[1][4], NS.quests.spot.points[1][4]; NS.set('actionbars', 'side', true); return a, b", ns28)
+check("with the side bars off, at the layout's own place", r == (-20, -24), r)
+r = lua(L28, "ContainerFrameCombinedBags:SetSize(330, 380); ContainerFrameCombinedBags:Show(); UpdateContainerFrameAnchors(); ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth(), NS.bags.spot:GetHeight(), NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
+check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (330, 380, 240, 560), r)
+r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local out = {}
+for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'raid', 'bar1', 'bar4', 'tooltip', 'quests', 'bags'}) do
+  local e = M.byId[id]; if not (e and e.box and e.box.pv and e.box.pv.shown ~= false) then out[#out+1] = id end
+end
+local mm = M.byId.minimap.box; return table.concat(out, ','), mm.pv, mm.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha()""", ns28)
+check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a faint fill)", r == ("", False, 0.4, 0), r)
+r = lua(L28, """local function texts(f, out) for _, t in ipairs(__fonts) do local p = t:GetParent(); while p do if p == f then out[#out+1] = t:GetText(); break end; p = p:GetParent() end end; return out end
+local M = NS.mover; local pl = table.concat(texts(M.byId.player.box.pv, {}), '|'); local tg = table.concat(texts(M.byId.target.box.pv, {}), '|')
+local q = table.concat(texts(M.byId.quests.box.pv, {}), '|'); local cast = table.concat(texts(M.byId.castbar.box.pv, {}), '|')
+local n = 0; for _, t in ipairs(__fonts) do if t:GetText() == '1' then local p = t:GetParent(); while p do if p == M.byId.bar1.box.pv then n = n + 1; break end; p = p:GetParent() end end end
+return pl, tg, q:find('A sample quest') ~= nil, cast, n""", ns28)
+check("the previews show the real player and target, sample quests, a cast and the main bar's keybinds", r[0].startswith("Leon|") and r[1].startswith("Hogger|") and r[2:] == (True, "Hearthstone|4.0", 1), r)
+r = lua(L28, """local b = NS.mover.byId.infobar.box; local a = b.tag.shown; b.scripts.OnEnter(b); local h = b.tag.shown; local up = b.tag.points[1][1]
+b.cy = 380; UIParent:SetSize(1366, 768); NS.mover.syncTag(b); local p = b.tag.points[1]
+b.scripts.OnLeave(b); return a, h, up, p[1], p[2] == b, p[3], b.tag.shown""", ns28)
+check("a frame's name is on a tag outside its box, shown while pointed at (under it at the top of the screen)", r == (False, True, "BOTTOMLEFT", "TOPLEFT", True, "BOTTOMLEFT", False), r)
+r = lua(L28, "local M = NS.mover; local pv = M.byId.player.box.pv; M.syncBoxes(); local same = M.byId.player.box.pv == pv; NS.set('unitframes', 'playerSize', 'L'); local again = M.byId.player.box.pv ~= pv; NS.set('unitframes', 'playerSize', 'M'); return same, again", ns28)
+check("a preview is drawn again only when its frame's size or settings change", r == (True, True), r)
+r = lua(L28, "NS.mover.lock(); return NS.mover.byId.player.box.shown, NS.mover.byId.bags.box.shown", ns28)
+check("Done hides the boxes and their previews", r == (False, False), r)
+check("no errors from the previews", ns28.lastError is None, ns28.lastError)
+r = lua(L25, "NS.set('reminders', 'food', true); table.insert(__auras.player.HELPFUL, {name = 'Blessing of Might'}); NS.reminders.update(); NS.mover.unlock(); local o = {}; for _, m in ipairs(NS.reminders.shown) do o[#o+1] = m[1] end; NS.mover.lock(); NS.set('reminders', 'food', false); return table.concat(o, ', '), #NS.reminders.shown", ns25)
+check("buff reminders in move-frames mode: every reminder that's on, as samples; gone on Done", r == ("An aura, A blessing, Well Fed", 0), r)
+
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")
 kit_minor = int(re.search(r'MINOR = "LeonKit-1", (\d+)', open(os.path.join(ROOT, "leonkit", "LeonKit.lua"), encoding="utf-8").read()).group(1))

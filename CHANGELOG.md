@@ -3,6 +3,25 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.11.0 (2026-12-19)
+
+Move-frames mode shows what you're moving. Reload UI after installing is enough.
+
+- **Previews in move-frames mode**: each frame's box now shows a preview of the real thing instead of a plain box
+  with a name: your player, target, target of target, focus and pet frames with names and health (the real unit's
+  when there is one, a sample otherwise), the party and raid frames filled with sample members, every action bar
+  filled (each button's own picture, or a sample), your cast bar mid-cast, a sample tooltip, the quest tracker with
+  sample quests, and the bags with their slots, at their real size. The minimap and the info bar show themselves, and
+  the buff reminders show every reminder that's on, as samples. Done hides them all again.
+- **Frame names on a tag**: a frame's name now sits on a small tag just outside its box, shown while you point at the
+  frame or have it selected, so it never covers the frame (the info bar's name was drawn over the info bar's own
+  text).
+- **Bags, the quest tracker and tooltips clear of the side bars**: while the side bars are on, these three sit to
+  their left, so their boxes no longer overlap the second right bar. Frames you moved yourself stay where you put
+  them.
+- **Real sizes**: the bags' and the quest tracker's boxes take their window's real size once it has been shown.
+- **Guide**: a new Previews entry under Move frames.
+
 ## 1.10.0 (2026-12-19)
 
 Every one of the game's action bars is now taken over. After installing, Reload UI is enough.

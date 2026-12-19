@@ -179,6 +179,12 @@ function B.place()
   if type(f) ~= "table" or not (f.IsShown and f:IsShown()) then return end
   f:ClearAllPoints()
   f:SetPoint("BOTTOMRIGHT", B.spot, "BOTTOMRIGHT", 0, 0)
+  B.fit(f)
+end
+-- the spot takes the bag window's real size once it's been open, so its box in move-frames mode matches it
+function B.fit(f)
+  local w, h = f.GetWidth and f:GetWidth(), f.GetHeight and f:GetHeight()
+  if type(w) == "number" and type(h) == "number" and w > 40 and h > 40 then B.spot:SetSize(w, h) end
 end
 
 -- ---------------------------------------------------------------- the bank

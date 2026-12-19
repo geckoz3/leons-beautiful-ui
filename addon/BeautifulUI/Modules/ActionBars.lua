@@ -109,6 +109,15 @@ for _, id in ipairs({"bar6", "bar7", "bar8"}) do
 end
 NS.posFor.stancebar = function() return {"BOTTOMLEFT", "BOTTOM", -scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
 NS.posFor.petbar = function() return {"BOTTOMRIGHT", "BOTTOM", scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
+-- the quest tracker, the bags and the tooltip spot keep clear of the side bars while they're on: the layout's place,
+-- moved left by the side bars' width
+function AB.besideSide(p)
+  if not (AB.on and p and NS.get("actionbars", "side")) then return nil end
+  return {p[1], p[2], (p[3] or 0) - scaled(2 * (AB.size() + AB.GAP)), p[4]}
+end
+NS.posFor.quests = function(_, p) return AB.besideSide(p) end
+NS.posFor.bags = function(_, p) return AB.besideSide(p) end
+NS.posFor.tooltip = function(_, p) return AB.besideSide(p) end
 -- your cast bar sits above the bars while they're on (the layout's own place otherwise)
 NS.posFor.castbar = function()
   if not AB.on then return nil end
