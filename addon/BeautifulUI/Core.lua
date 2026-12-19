@@ -98,6 +98,11 @@ function NS.mods(mod)
   return p.mods[mod]
 end
 -- the look LeonKit reads and writes (theme, edges, art)
+-- (1.21) Look > Depth as LeonKit's level: 0 flat, 1 soft, 2 deep
+function NS.depth()
+  local v = NS.get and NS.get("look", "depth") or "soft"
+  return (v == "flat" and 0) or (v == "deep" and 2) or 1
+end
 function NS.look()
   local m = NS.mods("look")
   if m.theme == nil then m.theme = "class" end

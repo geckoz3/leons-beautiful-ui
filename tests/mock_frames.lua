@@ -17,6 +17,8 @@ function Obj:SetText(t) self.text = t end
 function Obj:GetText() return self.text or "" end
 function Obj:Show() self.shown = true; if self.scripts and self.scripts.OnShow then self.scripts.OnShow(self) end end
 function Obj:Hide() self.shown = false end
+-- a status bar's fill texture (one per bar)
+function Obj:GetStatusBarTexture() if not rawget(self, "sbt") then rawset(self, "sbt", self:CreateTexture()) end return rawget(self, "sbt") end
 function Obj:IsShown() return self.shown end
 function Obj:RegisterEvent(e) self.events = self.events or {}; self.events[e] = true end
 -- (3.9.0) parents are kept, so a test can tell which card (if any) sits behind a line of text

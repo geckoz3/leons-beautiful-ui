@@ -36,6 +36,7 @@ function CH.cardBehind(f, pad, a)
   c:SetPoint("TOPLEFT", f, "TOPLEFT", -pad, pad)
   c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", pad, -pad)
   K.dress(c, K.C.card, a, K.C.edge, 8)
+  NS.skin.lift(c, 8)
   c:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   return c
 end

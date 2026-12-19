@@ -129,6 +129,7 @@ function R.icon(i)
   local K = NS.kit
   f = CreateFrame("Frame", nil, R.frame)
   K.dress(f, K.C.card, 0.92, K.C.line, 4)
+  NS.skin.lift(f, 4)
   f.tex = f:CreateTexture(nil, "ARTWORK")
   f.tex:SetPoint("TOPLEFT", 2, -2); f.tex:SetPoint("BOTTOMRIGHT", -2, 2)
   f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)

@@ -58,6 +58,7 @@ function S.dress(w, name, f)
   card:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   K.dress(card, K.C.card, 0.96, K.C.edge, 12)
+  NS.skin.lift(card, 12)
   card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   -- a thin line in the theme's colour under the title
   card.line = card:CreateTexture(nil, "ARTWORK")

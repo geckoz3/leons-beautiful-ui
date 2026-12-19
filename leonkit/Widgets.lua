@@ -12,6 +12,7 @@ function LK.makeKit(NS)
   local TH = NS.themeOf((NS.themeKey and NS.themeKey()) or look.theme)
   local A = TH[3]
   SK.square = look.edges == "square"
+  SK.depth = (NS.depth and NS.depth()) or 0
   local S = SK.slate
   local th = function(c) return SK.themed(c, A) end
   local C = {
@@ -52,6 +53,7 @@ function LK.makeKit(NS)
     local f = CreateFrame("Frame", nil, parent)
     if w then f:SetSize(w, h) end
     K.dress(f, c or C.card, SK.cardA or 1, C.edge, SK.radius(12, h))
+    SK.lift(f, SK.radius(12, h))
     if f.bg then table.insert(SK.cards, {f, f.bg, c or C.card}) end
     return f
   end
@@ -110,6 +112,7 @@ function LK.makeKit(NS)
     b:SetSize(w, h or 24)
     local r = SK.radius(8, h or 24)
     K.dress(b, primary and C.line or C.card2, 1, primary and C.line or C.edge, r)
+    SK.lift(b, r)
     b.hl = SK.shape(b, "HIGHLIGHT", {1, 1, 1}, 0.07, r)
     b.t = K.text(b, 12, primary and C.ink or C.text, BOLD)
     b.t:SetPoint("CENTER")
