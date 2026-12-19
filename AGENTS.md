@@ -39,7 +39,7 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - `addon/BeautifulUI/` load order (TOC): `LeonKit\*` (copied, never edited here), `Locale.lua` (`NS.L`), `Core.lua`
   (saved data and profiles, modules, `NS.hideGame`/`NS.giveBack`, scale, login, `/bui`, `BeautifulUI.API.v1`),
   `Settings.lua` (every setting, budgets, layouts), `Profiles.lua`, `Mover.lua` (move-frames mode), `Modules\*`
-  (UnitFrames, Minimap, InfoBar, Party, ActionBars, Raid, then the placeholders of later releases), `Options.lua` (the settings
+  (UnitFrames, Minimap, InfoBar, Party, ActionBars, Raid, Tooltips, Chat, then the placeholders of later releases), `Options.lua` (the settings
   window's pages, built from the settings list, the setup questions and the Share card), `SelfCheck.lua`.
 - **Show** (`NS.fader`, Core.lua): a part's Show choice fades its frames by alpha only (never Show/Hide), so it works in
   combat and faded frames stay clickable. A frame joins with `NS.fader.add(frame, get)`.
@@ -75,6 +75,9 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - **Hidden values:** in combat the game can hide health, power and more. `NS.V` turns hidden values into nil (for our
   maths); `NS.raw` keeps them, only to hand straight to a widget (`StatusBar:SetValue`) or the game's own formatting
   (`SetFormattedText`, `AbbreviateLargeNumbers`). Never compare, add or divide one.
+- **Restyling the game's windows** (tooltips, chat): a card in a child frame one level under the window, the
+  window's own art faded with `NS.hideBit` (key prefix per module, so `NS.showBits(prefix)` gives it back), and
+  post-hooks only. Read a game frame's fields with `rawget` (the mock answers unknown fields with functions).
 - **The game's frames:** hide them by moving them under `NS.hidden` (`NS.hideGame`) and decorations with
   `NS.hideBit`; everything changed is remembered so it can go back. Never rewrite the game's frames or another addon's.
 - **Corner pictures are 4, 8 and 12 only** (`SK.snap`); a test fails on any other. Square edges (`SK.square`) draw flat

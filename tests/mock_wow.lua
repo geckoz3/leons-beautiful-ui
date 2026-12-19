@@ -6,6 +6,7 @@ function Obj:CreateTexture() local t = setmetatable({kind = "Texture"}, Obj); ra
 __texfiles = {}
 function Obj:SetTexture(f) if type(f) == "string" then __texfiles[f] = true end; rawset(self, "file", f) end
 function Obj:SetColorTexture(r, g, b, a) rawset(self, "rgba", {r, g, b, a}) end
+function Obj:SetVertexColor(r, g, b, a) rawset(self, "rgba", {r, g, b, a}) end
 function Obj:SetShown(v) if v then self:Show() else self:Hide() end end
 function Obj:IsEnabled() return rawget(self, "_en") ~= false end
 function Obj:SetEnabled(v) rawset(self, "_en", v and true or false) end
@@ -273,3 +274,38 @@ __spec = 1
 function GetNumSpecializations() return 3 end
 function GetSpecialization() return __spec end
 function GetSpecializationInfo(i) return 64 + i, ({"Holy", "Protection", "Retribution"})[i] end
+
+-- ---------------------------------------------------------------- 1.4: the game's tooltips and chat windows
+GameTooltip.NineSlice = CreateFrame("Frame", nil, GameTooltip)
+ItemRefTooltip.NineSlice = CreateFrame("Frame", nil, ItemRefTooltip)
+GameTooltipTextLeft1 = GameTooltip:CreateFontString()
+GameTooltipStatusBar = CreateFrame("StatusBar", "GameTooltipStatusBar", GameTooltip)
+-- what the tooltip shows: a unit token, or an item link
+__ttUnit, __ttLink = nil, nil
+function GameTooltip:GetUnit() if __ttUnit then return UnitName(__ttUnit), __ttUnit end end
+function GameTooltip:GetItem() if __ttLink then return "Thunderfury", __ttLink end end
+function GameTooltip:SetOwner(owner, anchor, x, y) rawset(self, "_owner", {owner, anchor, x, y}) end
+function UnitIsUnit(a, b) return a == b or (UnitExists(a) and UnitExists(b) and UnitName(a) == UnitName(b)) end
+__quality = {["item:19019"] = 5, ["item:2589"] = 1}
+C_Item = {GetItemQualityByID = function(l) return __quality[l] end}
+ITEM_QUALITY_COLORS = {[5] = {r = 1, g = 0.5, b = 0}}
+-- two chat windows with the game's art, tabs and typing boxes
+NUM_CHAT_WINDOWS = 2
+__chatLines = {"|cffffd000[Guild] Mira: hi|r", "|Hitem:19019|h[Thunderfury]|h for sale", "plain line"}
+for i = 1, 2 do
+  local n = "ChatFrame" .. i
+  local cf = CreateFrame("ScrollingMessageFrame", n, UIParent)
+  for _, k in ipairs({"Background", "TopLeftTexture", "BottomRightTexture"}) do _G[n .. k] = cf:CreateTexture() end
+  local tab = CreateFrame("Button", n .. "Tab", UIParent)
+  tab.Left = tab:CreateTexture(); tab.Middle = tab:CreateTexture(); tab.Text = tab:CreateFontString()
+  local eb = CreateFrame("EditBox", n .. "EditBox", UIParent)
+  _G[n .. "EditBoxLeft"] = eb:CreateTexture()
+  function cf:SetFading(v) rawset(self, "_fade", v) end
+  function cf:GetNumMessages() return i == 1 and #__chatLines or 0 end
+  function cf:GetMessageInfo(k) return __chatLines[k] end
+end
+__chatFilters = {}
+function ChatFrame_AddMessageEventFilter(e, fn) __chatFilters[e] = fn end
+__itemRefCallbacks = {}
+EventRegistry = {RegisterCallback = function(self, e, fn, owner) __itemRefCallbacks[e] = fn end}
+function SetItemRef(link, text, button) end

@@ -168,6 +168,30 @@ opt({mod = "infobar", key = "show", kind = "choice", default = "always", card = 
 opt({mod = "infobar", key = "speed", kind = "toggle", default = false, card = "Info bar", label = "Frame rate and latency", more = true,
   tip = "Frames per second and your connection's delay."})
 
+-- ---------------------------------------------------------------- Tooltips and chat (1.4)
+opt({mod = "tooltips", key = "enabled", kind = "toggle", default = true, card = "Tooltips", label = "Tooltips", reload = true,
+  tip = "The game's tooltips in Beautiful UI's look, edged in the item's quality or the unit's colour. Lines other addons add stay."})
+opt({mod = "tooltips", key = "anchor", kind = "choice", default = "spot", card = "Tooltips", label = "Where",
+  tip = "Tooltips that would go to the game's corner sit at their own spot (move-frames mode places it), or follow the mouse.",
+  choices = {{"spot", "Their own spot"}, {"cursor", "At the mouse"}}})
+opt({mod = "tooltips", key = "combat", kind = "choice", default = "show", card = "Tooltips", label = "In a fight",
+  tip = "Tooltips as usual in a fight, only while you hold Shift, or not at all.",
+  choices = {{"show", "Show"}, {"shift", "With Shift"}, {"hide", "Hide"}}})
+opt({mod = "tooltips", key = "health", kind = "toggle", default = true, card = "Tooltips", label = "Health bar",
+  tip = "A thin health bar under a player's or creature's tooltip, in their colour."})
+opt({mod = "tooltips", key = "target", kind = "toggle", default = true, card = "Tooltips", label = "Target line",
+  tip = "A line saying who the player or creature is targeting."})
+opt({mod = "chat", key = "enabled", kind = "toggle", default = true, card = "Chat", label = "Chat", reload = true,
+  tip = "The game's chat windows in Beautiful UI's look: a card behind each window and its typing box, flat tabs. Docking, tabs and channels stay the game's."})
+opt({mod = "chat", key = "size", kind = "choice", default = "M", card = "Chat", label = "Text size",
+  tip = "Small, medium or large chat text, in your look's font.", choices = SIZES})
+opt({mod = "chat", key = "links", kind = "toggle", default = true, card = "Chat", label = "Web links",
+  tip = "Web addresses in chat become links: click one to copy it."})
+opt({mod = "chat", key = "copy", kind = "toggle", default = true, card = "Chat", label = "Copy button",
+  tip = "A small button at each window's top right puts its recent lines in a box to copy from."})
+opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",
+  tip = "Lines fade out of the window after a while, as the game does. Off: they stay until they scroll away."})
+
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
   tip = "Frames snap to this grid as you drag them. Off: no snapping.",
@@ -244,15 +268,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -260, -200}, target = {"CENTER", "CENTER", 260, -200}, tot = {"CENTER", "CENTER", 440, -200},
     focus = {"CENTER", "CENTER", 260, -120}, pet = {"CENTER", "CENTER", -300, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -270}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -222}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

@@ -7,7 +7,7 @@ moved by dragging it.
 
 `/bui` opens the settings; `/bui move` moves frames; `/bui help` lists the commands.
 
-## In 1.3
+## In 1.4
 
 | Part | What it does |
 |---|---|
@@ -17,6 +17,8 @@ moved by dragging it.
 | Action bars | The game's own buttons in Beautiful UI's bars: 1 to 3 at the bottom, two side bars, pet and stance bars, three sizes, short keybind text |
 | Minimap | The game's map square in a card or round, three sizes, the zone's name, wheel zoom, addon buttons gathered |
 | Info bar | Time, gold, your lowest durability, frame rate and latency, and your addons' buttons, under the map or at the top |
+| Tooltips | The game's tooltips in the Soft Slate look, edged by item quality or unit colour, at their own spot or the mouse, with a health bar and a target line |
+| Chat | A card behind each chat window, flat tabs, three text sizes, clickable web links to copy, a copy button |
 | Move frames | Drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
 | Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
 | Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
@@ -24,7 +26,7 @@ moved by dragging it.
 | Undo | Takes back your last change: a setting, a layout, a frame move, a card's Reset or a profile reset |
 | Look | Your class's theme by default (or any of 20), rounded or square edges, Inter or the game's font |
 
-Tooltips, chat, nameplates, the game's windows, bags, the quest tracker and buff reminders
+Nameplates, the game's windows, bags, the quest tracker and buff reminders
 follow, one part a release (see the Guide page in game).
 
 While you build your UI, Beautiful UI runs beside another full UI addon: each part stays off while the other addon's
