@@ -264,7 +264,8 @@ end
 -- should this frame show now: 1 or 0
 function FD.want(e)
   local mode = e.get()
-  if mode == nil or mode == "always" or (NS.mover and NS.mover.on) then return 1 end
+  if NS.mover and NS.mover.on then return NS.mover.isGhost(e.frame) and 0 or 1 end
+  if mode == nil or mode == "always" then return 1 end
   local fight = LK.inCombat() or (NS.V(UnitAffectingCombat, "player") and true or false)
   if FD.hovered(e) then return 1 end
   if mode == "combat" then return (fight or NS.V(UnitExists, "target")) and 1 or 0 end

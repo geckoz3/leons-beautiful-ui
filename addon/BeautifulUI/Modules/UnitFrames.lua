@@ -29,7 +29,11 @@ end
 function NS.unitText(parent, size, bold)
   local K = NS.kit
   local t = K.text(parent, size, K.C.text, bold and NS.get("look", "font") ~= "game" and K.BOLD or NS.font())
-  if t.SetShadowOffset then t:SetShadowOffset(1, -1); t:SetShadowColor(0, 0, 0, 0.8) end
+  if t.SetShadowOffset then t:SetShadowOffset(1, -1); t:SetShadowColor(0, 0, 0, 1) end
+  -- (1.12.1) a thin dark outline, so white names stay readable on pale class colours (Priest, Paladin, Rogue)
+  local file, sz = nil, nil
+  if t.GetFont then file, sz = t:GetFont() end
+  if type(file) == "string" and t.SetFont then t:SetFont(file, sz or size, "OUTLINE") end
   return t
 end
 -- a status bar on the slate, with a soft shine from top to bottom (Look > Bars: Smooth) or flat
