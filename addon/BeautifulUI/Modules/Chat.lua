@@ -140,6 +140,12 @@ function CH.tabLook()
     local tx = CH.tabText(tab, i)
     -- (1.27) never under the card (it was, and the names couldn't be read); the others a light grey, not muted
     local card = CH.cards[i]
+    -- (1.30.2) a level only counts inside one layer: the tabs sat in a lower layer than the chat's card, so raising
+    -- their level did nothing and they stayed under it. They join the card's layer first.
+    if card and tab.SetFrameStrata and card.GetFrameStrata and tab.GetFrameStrata then
+      local cs, ts = card:GetFrameStrata(), tab:GetFrameStrata()
+      if CH.STRATA[cs] and (CH.STRATA[ts] or 0) < CH.STRATA[cs] then tab:SetFrameStrata(cs) end
+    end
     if card and tab.SetFrameLevel and tab.GetFrameLevel and (tab:GetFrameLevel() or 0) <= (card:GetFrameLevel() or 0) + 1 then
       tab:SetFrameLevel((card:GetFrameLevel() or 0) + 3)
     end
@@ -150,6 +156,7 @@ function CH.tabLook()
   end
 end
 CH.TAB_OFF = {0.74, 0.78, 0.82}
+CH.STRATA = {BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8}
 function CH.tabText(tab, i)
   local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
   if not tx and tab.GetFontString then local ok, fs = pcall(tab.GetFontString, tab); if ok and type(fs) == "table" then tx = fs end end

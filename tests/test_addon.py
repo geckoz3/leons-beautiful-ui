@@ -1215,6 +1215,11 @@ return __rim:GetAlpha(), __back:GetAlpha(), __icon:GetAlpha(), __hl:GetAlpha(), 
 check("(1.30.1) Forever's round tabs: rim and back fade, icon and hover stay, slate square with the chosen one marked, raised over Reputation's detail pane; the panes' art fades and the detail pane gets a card",
       r == (0, 0, 1, 1, True, True, True, 0, 0, True, None), r)
 
+# ---------------------------------------------------------------- 43. 1.30.2: chat tabs join the card's layer
+r = lua(L37, """local CH = NS.chat; local tab = CH.tabs[1]; tab:SetFrameStrata('BACKGROUND'); CH.cards[1]:SetFrameStrata('LOW')
+CH.tabLook(); return tab:GetFrameStrata(), tab:GetFrameLevel() > CH.cards[1]:GetFrameLevel(), NS.lastError""", ns37)
+check("(1.30.2) a chat tab in a lower layer than the card moves up to the card's layer, over it", r == ("LOW", True, None), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

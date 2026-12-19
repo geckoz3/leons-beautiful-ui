@@ -52,7 +52,15 @@ function LK.installSkin(NS)
   function SK.font(file, fallback)
     if SK.probeFS == nil then SK.probeFS = (UIParent and UIParent.CreateFontString) and UIParent:CreateFontString(nil, "OVERLAY") or false end
     local path = SK.fonts .. file
-    if SK.probeFS and SK.probeFS:SetFont(path, 12, "") == false then SK.fontMissing = true; return fallback end
+    -- (MINOR 6) a false answer counts only when the font string didn't take the file either, and the file is named
+    if SK.probeFS and SK.probeFS:SetFont(path, 12, "") == false then
+      local got = SK.probeFS.GetFont and SK.probeFS:GetFont()
+      if type(got) ~= "string" or got:lower() ~= path:lower() then
+        SK.fontMissing = SK.fontMissing or {}
+        if type(SK.fontMissing) == "table" then SK.fontMissing[file] = true end
+        return fallback
+      end
+    end
     return path
   end
   -- the corner sizes Media has a picture for. Any other size found no file and drew nothing in game (Leon's Academy
