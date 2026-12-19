@@ -130,6 +130,21 @@ add("portraits", "Unit frame portraits and Bar style", function()
   return "pass", string.format("portrait: %s (asked for %s); 3D model frame: %s; Bar style: %s",
     tostring(f.portKind), tostring(f.portrait()), m and "yes" or "no (this client has no PlayerModel)", tostring(f.style()))
 end)
+-- (1.21) Depth: are the shadows and shaded bars there, and does this client take gradients
+add("depth", "Depth (shadows, shaded bars, glows)", function()
+  local SK = NS.skin
+  need(SK and SK.depth and SK.depth > 0, "Depth is Flat")
+  need(NS.uf and NS.uf.on, "unit frames are off")
+  local f = NS.uf.frames.player
+  if not (f and rawget(f, "lift")) then return "fail", "the player frame has no shadow" end
+  local t = f:CreateTexture(nil, "BACKGROUND")
+  local grad = (CreateColor and t.SetGradient and pcall(t.SetGradient, t, "VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0))) and "SetGradient"
+    or (t.SetGradientAlpha and "SetGradientAlpha") or "none (flat fills instead)"
+  t:Hide()
+  local h = f.health
+  return "pass", string.format("depth %d; gradients: %s; bar shading: %s; deepen: %s; glow: %s", SK.depth, grad,
+    rawget(h, "shade") and "yes" or "no", rawget(h, "deepen") and "yes" or "no", rawget(f, "glow") and "yes" or "no")
+end)
 add("party", "Party frames", function()
   need(NS.party and NS.party.on, "party frames are off")
   local P = NS.party

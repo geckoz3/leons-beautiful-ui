@@ -24,11 +24,16 @@ function T.dress(tt, name)
   local card = CreateFrame("Frame", nil, tt)
   card:SetAllPoints()
   K.dress(card, K.C.card, 0.96, K.C.edge, 8)
+  NS.skin.lift(card, 8)
+  -- (1.21) with Depth on, an item's quality is a strip down the left side; the outline stays slate
+  card.strip = card:CreateTexture(nil, "BORDER", nil, 3)
+  card.strip:SetPoint("TOPLEFT", 2, -6); card.strip:SetPoint("BOTTOMLEFT", 2, 6); card.strip:SetWidth(3)
+  card.strip:SetColorTexture(1, 1, 1, 1); card.strip:Hide()
   card:SetFrameLevel(math.max(0, (tt:GetFrameLevel() or 1) - 1))
   T.cards[name] = card
   if tt.HookScript then
     tt:HookScript("OnShow", function(self) T.shown(self, card) end)
-    tt:HookScript("OnTooltipCleared", function() T.edge(card) end)
+    tt:HookScript("OnTooltipCleared", function() T.edge(card); card.strip:Hide() end)
   end
 end
 -- the card's outline: the theme's edge, or a colour (quality, class, reaction)
@@ -68,7 +73,11 @@ function T.onItem(tt)
   if not card or not tt.GetItem then return end
   local _, link = NS.V(tt.GetItem, tt)
   local r, g, b = T.quality(link)
-  T.edge(card, r, g, b)
+  if NS.skin.depth > 0 and card.strip then
+    T.edge(card)
+    if r then card.strip:SetColorTexture(r, g, b, 1) end
+    card.strip:SetShown(r and true or false)
+  else T.edge(card, r, g, b) end
 end
 function T.cardOf(tt)
   for name, card in pairs(T.cards) do if rawget(_G, name) == tt then return card end end

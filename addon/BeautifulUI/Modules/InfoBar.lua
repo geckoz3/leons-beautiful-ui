@@ -50,6 +50,7 @@ function IB.build()
   f:SetFrameStrata("LOW")
   f:SetHeight(IB.H)
   K.dress(f, C.card, 0.92, C.edge, 4)
+  NS.skin.lift(f, 4)
   IB.frame = f
   NS.scaleFrame(f)
   cell("clock", function()

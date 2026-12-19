@@ -55,8 +55,11 @@ opt({mod = "look", key = "edges", kind = "choice", default = "round", card = "Lo
 opt({mod = "look", key = "font", kind = "choice", default = "inter", card = "Look", label = "Font", reload = true,
   tip = "The font on your frames and the info bar.", choices = {{"inter", "Inter"}, {"game", "Game font"}}})
 opt({mod = "look", key = "bars", kind = "choice", default = "smooth", card = "Look", label = "Bars", reload = true,
-  tip = "Health, power and cast bars: a soft shine from top to bottom, or one flat colour.",
-  choices = {{"smooth", "Smooth"}, {"flat", "Flat"}}})
+  tip = "Health, power and cast bars: shaded top to bottom, glossy like polished stone, or one flat colour.",
+  choices = {{"smooth", "Smooth"}, {"gloss", "Gloss"}, {"flat", "Flat"}}})
+opt({mod = "look", key = "depth", kind = "choice", default = "soft", card = "Look", label = "Depth", reload = true,
+  tip = "Shadows under frames, a light top edge, shaded bars and soft glows. Flat turns them all off.",
+  choices = {{"flat", "Flat"}, {"soft", "Soft"}, {"deep", "Deep"}}})
 
 -- ---------------------------------------------------------------- Unit frames
 opt({mod = "unitframes", key = "enabled", kind = "toggle", default = true, card = "Frames", label = "Player and target frames", reload = true,

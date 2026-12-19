@@ -625,8 +625,8 @@ check("one set of talents: nothing to switch, and the page says so", r == (0, No
 # ---------------------------------------------------------------- 22. 1.4: tooltips
 r = lua(L8, "local T = NS.tooltips; local c = T.cards.GameTooltip; return NS.modules.tooltips.state, GameTooltip.NineSlice:GetAlpha(), c:GetParent() == GameTooltip, c.bg ~= nil, T.cards.ItemRefTooltip ~= nil, T.how", ns8)
 check("tooltips: the game's border fades and a card sits behind GameTooltip and ItemRefTooltip (older client: script hooks)", r == ("on", 0, True, True, True, "script hooks"), r)
-r = lua(L8, "__ttLink = 'item:19019'; GameTooltip.scripts.OnTooltipSetItem(GameTooltip); local e = NS.tooltips.cards.GameTooltip.edge.rgba; return e[1], e[2], e[3]", ns8)
-check("a legendary item's tooltip is edged in its quality colour", r == (1, 0.5, 0), r)
+r = lua(L8, "__ttLink = 'item:19019'; GameTooltip.scripts.OnTooltipSetItem(GameTooltip); local c = NS.tooltips.cards.GameTooltip; local e = c.edge.rgba; local s = c.strip.rgba; return c.strip:IsShown(), s[1], s[2], s[3], e[1] == NS.kit.C.edge[1]", ns8)
+check("(1.21) a legendary item's tooltip has a strip of its quality colour down the left; the outline stays slate", r == (True, 1, 0.5, 0, True), r)
 r = lua(L8, "GameTooltip.scripts.OnTooltipCleared(GameTooltip); __ttLink = 'item:2589'; GameTooltip.scripts.OnTooltipSetItem(GameTooltip); local e = NS.tooltips.cards.GameTooltip.edge.rgba; local c = NS.kit.C.edge; __ttLink = nil; return e[1] == c[1] and e[2] == c[2]", ns8)
 check("a common item keeps the theme's edge", r is True, r)
 r = lua(L8, """GameTooltip.lines = nil; __ttUnit = 'party1'; __units.party1target = __units.target
@@ -1041,6 +1041,47 @@ check("a second copy of the same version defines nothing (the first stays in cha
 r = lua(L, "local LK = NS.LK; __combat = true; local ran = 0; LK.safe('x', function() ran = ran + 1 end); LK.safe('x', function() ran = ran + 10 end); local before = ran; __combat = false; LK.flush(); return before, ran", ns)
 check("the combat queue waits for the end of combat and keeps only the newest job per key", r == (0, 10), r)
 check("money: 12g 34s 56c, and no copper on 100g or more", lua(L, "return NS.money(123456, true), NS.money(1234567, true)", ns) == ("12g 34s 56c", "123g 45s"))
+
+# ---------------------------------------------------------------- 32. 1.21: Depth (shadows, light edge, shaded bars, glows)
+L32, ns32 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L32, """local SK = NS.skin; local f = NS.uf.frames.player
+local card = NS.kit.card(UIParent, 200, 100); local b = NS.kit.button(UIParent, 'x', 60, 24)
+local lift = rawget(f, 'lift') and f.lift.near ~= nil and f.lift.far ~= nil and f.lift.top ~= nil
+return SK.depth, lift, rawget(card, 'lift') ~= nil, rawget(b, 'lift') ~= nil, rawget(f.health, 'shade') ~= nil, rawget(f.health, 'deepen') ~= nil, NS.quests.card and rawget(NS.quests.card, 'headStrip') ~= nil""", ns32)
+check("(1.21) Depth Soft by default: frames, cards and buttons have a shadow and a light top edge; bars are shaded and deepen; the quest card has a theme strip",
+      r == (1, True, True, True, True, True, True), r)
+r = lua(L32, """local f = NS.party.frames.party1; f.alertKind = nil
+local uts = UnitThreatSituation; UnitThreatSituation = function(u) return u == 'party1' and 3 or nil end
+NS.uf.alert(f); local on, a = f.glow.shown ~= false, f.glow.rgba and f.glow.rgba[1]; UnitThreatSituation = uts
+NS.uf.alert(f); local magic = f.glow.rgba[1]
+NS.set('unitframes', 'alerts', false); NS.uf.alert(f); local off = f.glow.shown; NS.set('unitframes', 'alerts', true)
+return on, a, magic, off""", ns32)
+check("(1.21) an alert glows round the frame in its colour (red for aggro, blue for magic) and the glow goes with Alerts off", r == (True, 0.95, 0.2, False), r)
+r = lua(L32, """local f = NS.uf.frames.target; local ue = UnitExists; UnitExists = function() return true end
+__combat = true; f.alertKind = nil; NS.uf.alert(f); local p = NS.uf.pulsing[f] == true
+NS.LK.onTick(1); local lit = f.glow.shown ~= false
+__combat = false; NS.uf.alert(f); UnitExists = ue
+return p, lit, NS.uf.pulsing[f], f.glow.shown""", ns32)
+check("(1.21) your target glows with a slow pulse while it's in a fight, and stops after", r == (True, True, None, False), r)
+r = lua(L32, """local AB = NS.bars; local b = next(AB.mine); if not b then return 'no buttons' end
+local icon = rawget(b, 'icon') or AB.part(b, 'Icon'); rawset(b, 'action', 7)
+local h, ir, iu = HasAction, IsActionInRange, IsUsableAction
+HasAction = function() return true end; IsActionInRange = function() return false end; IsUsableAction = function() return true, false end
+AB.tintAll(); local r1 = icon.rgba[1]
+IsActionInRange = function() return true end; IsUsableAction = function() return false, true end
+AB.tintAll(); local b2 = icon.rgba[3]
+IsUsableAction = function() return true, false end; AB.tintAll(); local w = icon.rgba[2]
+HasAction, IsActionInRange, IsUsableAction = h, ir, iu
+return r1, b2, w""", ns32)
+check("(1.21) an action button's icon turns red out of range, blue without mana, white when ready", r == (0.95, 1, 1), r)
+L32b, ns32b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {depth = 'flat', bars = 'gloss'}}, pos = {}}}}")
+r = lua(L32b, """local f = NS.uf.frames.player; local card = NS.kit.card(UIParent, 200, 100)
+return NS.skin.depth, rawget(f, 'lift'), rawget(card, 'lift'), rawget(f.health, 'shade'), rawget(f.health, 'shine') ~= nil, NS.lastError""", ns32b)
+check("(1.21) Depth Flat draws no shadows or shading (the 1.x shine stays)", r == (0, None, None, None, True, None), r)
+L32c, ns32c = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {depth = 'deep', bars = 'gloss'}}, pos = {}}}}")
+r = lua(L32c, """local f = NS.uf.frames.player; local s = f.health.shine.rgba
+return NS.skin.depth, s and s[4], f.lift.near.rgba[4], NS.lastError""", ns32c)
+check("(1.21) Depth Deep with Gloss bars: a glassy top half and a darker shadow", r == (2, 0.2, 0.34, None), r)
 
 print()
 if FAILS:

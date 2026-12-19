@@ -3,6 +3,29 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.21.0 (2026-12-19)
+
+Depth: gradients and shadows across every frame (board 6 of the redesign, everything on it). Reload UI is enough, no
+restart: it's all drawn with the corner pictures the addon already has.
+
+- **Look > Depth**: a new choice, Soft by default. Deep makes every effect below stronger; Flat turns them all off and
+  gives you the 1.20 look.
+- **Shadows**: a soft dark shadow under every card and frame: unit frames, raid tiles, action buttons, the minimap,
+  chat, tooltips, the bag window, the quest tracker and the settings window.
+- **Light top edge**: a faint 1px light line along the top of each card and button, as if lit from above.
+- **Shaded bars**: health, power and cast bars are lighter at the top and darker at the bottom, and the colour deepens
+  toward the left, so a full bar reads as a gradient rather than a block.
+- **Look > Bars > Gloss**: a new bar choice beside Smooth and Flat, with a glassy top half like polished stone.
+- **Theme-coloured headers**: the quest tracker, the bag window and the settings window's header have a strip of your
+  theme's colour at the top that fades out downward.
+- **Portrait glow**: a soft glow in the unit's colour round the portrait, and a shade at the bottom of the face.
+- **Alert glow**: aggro and a debuff you can remove now glow softly round the frame in their colour, as well as
+  colouring its edge, so they're easier to catch in a fight.
+- **Target in a fight**: your target's frame glows in your theme's colour with a slow pulse while it's in combat.
+- **Action bars**: a button's icon turns red while your target is out of range, blue when you lack the mana and grey
+  when it can't be used.
+- **Tooltips**: an item's quality now shows as a coloured strip down the tooltip's left side; the outline stays slate.
+
 ## 1.20.0 (2026-12-19)
 
 The keyring in the bag window. Reload UI is enough.

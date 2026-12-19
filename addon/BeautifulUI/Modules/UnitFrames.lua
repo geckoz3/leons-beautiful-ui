@@ -8,7 +8,7 @@
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
-local UF = {frames = {}}
+local UF = {frames = {}, pulsing = {}}
 NS.uf = UF
 UF.SIZE = {S = {180, 38}, M = {220, 46}, L = {260, 54}}
 UF.TOT = {120, 26}
@@ -48,14 +48,31 @@ function NS.makeBar(parent)
   b.bg = b:CreateTexture(nil, "BACKGROUND")
   b.bg:SetAllPoints()
   b.bg:SetColorTexture(0, 0, 0, 0.35)
-  if NS.get("look", "bars") ~= "flat" then
-    local s = b:CreateTexture(nil, "OVERLAY")
-    s:SetAllPoints()
-    s:SetTexture(WHITE)
-    local ok = CreateColor and pcall(s.SetGradient, s, "VERTICAL", CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0.16))
-    if not ok and s.SetGradientAlpha then pcall(s.SetGradientAlpha, s, "VERTICAL", 1, 1, 1, 0, 1, 1, 1, 0.16) end
-    if not ok and not s.SetGradientAlpha then s:SetColorTexture(1, 1, 1, 0.06) end
-    b.shine = s
+  local style, SK = NS.get("look", "bars"), NS.skin
+  local deep = (SK.depth or 0) >= 2
+  if style ~= "flat" and (SK.depth or 0) <= 0 then
+    -- Depth: Flat keeps the 1.x shine
+    b.shine = SK.grad(SK.wash(b, "OVERLAY"), "VERTICAL", {1, 1, 1, 0}, {1, 1, 1, 0.16})
+    b.shine:SetAllPoints()
+  elseif style ~= "flat" then
+    -- (1.21) D3: lighter at the top, darker at the bottom. Gloss: a glassy top half with a hard line at the middle.
+    local top = SK.wash(b, "OVERLAY", 1)
+    top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetPoint("BOTTOM", b, "CENTER")
+    if style == "gloss" then top:SetColorTexture(1, 1, 1, deep and 0.2 or 0.15)
+    else SK.grad(top, "VERTICAL", {1, 1, 1, 0}, {1, 1, 1, deep and 0.18 or 0.13}) end
+    local low = SK.wash(b, "OVERLAY", 1)
+    low:SetPoint("BOTTOMLEFT"); low:SetPoint("BOTTOMRIGHT"); low:SetPoint("TOP", b, "CENTER")
+    SK.grad(low, "VERTICAL", {0, 0, 0, deep and 0.3 or 0.2}, {0, 0, 0, 0})
+    b.shine, b.shade = top, low
+    -- (1.21) D7: the colour deepens from right to left across the filled part, so a full bar reads as a gradient
+    local st = b.GetStatusBarTexture and b:GetStatusBarTexture()
+    if type(st) == "table" and st.GetObjectType then
+      local dp = SK.wash(b, "ARTWORK", 2)
+      if pcall(function() dp:SetPoint("TOPLEFT", st, "TOPLEFT"); dp:SetPoint("BOTTOMRIGHT", st, "BOTTOMRIGHT") end) then
+        SK.grad(dp, "HORIZONTAL", {0, 0, 0, deep and 0.34 or 0.24}, {0, 0, 0, 0})
+        b.deepen = dp
+      else dp:Hide() end
+    end
   end
   -- (1.13) a fine dark edge inside the bar, so the colour sits in the slate rather than on it
   b.inner = NS.skin.lines(b, "OVERLAY", {0, 0, 0}, 0.45)
@@ -162,6 +179,10 @@ function UF.button(unit, id, parent)
   f:SetAttribute("*type2", "togglemenu")
   f:RegisterForClicks("AnyUp")
   K.dress(f, C.card, 0.92, C.edge, 8)
+  NS.skin.lift(f, 8)
+  -- (1.21) D8: the alert glow round the frame, and the target's slow pulse in a fight
+  f.glow = NS.skin.glow(f, 12, 4)
+  f.pulses = false
   f.health = NS.makeBar(f)
   f.power = NS.makeBar(f)
   f.over = CreateFrame("Frame", nil, f)
@@ -287,6 +308,17 @@ function UF.portraitFrame(f, ps)
     p.tex:SetTexCoord(0.12, 0.88, 0.12, 0.88)
     local ok, m = pcall(CreateFrame, "PlayerModel", nil, p)
     if ok and m then m:SetPoint("TOPLEFT", 2, -2); m:SetPoint("BOTTOMRIGHT", -2, 2); p.model = m else p.model = false end
+    -- (1.21) D6: a soft glow in the unit's colour round the portrait, and a shade at the bottom of the face
+    p.glow = NS.skin.depth > 0 and NS.skin.glow(p, 12, 3) or false
+    if NS.skin.depth > 0 then
+      local top = CreateFrame("Frame", nil, p)
+      top:SetPoint("TOPLEFT", 2, -2); top:SetPoint("BOTTOMRIGHT", -2, 2)
+      top:SetFrameLevel((p:GetFrameLevel() or 1) + 3)
+      local sh = NS.skin.wash(top, "OVERLAY")
+      sh:SetPoint("BOTTOMLEFT"); sh:SetPoint("BOTTOMRIGHT"); sh:SetPoint("TOP", top, "CENTER")
+      NS.skin.grad(sh, "VERTICAL", {0, 0, 0, 0.45}, {0, 0, 0, 0})
+      p.shadeTop = top
+    end
     f.port = p
   end
   f.port:SetSize(ps, ps)
@@ -318,6 +350,7 @@ function UF.portraitUpdate(f, r, g, b)
   end
   f.portKind = three and "3d" or "2d"
   if p.edge and r then p.edge:SetColorTexture(r, g, b, 0.9) end
+  if p.glow and r then NS.skin.glowOn(p.glow, {r, g, b}, NS.skin.depth >= 2 and 0.42 or 0.3) end
 end
 -- (1.13) the header's right side: the class for players, the kind (Elite, Rare, Boss, or the creature type) for others
 function UF.infoOf(unit)
@@ -344,7 +377,10 @@ function UF.levelColour(unit, lv)
 end
 function UF.update(f)
   local unit = f.unit
-  if not NS.V(UnitExists, unit) then return end
+  if not NS.V(UnitExists, unit) then
+    if UF.pulsing[f] then UF.pulsing[f] = nil; f.alertKind = false; NS.skin.glowOn(f.glow, nil); UF.pulseTick() end
+    return
+  end
   local name = NS.V(UnitName, unit)
   f.name:SetText(name or "")
   local lv = NS.V(UnitLevel, unit)
@@ -416,11 +452,26 @@ function UF.alert(f)
   if not f.edge then return end
   local k = false
   if f.alerts and NS.get("unitframes", "alerts") and NS.V(UnitExists, f.unit) then k = UF.alertKind(f.unit) end
+  -- (1.21) the target's slow pulse while it's in a fight (only with Depth on, and never over an alert)
+  if not k and f.pulses and NS.skin.depth > 0 and NS.V(UnitExists, f.unit) and NS.V(UnitAffectingCombat, f.unit) == true then k = "pulse" end
   if k == f.alertKind then return end
   f.alertKind = k
   local c = NS.kit.C.edge
-  if k == "aggro" then c = {0.95, 0.25, 0.25} elseif k then c = UF.DEBUFF_COLOUR[k] end
+  if k == "aggro" then c = {0.95, 0.25, 0.25} elseif k == "pulse" then c = NS.kit.C.edge elseif k then c = UF.DEBUFF_COLOUR[k] end
   f.edge:SetColorTexture(c[1], c[2], c[3], 1)
+  -- (1.21) D8: a soft glow outside the edge in the alert's colour, easier to catch in a fight than a 1px line
+  if NS.skin.depth > 0 and k and k ~= "pulse" then NS.skin.glowOn(f.glow, c) else NS.skin.glowOn(f.glow, nil) end
+  UF.pulsing[f] = (k == "pulse") or nil
+  UF.pulseTick()
+end
+-- the pulse: the theme's colour, breathing slowly between faint and soft, on one shared ticker that stops when no frame pulses
+function UF.pulseTick()
+  if next(UF.pulsing) == nil then NS.LK.untick("bui pulse"); return end
+  NS.LK.tick("bui pulse", 0.05, function()
+    local t = (GetTime and GetTime()) or 0
+    local a = 0.12 + 0.28 * (0.5 + 0.5 * math.sin(t * 3))
+    for f in pairs(UF.pulsing) do NS.skin.glowOn(f.glow, NS.kit.C.line, a) end
+  end)
 end
 UF.ROLE = {TANK = {"T", {0.62, 0.72, 0.84}}, HEALER = {"H", {0.62, 0.84, 0.66}}}
 function UF.roleUpdate(f)
@@ -583,6 +634,7 @@ function UF.castBar(unit, id, parent)
   local f = CreateFrame("Frame", own and "BeautifulUI_CastBar" or nil, parent or UIParent)
   f.unit = unit
   K.dress(f, C.card, 0.92, C.edge, 4)
+  NS.skin.lift(f, 4)
   f.bar = NS.makeBar(f)
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -715,7 +767,7 @@ local function shownIf(key) return function() return NS.get("unitframes", key) e
 NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
   enable = function()
     UF.make("player", "player", "Player", {sizeKey = "playerSize", portrait = true})
-    UF.make("target", "target", "Target", {sizeKey = "targetSize", portrait = true, side = "right"})
+    UF.make("target", "target", "Target", {sizeKey = "targetSize", portrait = true, side = "right"}).pulses = true
     UF.make("targettarget", "tot", "Target of target", {dims = UF.TOT, small = true, noPower = true, shown = shownIf("tot")})
     UF.make("focus", "focus", "Focus", {dims = UF.FOCUS, portrait = true, shown = shownIf("focus")})
     UF.make("pet", "pet", "Pet", {dims = UF.PET, small = true, shown = shownIf("pet")})

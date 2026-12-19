@@ -125,6 +125,62 @@ function LK.installSkin(NS)
     t:SetColorTexture(c[1], c[2], c[3], a or c[4] or 1)
     return t
   end
+  -- (LeonKit 3) Depth: 0 flat, 1 soft, 2 deep. Set by the kit from the addon's NS.depth() (nil: flat), like the edges,
+  -- so a change shows after Reload UI. Everything depth draws is a tinted corner picture or a plain fill, so it needs
+  -- no new file and looks right with square edges.
+  SK.depth = 0
+  local WHITE = "Interface\\Buttons\\WHITE8X8"
+  -- a gradient on texture t: orient "VERTICAL" (c1 bottom, c2 top) or "HORIZONTAL" (c1 left, c2 right); {r, g, b, a}
+  function SK.grad(t, orient, c1, c2)
+    local ok = CreateColor and pcall(t.SetGradient, t, orient, CreateColor(c1[1], c1[2], c1[3], c1[4]), CreateColor(c2[1], c2[2], c2[3], c2[4]))
+    if not ok and t.SetGradientAlpha then ok = pcall(t.SetGradientAlpha, t, orient, c1[1], c1[2], c1[3], c1[4], c2[1], c2[2], c2[3], c2[4]) end
+    if not ok then t:SetColorTexture(c2[1], c2[2], c2[3], (c1[4] + c2[4]) / 2) end
+    return t
+  end
+  -- a plain white texture to put a gradient on
+  function SK.wash(parent, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "OVERLAY", nil, sub)
+    t:SetTexture(WHITE)
+    return t
+  end
+  -- D1 and D2: a soft shadow under f (two dark shapes, offset down, the wider one fainter) and a 1px light line along
+  -- its top edge, as if lit from above. r: f's corner size. Nothing at depth 0; drawn once (f.lift).
+  function SK.lift(f, r)
+    if SK.depth <= 0 or not f or rawget(f, "lift") then return f and rawget(f, "lift") end
+    local d = SK.depth
+    r = SK.snap(r or 8)
+    local k = {0, 0, 0}
+    local near = SK.shape(f, "BACKGROUND", k, d >= 2 and 0.34 or 0.24, r, false, -8, {-2, 0, 2, -3})
+    local far = SK.shape(f, "BACKGROUND", k, d >= 2 and 0.18 or 0.10, 12, false, -8, {-5, 2, 5, -7})
+    local top = f:CreateTexture(nil, "BORDER", nil, 2)
+    top:SetColorTexture(1, 1, 1, d >= 2 and 0.10 or 0.07)
+    local inset = SK.square and 1 or math.max(2, r - 2)
+    top:SetPoint("TOPLEFT", inset, -1); top:SetPoint("TOPRIGHT", -inset, -1); top:SetHeight(1)
+    f.lift = {near = near, far = far, top = top}
+    return f.lift
+  end
+  -- D5: a strip of colour c (the theme's accent) at the top of a card, h high, fading out downward
+  function SK.header(f, h, c, r)
+    if SK.depth <= 0 or not f then return nil end
+    local a = SK.depth >= 2 and 0.26 or 0.18
+    local t = SK.shape(f, "BACKGROUND", {1, 1, 1}, 1, r or 12, false, 1, {1, -1, -1, 0})
+    if not t then return nil end
+    t:ClearAllPoints(); t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("TOPRIGHT", -1, -1); t:SetHeight(h or 24)
+    SK.grad(t, "VERTICAL", {c[1], c[2], c[3], 0}, {c[1], c[2], c[3], a})
+    f.headStrip = t
+    return t
+  end
+  -- D6 and D8: a glow of shape r round f, spread px out, hidden until SK.glowOn(g, colour)
+  function SK.glow(f, r, spread)
+    local s = spread or 4
+    local g = SK.shape(f, "BACKGROUND", {1, 1, 1}, 0, r or 12, false, -7, {-s, s, s, -s})
+    if g then g:Hide() end
+    return g
+  end
+  function SK.glowOn(g, c, a)
+    if not g then return end
+    if c then g:SetColorTexture(c[1], c[2], c[3], a or (SK.depth >= 2 and 0.6 or 0.45)); g:Show() else g:Hide() end
+  end
   local function lum(c) return c[1] * 0.299 + c[2] * 0.587 + c[3] * 0.114 end
   -- c moved SK.TINT of the way toward the accent, the accent first brought to c's brightness (the hue moves, not the light)
   function SK.themed(c, acc, k)

@@ -159,6 +159,7 @@ function AB.dress(b, d)
     bg:SetAllPoints()
     bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
     K.dress(bg, C.card, 0.92, C.edge, 4)
+    NS.skin.lift(bg, 4)
     rawset(b, "buiBack", bg)
   end
   local font = NS.font()
@@ -171,6 +172,26 @@ function AB.dress(b, d)
   AB.mine[b] = d
   AB.hotkey(b)
   AB.macro(b)
+  if not AB.tinting then AB.tinting = true; NS.LK.tick("bui ab tint", 0.2, AB.tintAll) end
+end
+-- (1.21) the icon tinted red while the target is out of range, blue without the mana, grey when it can't be used
+AB.TINT = {range = {0.95, 0.32, 0.32}, mana = {0.42, 0.52, 1}, no = {0.45, 0.45, 0.45}, ok = {1, 1, 1}}
+function AB.tintOf(a)
+  if type(a) ~= "number" or not (HasAction and NS.V(HasAction, a)) then return nil end
+  if IsActionInRange and NS.V(IsActionInRange, a) == false then return "range" end
+  if not IsUsableAction then return "ok" end
+  local usable, noMana = NS.V(IsUsableAction, a)
+  if noMana then return "mana" elseif usable == false then return "no" end
+  return "ok"
+end
+function AB.tintAll()
+  for b in pairs(AB.mine) do
+    local icon = rawget(b, "icon") or AB.part(b, "Icon")
+    local a = rawget(b, "action")
+    if type(a) ~= "number" and b.GetAttribute then a = tonumber(NS.V(b.GetAttribute, b, "action")) end
+    local k = icon and AB.tintOf(a)
+    if k then local c = AB.TINT[k]; icon:SetVertexColor(c[1], c[2], c[3]) end
+  end
 end
 -- the keybind text, shortened (the game writes it; we shorten what it wrote)
 function AB.short(t)

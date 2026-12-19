@@ -35,6 +35,8 @@ function Q.dress(f)
   card:SetPoint("TOPLEFT", f, "TOPLEFT", -10, 8)
   card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 8, -8)
   K.dress(card, K.C.card, 0.82, K.C.edge, 8)
+  NS.skin.lift(card, 8)
+  NS.skin.header(card, 26, K.C.line, 8)
   card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   Q.card = card
   -- (1.18) how many quests you have of the most you can hold, at the card's top right
