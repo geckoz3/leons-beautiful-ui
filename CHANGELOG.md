@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.18.0 (2026-12-19)
+
+The last step of the redesign: action buttons, the quest tracker and the Centred layout. Reload UI is enough.
+
+- **Action bars**: each button's icon has a fine dark line round it, and the keybind is smaller and softer, so the
+  icon leads.
+- **Quest tracker**: the card shows how many quests you have of the most you can hold (37/40) at its top right.
+- **Layout > Centred**: the player and target frames sit closer to the middle (190 either side instead of 260), with
+  the target of target, focus and pet following. Frames you haven't moved yourself go there after Reload UI; frames
+  you moved stay put until you pick Centred again under Quick > Layout.
+
 ## 1.17.0 (2026-12-19)
 
 Lining frames up in move-frames mode: the fourth step of the redesign. Reload UI is enough.

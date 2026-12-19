@@ -141,6 +141,12 @@ function AB.dress(b, d)
   if icon then
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", 2, -2); icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    -- (1.18) a fine dark line round the icon, so it sits in its slate frame
+    if not rawget(b, "buiInner") then
+      local o = CreateFrame("Frame", nil, b); o:SetPoint("TOPLEFT", icon, "TOPLEFT"); o:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT")
+      NS.skin.lines(o, "OVERLAY", {0, 0, 0}, 0.6)
+      rawset(b, "buiInner", o)
+    end
   end
   -- the game's square art goes (faded, so it comes back exactly); the pressed, lit and checked looks stay
   local art = {AB.part(b, "NormalTexture"), rawget(b, "SlotArt"), rawget(b, "SlotBackground"), AB.part(b, "FloatingBG"),
@@ -157,7 +163,9 @@ function AB.dress(b, d)
   end
   local font = NS.font()
   local hk, ct, nm = AB.part(b, "HotKey"), AB.part(b, "Count"), AB.part(b, "Name")
-  if hk then hk:SetFont(font, 10, "OUTLINE"); hk:ClearAllPoints(); hk:SetPoint("TOPRIGHT", -2, -3); hk:SetJustifyH("RIGHT") end
+  -- (1.18) the keybind smaller and muted, so the icon leads; the count stays white
+  if hk then hk:SetFont(font, 9, "OUTLINE"); hk:ClearAllPoints(); hk:SetPoint("TOPRIGHT", -3, -3); hk:SetJustifyH("RIGHT")
+    if hk.SetTextColor then hk:SetTextColor(0.80, 0.84, 0.88) end end
   if ct then ct:SetFont(font, 11, "OUTLINE"); ct:ClearAllPoints(); ct:SetPoint("BOTTOMRIGHT", -2, 2) end
   if nm then nm:SetFont(font, 9, "OUTLINE"); nm:ClearAllPoints(); nm:SetPoint("BOTTOMLEFT", 2, 2); nm:SetPoint("BOTTOMRIGHT", -2, 2) end
   AB.mine[b] = d
