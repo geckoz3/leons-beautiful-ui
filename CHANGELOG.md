@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.29.0 (2026-12-19)
+
+- **Action bars > Menu and bag bars**: Beautiful UI's own buttons now replace the game's ornate menu and bag buttons
+  (they were only put on a card in 1.24.0). Each is a flat slate square with a grey icon that lights up in colour
+  under the mouse, with its name in the tooltip; the backpack shows how many slots are free. Each button does what the
+  game's did (the game's buttons are hidden, and ours click them). A bag button opens your bags; right-click does what
+  the game's bag button does. Reload UI is enough.
+
 ## 1.28.1 (2026-12-19)
 
 - **Fixed:** a card's Reset button covered the end of its note (Bags, Slots and others). Reset is now smaller and

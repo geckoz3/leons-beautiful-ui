@@ -374,92 +374,154 @@ function AB.hideGame()
   end
 end
 
--- ---------------------------------------------------------------- (1.24) the menu and bag bars
--- The game's micro menu and bag buttons, each moved into a slate card of ours that move-frames mode places. The
--- buttons stay the game's (their clicks, alerts and tooltips); the bag buttons are dressed like our action buttons.
--- The game may put a bar back where its own layout says: a hook moves it into our card again (out of combat).
+-- ---------------------------------------------------------------- (1.24, 1.29) the menu and bag bars
+-- Our own buttons in place of the game's micro menu and bag buttons: flat slate squares with a quiet grey icon that
+-- lights up in colour under the mouse. Each one clicks the game's own button (hidden under NS.hidden), so the game
+-- does what it always did: opens the window, checks combat, shows its tooltip text in ours.
 AB.MENUS = {{id = "micro", label = "Game menu", game = {"MicroMenuContainer", "MicroMenu"}},
   {id = "bagbar", label = "Bag buttons", game = {"BagsBar"}}}
-AB.BAG_BUTTONS = {"MainMenuBarBackpackButton", "CharacterBag0Slot", "CharacterBag1Slot", "CharacterBag2Slot", "CharacterBag3Slot",
-  "CharacterReagentBag0Slot"}
+-- the menu: {game button names to try, icon, label}
+AB.MICRO = {
+  {{"CharacterMicroButton"}, "Interface\\Icons\\INV_Chest_Plate04", "Character"},
+  {{"SpellbookMicroButton", "PlayerSpellsMicroButton"}, "Interface\\Icons\\INV_Misc_Book_09", "Spellbook"},
+  {{"TalentMicroButton"}, "Interface\\Icons\\Ability_Marksmanship", "Talents"},
+  {{"QuestLogMicroButton"}, "Interface\\Icons\\INV_Misc_Note_01", "Quest log"},
+  {{"SocialsMicroButton", "GuildMicroButton"}, "Interface\\Icons\\INV_Misc_GroupLooking", "Social"},
+  {{"LFGMicroButton", "LFDMicroButton", "GroupFinderMicroButton"}, "Interface\\Icons\\INV_Misc_GroupNeedMore", "Group finder"},
+  {{"PVPMicroButton"}, "Interface\\Icons\\INV_BannerPVP_02", "Player vs player"},
+  {{"CollectionsMicroButton"}, "Interface\\Icons\\Ability_Mount_RidingHorse", "Collections"},
+  {{"StoreMicroButton"}, "Interface\\Icons\\INV_Misc_Coin_01", "Shop"},
+  {{"MainMenuMicroButton"}, "Interface\\Icons\\INV_Misc_Gear_01", "Game menu"},
+  {{"HelpMicroButton"}, "Interface\\Icons\\INV_Misc_QuestionMark", "Help"},
+}
+-- the bags: {game button, bag id}
+AB.BAGS = {{"MainMenuBarBackpackButton", 0}, {"CharacterBag0Slot", 1}, {"CharacterBag1Slot", 2}, {"CharacterBag2Slot", 3},
+  {"CharacterBag3Slot", 4}}
+AB.MBTN, AB.MGAP = 26, 4
 AB.menus = {}
 NS.posFor.micro = function() return {"BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8} end
 NS.posFor.bagbar = function()
   local m = AB.menus.micro
-  local h = m and m.holder and m.holder:GetHeight() or 40
+  local h = m and m.holder and m.holder:GetHeight() or 34
   return {"BOTTOMRIGHT", "BOTTOMRIGHT", -8, 8 + scaled(h) + 6}
 end
-function AB.menuFit(m)
-  local w, h = m.game:GetWidth() or 0, m.game:GetHeight() or 0
-  if w < 10 or h < 10 then w, h = 200, 36 end
-  m.holder:SetSize(w + 12, h + 12)
-end
-function AB.menuSeat(m)
-  NS.LK.safe("ab menu " .. m.id, function()
-    m.seating = true
-    if m.game:GetParent() ~= m.holder then m.game:SetParent(m.holder) end
-    m.game:ClearAllPoints()
-    m.game:SetPoint("CENTER", m.holder, "CENTER", 0, 0)
-    m.seating = false
-  end)
-end
--- a bag button dressed like our action buttons: the icon cropped in a slate frame, the game's gold frame faded
-function AB.dressBag(b, name)
-  local icon = rawget(b, "icon") or rawget(_G, name .. "IconTexture")
-  if icon and icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-  local nt = b.GetNormalTexture and b:GetNormalTexture()
-  if type(nt) == "table" then NS.hideBit(nt, "abbag:" .. name .. ":n") end
-  for _, k in ipairs({"IconBorder", "SlotHighlightTexture", "CircleMask"}) do
-    local t = rawget(b, k)
-    if type(t) == "table" and k ~= "SlotHighlightTexture" then NS.hideBit(t, "abbag:" .. name .. ":" .. k) end
+-- one of our buttons: the icon greyed and dimmed until the mouse is over it
+function AB.menuButton(h, icon, label, game, onClick)
+  local K = NS.kit
+  local b = CreateFrame("Button", nil, h)
+  b:SetSize(AB.MBTN, AB.MBTN)
+  K.dress(b, K.C.deep, 1, K.C.edge, 4)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", 3, -3); b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.icon:SetTexture(icon)
+  b.game, b.label = game, label
+  function b:Quiet(on)
+    if self.icon.SetDesaturated then self.icon:SetDesaturated(on and true or false) end
+    self.icon:SetVertexColor(on and 0.78 or 1, on and 0.8 or 1, on and 0.84 or 1)
+    self.icon:SetAlpha(on and 0.85 or 1)
+    local c = on and K.C.edge or K.C.line
+    if self.edge then self.edge:SetColorTexture(c[1], c[2], c[3], 1) end
   end
-  if not rawget(b, "buiBack") then
-    local bg = CreateFrame("Frame", nil, b)
-    bg:SetAllPoints()
-    bg:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
-    NS.kit.dress(bg, NS.kit.C.card, 0.92, NS.kit.C.edge, 4)
-    rawset(b, "buiBack", bg)
+  b:Quiet(true)
+  b:RegisterForClicks("AnyUp")
+  b:SetScript("OnClick", function(self, btn) onClick(self, btn) end)
+  b:SetScript("OnEnter", function(self)
+    self:Quiet(false)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L[self.label] or self.label)
+    if self.extra then GameTooltip:AddLine(self.extra, 1, 1, 1) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function(self) self:Quiet(true); if GameTooltip then GameTooltip:Hide() end end)
+  return b
+end
+function AB.holder(def)
+  local K = NS.kit
+  local h = CreateFrame("Frame", "BeautifulUI_" .. def.id, UIParent)
+  h:SetFrameStrata("LOW")
+  K.dress(h, K.C.card, 0.9, K.C.edge, 8)
+  NS.skin.lift(h, 8, true)
+  return h
+end
+function AB.lineUp(h, list)
+  local x = 6
+  for _, b in ipairs(list) do b:ClearAllPoints(); b:SetPoint("LEFT", h, "LEFT", x, 0); x = x + AB.MBTN + AB.MGAP end
+  h:SetSize(math.max(40, x - AB.MGAP + 6), AB.MBTN + 12)
+end
+-- a bag's icon and the backpack's free slots
+function AB.bagIcon(b)
+  local tex
+  if b.bag == 0 then tex = "Interface\\Icons\\INV_Misc_Bag_08"
+  else
+    local inv = NS.api("Container", "ContainerIDToInventoryID") or rawget(_G, "ContainerIDToInventoryID")
+    local slot = inv and NS.V(inv, b.bag)
+    tex = slot and GetInventoryItemTexture and NS.V(GetInventoryItemTexture, "player", slot) or nil
+  end
+  b.icon:SetTexture(tex or "Interface\\PaperDoll\\UI-PaperDoll-Slot-Bag")
+  if b.bag == 0 and b.count then
+    local free = NS.bags and NS.bags.freeSlots and NS.bags.freeSlots()
+    b.count:SetText(type(free) == "number" and tostring(free) or "")
+    b.extra = type(free) == "number" and string.format(L["%d free"], free) or nil
   end
 end
 function AB.buildMenus()
   if not NS.get("actionbars", "menus") then return end
-  local K = NS.kit
   for _, def in ipairs(AB.MENUS) do
     local g
-    for _, n in ipairs(def.game) do g = g or rawget(_G, n) end
-    if type(g) == "table" and g.SetParent and not AB.menus[def.id] then
-      local h = CreateFrame("Frame", "BeautifulUI_" .. def.id, UIParent)
-      h:SetFrameStrata("LOW")
-      K.dress(h, K.C.card, 0.9, K.C.edge, 8)
-      NS.skin.lift(h, 8, true)
-      local m = {id = def.id, game = g, holder = h, parent = g:GetParent(), points = {}, seating = false}
-      for i = 1, (g.GetNumPoints and g:GetNumPoints() or 0) do m.points[i] = {g:GetPoint(i)} end
+    for _, n in ipairs(def.game) do g = g or (rawget(_G, n) and n) end
+    if g and not AB.menus[def.id] then
+      local h = AB.holder(def)
+      local m = {id = def.id, gameName = g, holder = h, buttons = {}}
+      if def.id == "micro" then
+        for _, d in ipairs(AB.MICRO) do
+          local gb
+          for _, n in ipairs(d[1]) do gb = gb or rawget(_G, n) end
+          if type(gb) == "table" and gb.Click then
+            table.insert(m.buttons, AB.menuButton(h, d[2], d[3], gb, function(self, btn) self.game:Click(btn) end))
+          end
+        end
+      else
+        for _, d in ipairs(AB.BAGS) do
+          local gb = rawget(_G, d[1])
+          if type(gb) == "table" and gb.Click then
+            local b = AB.menuButton(h, "", d[1] == "MainMenuBarBackpackButton" and "Backpack" or "Bag", gb, function(self, btn)
+              if btn == "RightButton" or not rawget(_G, "ToggleAllBags") then self.game:Click(btn) else ToggleAllBags() end
+            end)
+            b.bag = d[2]
+            if d[2] == 0 then
+              b.count = NS.unitText(b, 9); b.count:SetPoint("BOTTOMRIGHT", -2, 2); b.count:SetJustifyH("RIGHT")
+            end
+            AB.bagIcon(b)
+            table.insert(m.buttons, b)
+          end
+        end
+      end
+      if #m.buttons == 0 then h:Hide()
+      else
+      AB.lineUp(h, m.buttons)
       AB.menus[def.id] = m
-      AB.menuFit(m)
-      AB.menuSeat(m)
-      if g.HookScript then g:HookScript("OnSizeChanged", function() if AB.menus[def.id] then AB.menuFit(m) end end) end
-      hooksecurefunc(g, "SetPoint", function() if AB.menus[def.id] and not m.seating then AB.menuSeat(m) end end)
+      NS.hideGame(g)
       NS.fader.add(h, function() return NS.get("actionbars", "show") end)
       NS.scaleFrame(h)
       NS.mover.add(h, def.id, L[def.label], "actionbars")
+      end
     end
   end
-  for _, n in ipairs(AB.BAG_BUTTONS) do
-    local b = rawget(_G, n)
-    if type(b) == "table" and b.CreateTexture then AB.dressBag(b, n) end
+  if AB.menus.bagbar and not AB.bagHooked then
+    AB.bagHooked = true
+    for _, e in ipairs({"BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BAG_SLOT_FLAGS_UPDATED"}) do
+      pcall(NS.on, e, function() local bm = AB.menus.bagbar; if bm then for _, b in ipairs(bm.buttons) do AB.bagIcon(b) end end end)
+    end
   end
 end
 function AB.giveMenus()
   for id, m in pairs(AB.menus) do
     AB.menus[id] = nil
-    NS.LK.safe("ab menu back " .. id, function()
-      m.game:SetParent(m.parent or UIParent)
-      m.game:ClearAllPoints()
-      for _, p in ipairs(m.points) do m.game:SetPoint(unpack(p)) end
-      m.holder:Hide()
-    end)
+    NS.giveBack(m.gameName)
+    m.holder:Hide()
   end
-  NS.showBits("abbag:")
 end
 
 NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
