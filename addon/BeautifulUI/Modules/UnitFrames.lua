@@ -605,7 +605,7 @@ function UF.auras(f, o)
   if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, "UNIT_AURA", f.unit) else pcall(f.RegisterEvent, f, "UNIT_AURA") end
   return row
 end
--- one aura of a unit: {icon, count, kind, duration, expires, aid, index}, or nil past the last. The modern call first,
+-- one aura of a unit: {icon, count, kind, duration, expires, aid, index, steal}, or nil past the last. The modern call first,
 -- the older one if this client lacks it.
 function UF.readAura(unit, i, filter)
   local get = NS.api("UnitAuras", "GetAuraDataByIndex")
@@ -616,14 +616,15 @@ function UF.readAura(unit, i, filter)
     pcall(function()
       r.icon, r.count, r.kind = a.icon, a.applications, a.dispelName
       r.duration, r.expires, r.aid = a.duration, a.expirationTime, a.auraInstanceID
+      r.steal = a.isStealable
     end)
     if r.icon == nil then return nil end
     r.index = i
     return r
   end
-  local name, icon, count, kind, duration, expires = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
+  local name, icon, count, kind, duration, expires, _, steal = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
   if name == nil then return nil end
-  return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i}
+  return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
 end
 local function plain(v) return v ~= nil and not NS.issecret(v) end
 function UF.showAura(b, a, harm, filter, size)

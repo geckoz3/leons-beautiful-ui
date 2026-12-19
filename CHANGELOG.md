@@ -3,6 +3,22 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.33.0 (2026-12-19)
+
+Nameplates that sort the pack, board 9 of the redesign (round 2). Reload UI is enough.
+
+- **Nameplates > Target size** (new, 125%): your target's plate is a quarter bigger than the rest, and drawn over its
+  neighbours. 100%, 115% or 140% too.
+- **Nameplates > Grow while casting** (new, on): a plate grows 15% and comes forward while its unit casts, so the one
+  to interrupt stands out in a pack.
+- **Threat and casts > Buffs you can purge** (new, on): for priests, shamans, warlocks and mages, an enemy's magic (or
+  stealable) buff shows right of its plate and the plate glows light blue.
+- **Threat and casts > Refresh warning** (new, 30%): one of your debuffs pulses in gold when 30% of its time is left
+  (or 20% or 50%, or Off), so you know to put it back up.
+- **Threat and casts > Aura place** (new, Above): your debuffs above the name, or under the plate.
+- **Threat and casts > Casters and elites** (new, on): creatures with mana have violet names and elites a gold edge.
+  Threat colours still colour the bar; your target keeps your theme's edge.
+
 ## 1.32.0 (2026-12-19)
 
 Incoming heals, shields and boss frames, board 8 of the redesign (round 2). Reload UI is enough.

@@ -15,6 +15,13 @@ NS.plates = NP
 NP.SIZE = {S = {110, 8}, M = {140, 11}, L = {170, 14}}
 NP.MAX_DEBUFFS = 4
 NP.THREAT = {red = {0.9, 0.2, 0.2}, orange = {1, 0.55, 0.1}, green = {0.25, 0.8, 0.35}}
+-- (1.33) picking out the pack: a casting plate grows by CAST_GROW; casters' names, elites' edges, the purge glow
+NP.CAST_GROW = 1.15
+NP.CASTER = {0.72, 0.55, 1}
+NP.ELITE = {elite = true, rareelite = true, worldboss = true}
+NP.PURGE = {0.35, 0.75, 1}
+-- classes that can take a magic buff off an enemy (a stealable buff counts for anyone the game says can steal it)
+NP.PURGERS = {PRIEST = true, SHAMAN = true, WARLOCK = true, MAGE = true}
 local MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 
 -- ---------------------------------------------------------------- one plate
@@ -50,6 +57,14 @@ function NP.make(plate)
   f.cast:SetHeight(8)
   -- your debuffs on it, in a row above the name
   for i = 1, NP.MAX_DEBUFFS do f.debuffs[i] = NS.uf.auraIcon(f, f) end
+  -- (1.33) a buff you can purge: its icon right of the plate, and a soft glow round the plate
+  f.purge = NS.uf.auraIcon(f, f)
+  f.purge:SetPoint("LEFT", f.body, "RIGHT", 4, 0)
+  f.glow = f:CreateTexture(nil, "BACKGROUND")
+  f.glow:SetPoint("TOPLEFT", f.body, "TOPLEFT", -3, 3); f.glow:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 3, -3)
+  f.glow:SetColorTexture(NP.PURGE[1], NP.PURGE[2], NP.PURGE[3], 0.45)
+  f.glow:Hide()
+  f.purgeable, f.elite, f.caster, f.level = false, false, false, f:GetFrameLevel() or 1
   NP.layout(f)
   return f
 end
@@ -122,7 +137,19 @@ end
 function NP.paint(f)
   local r, g, b = NP.colour(f.unit)
   f.health:Paint(r, g, b)
-  if NS.V(UnitIsPlayer, f.unit) then f.name:SetTextColor(r, g, b) else f.name:SetTextColor(1, 1, 1) end
+  NP.kind(f)
+  if NS.V(UnitIsPlayer, f.unit) then f.name:SetTextColor(r, g, b)
+  elseif f.caster then f.name:SetTextColor(NP.CASTER[1], NP.CASTER[2], NP.CASTER[3])
+  else f.name:SetTextColor(1, 1, 1) end
+end
+-- (1.33) Casters and elites: a creature with mana is a caster, an elite (rare elite, boss) gets a gold edge
+function NP.kind(f)
+  local on = NS.get("nameplates", "kinds") and not NS.V(UnitIsPlayer, f.unit)
+  local c = on and NS.V(UnitClassification, f.unit)
+  f.elite = (on and NP.ELITE[c]) and true or false
+  local pt, pm = nil, nil
+  if on then pt = NS.V(UnitPowerType, f.unit); pm = NS.V(UnitPowerMax, f.unit, 0) end
+  f.caster = (pt == 0 and type(pm) == "number" and pm > 0) and true or false
 end
 function NP.marker(f)
   local i = NS.V(rawget(_G, "GetRaidTargetIndex"), f.unit)
@@ -141,34 +168,102 @@ function NP.auras(f)
       local a = NS.uf.readAura(f.unit, i, "HARMFUL|PLAYER")
       if not a then break end
       n = n + 1
-      NS.uf.showAura(f.debuffs[n], a, true, "HARMFUL|PLAYER", 18)
+      local b = f.debuffs[n]
+      NS.uf.showAura(b, a, true, "HARMFUL|PLAYER", 18)
+      -- the timer, for the refresh warning, only when the game shows it
+      local d, e = a.duration, a.expires
+      local plain = type(d) == "number" and type(e) == "number" and not NS.issecret(d) and not NS.issecret(e) and d > 0
+      b.dur, b.exp, b.warn = plain and d or false, plain and e or false, false
+      b:SetAlpha(1)
     end
   end
-  for i = n + 1, NP.MAX_DEBUFFS do f.debuffs[i]:Hide() end
+  for i = n + 1, NP.MAX_DEBUFFS do f.debuffs[i]:Hide(); f.debuffs[i].dur = false end
+  local below = NS.get("nameplates", "auraPlace") == "below"
   local prev
   for i = 1, n do
     local b = f.debuffs[i]
     b:ClearAllPoints()
-    if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0) else b:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 0, 16) end
+    if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
+    elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -12)
+    else b:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 0, 16) end
     prev = b
   end
   f.auraCount = n
+  NP.purge(f)
+  NP.refresh(f)
 end
+-- (1.33) Buffs you can purge: the first enemy buff your class can take off, beside the plate, and the plate glows
+function NP.canPurge()
+  local _, token = NS.V(UnitClass, "player")
+  return NP.PURGERS[token] and true or false
+end
+function NP.purge(f)
+  local found
+  if NS.get("nameplates", "purge") and NP.canPurge() and NS.V(UnitCanAttack, "player", f.unit) then
+    for i = 1, 40 do
+      local a = NS.uf.readAura(f.unit, i, "HELPFUL")
+      if not a then break end
+      local k, st = a.kind, a.steal
+      if (not NS.issecret(k) and k == "Magic") or (not NS.issecret(st) and st == true) then found = a; break end
+    end
+  end
+  if found then NS.uf.showAura(f.purge, found, false, "HELPFUL", 18); f.purge.edge:SetColorTexture(NP.PURGE[1], NP.PURGE[2], NP.PURGE[3], 1)
+  else f.purge:Hide() end
+  f.purgeable = found and true or false
+  f.glow:SetShown(f.purgeable)
+end
+-- (1.33) Refresh warning: a debuff of yours with this share of its time left pulses in gold until it's renewed
+function NP.refresh(f)
+  local pct = NS.get("nameplates", "refresh")
+  local now = (GetTime and GetTime()) or 0
+  local gold, any = NS.kit.C.gold or {1, 0.82, 0}, false
+  for i = 1, f.auraCount or 0 do
+    local b = f.debuffs[i]
+    local warn = false
+    if type(pct) == "number" and pct > 0 and b.dur then
+      local left = b.exp - now
+      warn = left > 0 and left <= b.dur * pct / 100
+    end
+    if warn then
+      any = true
+      b.edge:SetColorTexture(gold[1], gold[2], gold[3], 1)
+      b:SetAlpha(0.55 + 0.45 * math.abs(math.sin(now * 4)))
+    elseif b.warn then
+      b.edge:SetColorTexture(0.8, 0.1, 0.1, 1)
+      b:SetAlpha(1)
+    end
+    b.warn = warn
+  end
+  return any
+end
+function NP.refreshTick() NP.each(NP.refresh) end
 -- your target's plate is edged in your theme's colour; the others fade a little while you have one (Fade the others)
 function NP.target(f)
   local K = NS.kit
   local isT = NS.V(UnitIsUnit, f.unit, "target") and true or false
-  local c = isT and K.C.line or K.C.edge
+  local c = isT and K.C.line or (f.elite and (K.C.gold or {1, 0.82, 0})) or K.C.edge
   if f.body.edge then f.body.edge:SetColorTexture(c[1], c[2], c[3], 1) end
   local fade = NS.get("nameplates", "fade") and NS.V(UnitExists, "target") and not isT
   f:SetAlpha(fade and 0.6 or 1)
   f.isTarget = isT
+  NP.scale(f)
+end
+-- (1.33) Target size and Grow while casting: the plate's scale; a casting plate comes forward over its neighbours
+function NP.scale(f)
+  local s = 1
+  if f.isTarget then s = (tonumber(NS.get("nameplates", "targetSize")) or 100) / 100 end
+  local casting = NS.get("nameplates", "growCast") and f.cast.casting == true
+  if casting then s = s * NP.CAST_GROW end
+  f:SetScale(s)
+  f:SetFrameLevel(f.level + ((casting or f.isTarget) and 10 or 0))
 end
 function NP.cast(f)
   local cb = f.cast
-  if NS.get("nameplates", "cast") and (NS.uf.castStart(cb, false) or NS.uf.castStart(cb, true)) then return end
-  cb.casting = false
-  cb:Hide()
+  if not (NS.get("nameplates", "cast") and (NS.uf.castStart(cb, false) or NS.uf.castStart(cb, true))) then
+    cb.casting = false
+    cb:Hide()
+  end
+  NP.scale(f)
 end
 function NP.update(f)
   if not f.unit then return end
@@ -177,8 +272,8 @@ function NP.update(f)
   NP.health(f)
   NP.marker(f)
   NP.auras(f)
-  NP.target(f)
   NP.cast(f)
+  NP.target(f)
 end
 
 -- ---------------------------------------------------------------- the game's plates
@@ -223,6 +318,7 @@ function NP.removed(unit)
   f.unit = false
   f.cast.casting = false
   f.cast:Hide()
+  f:SetScale(1)
   f:Hide()
 end
 -- after a setting changes, and at the start: every plate on screen again (one may join or leave with Friendly plates)
@@ -252,7 +348,7 @@ function NP.onUnit(e, unit)
   elseif e == "UNIT_AURA" then NP.auras(f)
   elseif NP.PAINT[e] then NP.paint(f)
   elseif e == "UNIT_NAME_UPDATE" then f.name:SetText(NS.V(UnitName, unit) or "")
-  elseif NP.CAST[e] then if NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e) end end
+  elseif NP.CAST[e] then if NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e) end; NP.scale(f) end
 end
 function NP.each(fn) for _, f in pairs(NP.byUnit) do fn(f) end end
 
@@ -267,9 +363,12 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NS.on("PLAYER_TARGET_CHANGED", function() NP.each(NP.target) end)
     NS.on("RAID_TARGET_UPDATE", function() NP.each(NP.marker) end)
     NS.on("PLAYER_REGEN_ENABLED", function() NP.each(NP.paint) end)
+    NS.on("UNIT_CLASSIFICATION_CHANGED", function(u) local f = NP.on and NP.byUnit[u]; if f then NP.paint(f); NP.target(f) end end)
+    -- the refresh warning's pulse, a few times a second
+    NS.LK.tick("bui np refresh", 0.1, NP.refreshTick)
     NP.rebind()
   end,
-  disable = function() NP.on = false end,
+  disable = function() NP.on = false; NS.LK.untick("bui np refresh") end,
 })
 NS.on("BUI_SET", function(mod)
   if mod == "nameplates" and NP.on then NP.rebind() end

@@ -259,9 +259,10 @@ add("nameplates", "Nameplates", function()
     local uf = rawget(f.plate, "UnitFrame")
     if type(uf) == "table" and uf.GetAlpha and uf:GetAlpha() == 0 then faded = faded + 1 end
   end
-  return "pass", string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s",
+  return "pass", string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s; UnitClassification: %s; your class can purge: %s",
     NP.count, shown, faded, NS.api("NamePlate", "GetNamePlates") and "yes" or "no", NS.LK.fn("UnitThreatSituation") and "yes" or "no",
-    NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role())
+    NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role(), NS.LK.fn("UnitClassification") and "yes" or "no",
+    NP.canPurge and (NP.canPurge() and "yes" or "no") or "?")
 end)
 add("skins", "Game windows", function()
   need(NS.skins and NS.skins.on, "game windows are off")
