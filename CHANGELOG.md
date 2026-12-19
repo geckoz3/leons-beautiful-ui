@@ -3,6 +3,25 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.13.0 (2026-12-19)
+
+New unit frames, the second step of the redesign. Reload UI is enough.
+
+- **Unit frames > header**: the player, target and focus frames have a line over their bars with the level (coloured
+  by how hard the unit is for you, gold for yourself), the name in its class or friend-or-foe colour, and the class
+  or kind at the right (Elite, Rare, Boss or the creature type). The bar keeps the health numbers.
+- **Unit frames > Portrait** (Bars card): a 3D face beside the player, target and focus bars, edged in the unit's
+  colour; the target's sits on the right. Flat shows the game's picture instead, Off gives the bars the room.
+- **Unit frames > Bar style** (Bars card): Class softens the colour a little toward the slate. Dark is new: slate
+  bars, the class or friend-or-foe colour on a strip and on the name, and lost health in deep red. Party and raid
+  frames follow it for now.
+- **Bars**: every health and power bar has a fine dark edge inside it, and power bars are thinner.
+- **Cast bar**: the spell's icon sits inside the bar at its left, the bar is grey when the cast can't be interrupted,
+  and a red mark at the end of your own casts shows your latency.
+- **Move frames**: the previews show the new header, portrait and Bar style.
+- **Fixed:** the dark outline from 1.12.2 was dropped from unit frame names whenever the frames were laid out again
+  (`UF.layout` set their font without it).
+
 ## 1.12.2 (2026-12-19)
 
 Fixes from the move-frames screenshot, the first step of the redesign. Reload UI is enough.

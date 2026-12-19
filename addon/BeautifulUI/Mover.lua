@@ -371,7 +371,7 @@ function MV.unitData(unit, id, i)
   local m = MV.MATES[((i or 1) - 1) % #MV.MATES + 1]
   return {L[m[1]], classRGB(m[2]), 1 - ((i or 1) % 4) * 0.12, 60}
 end
--- one unit button's look (UnitFrames.lua's layout): o = {w, h, big, power, level, hmode, raid}
+-- one unit button's look (UnitFrames.lua's layout): o = {w, h, big, power, level, hmode, raid, head, port, side, dark}
 function MV.pvUnit(parent, x, y, o, d)
   local K = NS.kit
   local C = K.C
@@ -380,19 +380,38 @@ function MV.pvUnit(parent, x, y, o, d)
   f:SetSize(w, h)
   f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   K.dress(f, C.card, 0.92, C.edge, 8)
-  local pw = o.power and math.max(o.big and 5 or 4, math.floor(h * 0.22)) or 0
+  local UH = (NS.uf and NS.uf.HEAD) or 15
+  local head = o.head and true or false
+  local pw = o.power and math.max(o.big and 5 or 4, math.floor((h - (head and UH or 0)) * (o.raid and 0.22 or 0.12))) or 0
+  local ps = o.port and (h - 6) or 0
+  local x0, x1 = 3, -3
+  if ps > 0 then
+    local p = CreateFrame("Frame", nil, f)
+    p:SetSize(ps, ps)
+    K.dress(p, C.deep, 1, d[2], 8)
+    local t = p:CreateTexture(nil, "ARTWORK"); t:SetPoint("TOPLEFT", 2, -2); t:SetPoint("BOTTOMRIGHT", -2, 2)
+    t:SetColorTexture(d[2][1] * 0.3, d[2][2] * 0.3, d[2][3] * 0.3, 1)
+    if o.side == "right" then p:SetPoint("TOPRIGHT", -3, -3); x1 = -(3 + ps + 4) else p:SetPoint("TOPLEFT", 3, -3); x0 = 3 + ps + 4 end
+  end
+  local top = head and -(3 + UH) or -3
   local hb = NS.makeBar(f)
-  hb:SetPoint("TOPLEFT", 3, -3); hb:SetPoint("TOPRIGHT", -3, -3)
-  hb:SetHeight(h - 6 - (pw > 0 and pw + 2 or 0))
-  hb:Paint(d[2][1], d[2][2], d[2][3])
+  hb:SetPoint("TOPLEFT", x0, top); hb:SetPoint("TOPRIGHT", x1, top)
+  hb:SetHeight(h + top - 3 - (pw > 0 and pw + 2 or 0))
+  if o.dark then hb:PaintDark() else hb:PaintSoft(d[2][1], d[2][2], d[2][3]) end
   hb:SetValue(d[3])
+  if o.dark then
+    local st = f:CreateTexture(nil, "OVERLAY"); st:SetColorTexture(d[2][1], d[2][2], d[2][3], 1); st:SetWidth(3)
+    st:SetPoint("TOPLEFT", hb, "TOPLEFT"); st:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT")
+  end
   if pw > 0 then
     local pb = NS.makeBar(f)
-    pb:SetPoint("BOTTOMLEFT", 3, 3); pb:SetPoint("BOTTOMRIGHT", -3, 3); pb:SetHeight(pw)
+    pb:SetPoint("BOTTOMLEFT", x0, 3); pb:SetPoint("BOTTOMRIGHT", x1, 3); pb:SetHeight(pw)
     pb:Paint(0.25, 0.5, 0.95); pb:SetValue(0.7)
   end
+  local bw = w + x1 - x0
   local name = NS.unitText(f, o.raid and 10 or (o.big and 12 or 10), true)
   name:SetText(d[1])
+  if head or o.dark then name:SetTextColor(d[2][1], d[2][2], d[2][3]) end
   local ht = NS.unitText(f, o.raid and 9 or 11)
   local pct = math.floor(d[3] * 100 + 0.5)
   local hp = math.floor(5000 * d[3])
@@ -402,20 +421,30 @@ function MV.pvUnit(parent, x, y, o, d)
   if o.raid then
     name:SetPoint("TOPLEFT", hb, "TOPLEFT", 4, -3); name:SetWidth(w - 12)
     ht:SetPoint("BOTTOMRIGHT", hb, "BOTTOMRIGHT", -3, 2); ht:SetJustifyH("RIGHT")
+  elseif head then
+    local lv = NS.unitText(f, 10)
+    lv:SetPoint("BOTTOMLEFT", hb, "TOPLEFT", 1, 2); lv:SetText(tostring(d[4] or ""))
+    lv:SetTextColor(1, 0.83, 0.35); lv:SetShown(o.level and true or false)
+    if o.level then name:SetPoint("LEFT", lv, "RIGHT", 5, 0) else name:SetPoint("BOTTOMLEFT", hb, "TOPLEFT", 1, 2) end
+    name:SetWidth(bw * 0.62)
+    ht:SetPoint("RIGHT", hb, "RIGHT", -6, 0); ht:SetWidth(bw * 0.45); ht:SetJustifyH("RIGHT")
   else
-    name:SetPoint("LEFT", hb, "LEFT", 6, 0); name:SetWidth(o.big and w * 0.55 or (w - 12))
-    ht:SetPoint("RIGHT", hb, "RIGHT", -6, 0); ht:SetWidth(w * 0.4); ht:SetJustifyH("RIGHT")
+    name:SetPoint("LEFT", hb, "LEFT", 6, 0); name:SetWidth(o.big and bw * 0.55 or (bw - 12))
+    ht:SetPoint("RIGHT", hb, "RIGHT", -6, 0); ht:SetWidth(bw * 0.4); ht:SetJustifyH("RIGHT")
     ht:SetShown(o.big and true or false)
-  end
-  if o.level and d[4] then
-    local lv = NS.unitText(f, 10); lv:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
-    lv:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2); lv:SetText(tostring(d[4]))
+    if o.level and d[4] then
+      local lv = NS.unitText(f, 10); lv:SetTextColor(C.mute[1], C.mute[2], C.mute[3])
+      lv:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2); lv:SetText(tostring(d[4]))
+    end
   end
   return f
 end
 local function uopts(f, w, h)
+  local head = f.header and f.header() and true or false
   return {w = w, h = h, big = f.big ~= false, power = f.showPower and f.showPower() and true or false,
-    level = f.big ~= false and f.showLevel and f.showLevel() and true or false, hmode = f.hmode and f.hmode() or "both"}
+    level = f.big ~= false and f.showLevel and f.showLevel() and true or false, hmode = f.hmode and f.hmode() or "both",
+    head = head, port = f.portrait and f.portrait() ~= "off" and true or false, side = f.side,
+    dark = f.style and f.style() == "dark" and true or false}
 end
 -- a square button: slate behind, a picture, a keybind
 function MV.pvButton(parent, x, y, s, tex, key)
@@ -479,7 +508,7 @@ function MV.PV.raid(p, e, w, h)
   local s = R.SIZE[NS.get("raid", "size")] or R.SIZE.M
   local rows = NS.get("raid", "grow") == "rows"
   local o = {w = s[1], h = s[2], big = true, raid = true, power = NS.get("party", "power") and true or false,
-    hmode = NS.get("party", "healthText")}
+    hmode = NS.get("party", "healthText"), dark = NS.get("unitframes", "style") == "dark"}
   for g = 1, MV.GROUPS[MV.group] or R.groups or 8 do
     for k = 1, 5 do
       local x, y = (g - 1) * (s[1] + R.GAP), -(k - 1) * (s[2] + R.GAP)
@@ -508,12 +537,12 @@ function MV.PV.cast(p, e, w, h)
   local f = CreateFrame("Frame", nil, p)
   f:SetAllPoints()
   K.dress(f, K.C.card, 0.92, K.C.edge, 4)
+  local ic = f:CreateTexture(nil, "ARTWORK")
+  ic:SetSize(h - 4, h - 4); ic:SetPoint("LEFT", f, "LEFT", 2, 0); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   local b = NS.makeBar(f)
-  b:SetPoint("TOPLEFT", 2, -2); b:SetPoint("BOTTOMRIGHT", -2, 2)
+  b:SetPoint("TOPLEFT", ic, "TOPRIGHT", 3, 0); b:SetPoint("BOTTOMRIGHT", -2, 2)
   local c = K.C.line
   b:Paint(c[1], c[2], c[3]); b:SetValue(0.6)
-  local ic = f:CreateTexture(nil, "ARTWORK")
-  ic:SetSize(h, h); ic:SetPoint("RIGHT", f, "LEFT", -4, 0); ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   ic:SetTexture("Interface\\Icons\\INV_Misc_Rune_01")
   local sp = NS.unitText(f, 11); sp:SetPoint("LEFT", b, "LEFT", 6, 0); sp:SetText(L["Hearthstone"])
   local tm = NS.unitText(f, 11); tm:SetPoint("RIGHT", b, "RIGHT", -6, 0); tm:SetJustifyH("RIGHT"); tm:SetText("4.0")
@@ -597,7 +626,7 @@ function MV.preview(e)
     tostring(NS.get("unitframes", "healthText")), tostring(NS.get("unitframes", "level")), tostring(NS.get("party", "power")),
     tostring(NS.get("party", "healthText")), tostring(NS.get("party", "player")), tostring(NS.get("party", "grow")),
     tostring(NS.get("raid", "grow")), tostring(NS.get("actionbars", "keybinds")), tostring(NS.get("questtracker", "card")),
-    tostring(MV.group)}, ":")
+    tostring(MV.group), tostring(NS.get("unitframes", "style")), tostring(NS.get("unitframes", "portrait"))}, ":")
   if b.pv and b.pvSig == sig then return true end
   if b.pv then b.pv:Hide() end
   local p = CreateFrame("Frame", nil, b)
