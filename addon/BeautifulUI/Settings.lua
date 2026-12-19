@@ -12,7 +12,7 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 12,
+NS.BUDGET = {quick = 10, unitframes = 20, minimap = 11, profiles = 15, party = 15, actionbars = 12, nameplates = 15,
   chat = 10, bags = 9, skins = 25}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
@@ -239,6 +239,11 @@ opt({mod = "nameplates", key = "healthText", kind = "choice", default = "percent
   choices = {{"percent", "Percent"}, {"value", "Health"}, {"both", "Both"}, {"none", "None"}}})
 opt({mod = "nameplates", key = "friendly", kind = "toggle", default = true, card = "Nameplates", label = "Friendly plates",
   tip = "Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself."})
+opt({mod = "nameplates", key = "targetSize", kind = "choice", default = 125, card = "Nameplates", label = "Target size",
+  tip = "How much bigger your target's plate is than the others.",
+  choices = {{100, "100%"}, {115, "115%"}, {125, "125%"}, {140, "140%"}}})
+opt({mod = "nameplates", key = "growCast", kind = "toggle", default = true, card = "Nameplates", label = "Grow while casting",
+  tip = "A plate grows a little and comes forward while that unit casts, so you see which one to interrupt."})
 opt({mod = "nameplates", key = "fade", kind = "toggle", default = true, card = "Nameplates", label = "Fade the others", more = true,
   tip = "While you have a target, the other plates fade a little. Your target's plate is edged in your theme's colour."})
 opt({mod = "nameplates", key = "threat", kind = "choice", default = "auto", card = "Threat and casts", label = "Threat colours",
@@ -250,6 +255,15 @@ opt({mod = "nameplates", key = "cast", kind = "toggle", default = true, card = "
   tip = "A thin bar under a plate while that unit casts, with the spell's name."})
 opt({mod = "nameplates", key = "debuffs", kind = "toggle", default = true, card = "Threat and casts", label = "Your debuffs",
   tip = "Up to four of your own debuffs above an enemy's plate, with their timers."})
+opt({mod = "nameplates", key = "purge", kind = "toggle", default = true, card = "Threat and casts", label = "Buffs you can purge",
+  tip = "An enemy's buff you can dispel or steal shows beside its plate, and the plate glows. Only for classes that can remove it."})
+opt({mod = "nameplates", key = "refresh", kind = "choice", default = 30, card = "Threat and casts", label = "Refresh warning",
+  tip = "One of your debuffs pulses in gold when this much of its time is left, so you know to put it back up.",
+  choices = {{0, "Off"}, {20, "20%"}, {30, "30%"}, {50, "50%"}}})
+opt({mod = "nameplates", key = "auraPlace", kind = "choice", default = "above", card = "Threat and casts", label = "Aura place",
+  tip = "Your debuffs above the name or under the plate.", choices = {{"above", "Above"}, {"below", "Below"}}})
+opt({mod = "nameplates", key = "kinds", kind = "toggle", default = true, card = "Threat and casts", label = "Casters and elites",
+  tip = "Creatures that cast have violet names; elites are edged in gold. Your target keeps your theme's edge."})
 
 -- ---------------------------------------------------------------- Game windows (1.6): each window on or off at once
 opt({mod = "skins", key = "enabled", kind = "toggle", default = true, card = "Game windows", label = "Game windows", reload = true,

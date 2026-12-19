@@ -1325,6 +1325,48 @@ r = lua(L46, "local out = {}; for k, p in pairs(NS.PRESETS) do table.insert(out,
 check("(1.32) every layout has a place for the boss frames", r == "yyy", r)
 check("no errors from heals, shields and boss frames", ns46.lastError is None, ns46.lastError)
 
+# ---------------------------------------------------------------- 47. 1.33: nameplates that sort the pack
+L47, ns47 = boot(saved="{schema = 2, setupDone = true}", before="""function UnitClassification(u) return __units[u] and __units[u].classification or 'normal' end""")
+r = lua(L47, """local NP = NS.plates; local f = NP.byUnit.nameplate1; local a = f:GetScale()
+local old = __units.target; __units.target = __units.nameplate1; __fire('PLAYER_TARGET_CHANGED'); local b = f:GetScale()
+NS.set('nameplates', 'targetSize', 140); local c = f:GetScale(); NS.set('nameplates', 'targetSize', 125); __units.target = old; __fire('PLAYER_TARGET_CHANGED')
+return a, b, c, f:GetScale()""", ns47)
+check("(1.33) your target's plate is 25% bigger by default; Target size changes it; back to normal when it isn't your target", r == (1, 1.25, 1.4, 1), r)
+r = lua(L47, """__castUnit = 'nameplate1'; __cast = {'Fireball', 'Fireball', 135812, 999000, 1002000}; __fire('UNIT_SPELLCAST_START', 'nameplate1')
+local f = NS.plates.byUnit.nameplate1; local a, lv = f:GetScale(), f:GetFrameLevel() - f.level
+__cast = nil; __fire('UNIT_SPELLCAST_STOP', 'nameplate1'); local b = f:GetScale()
+NS.set('nameplates', 'growCast', false); __cast = {'Fireball', 'Fireball', 135812, 999000, 1002000}; __fire('UNIT_SPELLCAST_START', 'nameplate1'); local c = f:GetScale()
+__cast = nil; __fire('UNIT_SPELLCAST_STOP', 'nameplate1'); NS.set('nameplates', 'growCast', true)
+return a, lv, b, c""", ns47)
+check("(1.33) a casting plate grows 15% and comes forward; back when the cast ends; Grow while casting off keeps it still", r == (1.15, 10, 1, 1), r)
+r = lua(L47, """__units.player.class = {'Priest', 'PRIEST'}; __auras.nameplate1.HELPFUL = {{icon = 135987, applications = 0, dispelName = 'Magic', duration = 30, expirationTime = 1020, auraInstanceID = 31}}
+__fire('UNIT_AURA', 'nameplate1'); local f = NS.plates.byUnit.nameplate1; local a, g = f.purge.shown, f.glow.shown
+NS.set('nameplates', 'purge', false); local b = f.purge.shown; NS.set('nameplates', 'purge', true)
+__units.player.class = {'Warrior', 'WARRIOR'}; __fire('UNIT_AURA', 'nameplate1'); local c = f.purge.shown
+__auras.nameplate1.HELPFUL = {}; __fire('UNIT_AURA', 'nameplate1')
+return a, g, b, c, f.glow.shown""", ns47)
+check("(1.33) a magic buff a priest can purge shows beside the plate and the plate glows; off, or a class that can't, shows nothing", r == (True, True, False, False, False), r)
+r = lua(L47, """local a1 = __auras.nameplate1.HARMFUL[1]; a1.expirationTime = 1003; __fire('UNIT_AURA', 'nameplate1')
+local f = NS.plates.byUnit.nameplate1; local b = f.debuffs[1]; local G = NS.kit.C.gold or {1, 0.82, 0}; local e = b.edge.rgba
+local warn = b.warn and math.abs(e[1] - G[1]) < 0.01
+NS.set('nameplates', 'refresh', 20); local off20 = b.warn; NS.set('nameplates', 'refresh', 30); a1.expirationTime = 1010; __fire('UNIT_AURA', 'nameplate1')
+return warn, off20, b.warn""", ns47)
+check("(1.33) a debuff with 25% left pulses in gold at 30%, not at 20%; renewed, it stops", r == (True, False, False), r)
+r = lua(L47, """local f = NS.plates.byUnit.nameplate1; local b = f.debuffs[1]; local up = b.points[1][1]
+NS.set('nameplates', 'auraPlace', 'below'); local dn = b.points[1][1]; NS.set('nameplates', 'auraPlace', 'above')
+return up, dn""", ns47)
+check("(1.33) Aura place puts your debuffs above the name or under the plate", r == ("BOTTOMLEFT", "TOPLEFT"), r)
+r = lua(L47, """local u = __units.nameplate1; u.ppMax = 2000; u.classification = 'elite'; __fire('UNIT_CLASSIFICATION_CHANGED', 'nameplate1')
+local f = NS.plates.byUnit.nameplate1; local c = f.name.color; local e = f.body.edge.rgba; local G = NS.kit.C.gold or {1, 0.82, 0}
+local a = string.format('%.2f %.2f %.2f', c[1], c[2], c[3]); local eg = math.abs(e[1] - G[1]) < 0.01 and math.abs(e[2] - G[2]) < 0.01
+NS.set('nameplates', 'kinds', false); local c2 = f.name.color; local b = c2[1] == 1 and c2[3] == 1; NS.set('nameplates', 'kinds', true)
+u.ppMax = 0; u.classification = nil; __fire('UNIT_CLASSIFICATION_CHANGED', 'nameplate1')
+return a, eg, b""", ns47)
+check("(1.33) a creature with mana gets a violet name, an elite a gold edge; Casters and elites off puts both back", r == ("0.72 0.55 1.00", True, True), r)
+r = lua(L47, "__auras.nameplate1.HELPFUL = {{icon = 1, dispelName = __secret('Magic'), duration = __secret(5), expirationTime = __secret(9), auraInstanceID = 41}}; __units.player.class = {'Priest', 'PRIEST'}; __fire('UNIT_AURA', 'nameplate1'); __auras.nameplate1.HELPFUL = {}; return NS.lastError", ns47)
+check("(1.33) a buff whose kind the game hides in a fight is skipped without errors", r is None, r)
+check("no errors from the nameplates' new looks", ns47.lastError is None, ns47.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
