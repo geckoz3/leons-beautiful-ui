@@ -3,6 +3,44 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.2.0 (2026-12-19)
+
+Buffs and debuffs on party frames, action bars, a Show choice for each part, three setup questions, and profile
+sharing. After installing, Reload UI is enough (no full restart): every file was already in the addon from 1.0.0.
+
+- **Party buffs and debuffs** (new card on the Party frames page): up to three debuffs beside each member, edged in
+  their kind's colour (blue magic, purple curse, green poison, brown disease), with stacks and a timer swipe, then up
+  to three smaller buffs. **Debuffs**: All, **You can remove** (only the ones your spells can take off) or None.
+  **Buffs**: **Yours** (the default), All or None. They sit to the right of each member, or under them when the block
+  runs across. Hover one for its tooltip.
+- **Action bars** (new page, `/bui bars`): your action bars in Beautiful UI's places and look. They are the game's own
+  buttons moved into Beautiful UI's bars, so what's on them, your keybinds, cooldowns and the main bar's paging
+  (stances, forms, stealth) work as before. Each button gets a slate square behind it, a cropped picture and its
+  keybind shortened (S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4). **Bottom bars** (1, 2 or 3 stacked at
+  the bottom; 2 by default), **Side bars** (the game's two right-hand bars standing up at the right edge, on mouse over
+  by default), **Pet and stance bars** (above the bottom bars; the pet bar only while you have a pet), **Button size**,
+  **Keybind text** and **Macro names**. Each bar moves on its own in move-frames mode; until you move one, it follows
+  the button size and how many bars stack. The game's own bars are emptied and hidden, and come back when the part is
+  off. Beside another UI addon's action bars, ours stay off.
+- **Show**, for the unit frames (player and pet), the party block, the action bars and the info bar: **Always** (the
+  default), **In combat** (shows in a fight, with a target, or under the mouse), **Out of combat** (fades out in a fight
+  unless the mouse is over it) or **Mouse over**. Faded frames still work, and move-frames mode shows everything. It
+  sits under the first card's More on each page, and on the Buttons card for the action bars.
+- **Setup** (new card at the top of Quick, `/bui setup`): three questions (where you look in a fight, how much on
+  screen, your role) and **Set up my layout** picks Centred, Classic or Compact for you; a healer's party block moves
+  near the middle. One step to undo. A fresh install opens on it once; an install from 1.0 or 1.1 doesn't.
+- **Share a profile** (new card on Profiles, `/bui export`): **Copy this profile** puts the profile in use in the box
+  as one line of text, selected for Ctrl+C. Paste someone's string and **Use a pasted string**: it becomes a new
+  profile (named after theirs) and this character switches to it. A cut or changed string is refused with a reason,
+  and only settings and frame places this version knows are taken.
+- **Your cast bar** sits above the action bars while they're on.
+- **Layouts**: Compact also picks small action buttons.
+- **Guide**: new Action bars and Show areas; Buffs and debuffs under Party frames; Share under Profiles; the setup
+  questions as Getting started's step 2; `/bui setup`, `/bui bars` and `/bui export` under Commands; 1.2 taken off
+  Coming next.
+- **Self-check**: checks the action bars (buttons found per bar, which game bits were hidden, which kind of client)
+  and which aura calls this client has.
+
 ## 1.1.0 (2026-12-19)
 
 Party frames, focus and pet frames, and Undo. After installing, Reload UI is enough (no full restart): every file was

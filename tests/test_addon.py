@@ -80,19 +80,19 @@ check("LeonKit files load first in the TOC", FILES[:4] == ["LeonKit\\LeonKit.lua
 # ---------------------------------------------------------------- 2. login, pages, commands
 L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
-check("unit frames, party frames, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "minimap", "infobar")), states)
+check("unit frames, party frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("the later modules are placeholders (11 of them)", len(later) == 11, later)
+check("the later modules are placeholders (10 of them)", len(later) == 10, later)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
   table.insert(out, k .. ": " .. tostring(e or NS.ui.pages[k].failed)) end end
-for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "profiles", "guide", "help", "reset", "preset classic", "preset bogus", "undo", "undo", "selftest", "move", "move", "bogus"}) do
+for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "profiles", "guide", "help", "reset", "preset classic", "preset bogus", "undo", "undo", "selftest", "move", "move", "bars", "setup", "export", "bogus"}) do
   local ok, e = pcall(SlashCmdList.BEAUTIFULUI, c); if not ok then table.insert(out, "/bui " .. c .. ": " .. tostring(e)) end end
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "minimap", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 check("the window is named for the game (Escape closes it)", lua(L, "for _, n in ipairs(UISpecialFrames) do if n == 'BeautifulUIFrame' then return true end end return false", ns))
 
@@ -102,7 +102,7 @@ budget = dict(lua(L, "return NS.BUDGET", ns).items())
 over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) or 0)}
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
-check("about 135 settings at most in the finished suite: 1.1 has under 50", total < 50, total)
+check("about 135 settings at most in the finished suite: 1.2 has under 60", total < 60, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -129,10 +129,13 @@ for _, p in pairs(NS.PRESETS) do add(p.name) end
 for _, b in ipairs(NS.ui.opts.buttons) do add(b[1]); add(b[2]) end
 add(NS.ui.opts.hint)
 for _, e in ipairs(NS.mover.list) do end
+for _, q in ipairs(NS.options.SETUP) do add(q.label); for _, c in ipairs(q.choices) do add(c[2]) end end
+for _, d in ipairs(NS.bars.DEF) do add(d.label) end
 return o''', ns)
 used |= set(dyn.values())
 listed = set(lua(L, "local o = {}; for k in pairs(NS.L) do if type(k) == 'string' and k ~= 'GUIDE' then o[#o + 1] = k end end; return o", ns).values())
 missing = sorted(k for k in used if k not in listed and not k.isdigit())
+open(os.path.join(ROOT, ".missing_words"), "w", encoding="utf-8").write("\n".join(missing)) if os.environ.get("BUI_MISSING") else None
 check("every word the addon shows is in the text table (Locale.lua)", not missing, missing)
 guide = lua(L, "local n, big = 0, 0; for _, a in ipairs(NS.L.GUIDE) do n = n + 1; if #a[3] > 8 then big = big + 1 end end; return n, big", ns)
 check("the guide has its areas, at most 8 features each", guide[0] >= 8 and guide[1] == 0, guide)
@@ -380,13 +383,121 @@ check("modules turned off: the game's own frames stay exactly as they are, nothi
 r = lua(L3, "NS.ui.open('quick'); return NS.ui.pages.quick.failed", ns3)
 check("the settings window still works with every module off", r is None, r)
 L4, ns4 = boot(before="BeautifulUIDB = nil")
-check("a fresh install builds with no saved data", ns4.lastError is None and lua(L4, "return BeautifulUIDB.schema", ns4) == 1)
+check("a fresh install builds with no saved data", ns4.lastError is None and lua(L4, "return BeautifulUIDB.schema", ns4) == 2)
 L5, ns5 = boot(saved="{newChars = 'own'}")
 r = lua(L5, "return NS.profileName(), NS.DB().profiles['Leon - Forever'] ~= nil", ns5)
 check("New characters: Their own gives a new character a profile of its own", r == ("Leon - Forever", True), r)
 L6, ns6 = boot(saved="{profiles = {Default = {mods = {look = {edges = 'square', theme = 'warlock'}}, pos = {}}}}")
 r = lua(L6, "for _, k in ipairs(NS.ui.order) do NS.ui.open(k) end; return NS.skin.square, NS.kit.theme[1], NS.lastError", ns6)
 check("square edges and another theme build every page", r == (True, "warlock", None), r)
+
+# ---------------------------------------------------------------- 15. 1.2: party buffs and debuffs
+L5, ns5 = boot(saved="{schema = 1}")
+lua(L5, "NS.party.frames.party1:Show(); NS.party.frames.party2:Show()", ns5)  # the game's unit watch shows them in a group
+r = lua(L5, """local f = NS.party.frames.party1; local d, b = f.auraIcons[1], f.auraIcons[2]
+return f.auraCount, d:IsShown(), d.edge.rgba[3], d.count:GetText(), d.cd._cd[1], d.cd._cd[2], b:IsShown(), b:GetWidth() < d:GetWidth(), f.auraIcons[3]:IsShown()""", ns5)
+check("party: Mira's magic debuff (blue edge, 2 stacks, its timer) and your buff, smaller; nothing more", r == (2, True, 1, "2", 995, 10, True, True, False), r)
+r = lua(L5, "local f = NS.party.frames.party1; local p = f.auraIcons[1].points[1]; return p[1], p[2] == f, p[3]", ns5)
+check("the icons sit to the right of the member", r == ("TOPLEFT", True, "TOPRIGHT"), r)
+r = lua(L5, "NS.set('party', 'buffs', 'all'); local a = NS.party.frames.party1.auraCount; NS.set('party', 'debuffs', 'none'); local b = NS.party.frames.party1.auraCount; NS.set('party', 'buffs', 'none'); return a, b, NS.party.frames.party1.auraCount", ns5)
+check("Buffs: All shows both buffs; Debuffs: None and Buffs: None leave the row empty", r == (3, 2, 0), r)
+r = lua(L5, "NS.set('party', 'buffs', 'mine'); NS.set('party', 'debuffs', 'dispel'); NS.set('party', 'grow', 'across'); local f = NS.party.frames.party1; local p = f.auraIcons[1].points[1]; NS.set('party', 'grow', 'down'); NS.set('party', 'debuffs', 'all'); return f.auraCount, p[3]", ns5)
+check("You can remove keeps the magic debuff; across, the icons go under the member", r == (2, "BOTTOMLEFT"), r)
+r = lua(L5, """__auras.party1.HARMFUL[1].duration = __secret(10); __auras.party1.HARMFUL[1].applications = __secret(2); __auras.party1.HARMFUL[1].dispelName = __secret('Magic')
+__fire('UNIT_AURA', 'party1'); local d = NS.party.frames.party1.auraIcons[1]; return d:IsShown(), d.count:GetText(), d.edge.rgba[1], d.cd._cd""", ns5)
+check("hidden aura values: the picture still shows; count, kind and timer are left out", r == (True, "", 0.8, False), r)
+check("no error from hidden auras", ns5.lastError is None, ns5.lastError)
+L5.execute("__auras.party1.HARMFUL = {}")
+r = lua(L5, "__fire('UNIT_AURA', 'party1'); __fire('UNIT_AURA', 'party2'); return NS.party.frames.party1.auraCount, NS.party.frames.party2.auraCount", ns5)
+check("a debuff that ends goes at once (the unit's aura event)", r == (1, 0), r)
+
+# ---------------------------------------------------------------- 16. 1.2: action bars
+r = lua(L5, "local b = ActionButton1; return b:GetParent() == NS.bars.bars.bar1.holder, b:GetWidth(), b.points[1][4], ActionButton12.points[1][4], NS.bars.bars.bar1.holder:GetWidth()", ns5)
+check("the game's main bar buttons move into Beautiful UI's bar: 36 wide, 40 apart, the bar 476 wide", r == (True, 36, 0, 440, 476), r)
+r = lua(L5, "local b = ActionButton1; return b.HotKey:GetText(), ActionButton2.HotKey:GetText(), ActionButton3.HotKey:GetText(), b.NormalTexture:GetAlpha(), b.SlotBackground:GetAlpha(), b.buiBack ~= nil", ns5)
+check("keybinds shortened (S1, M4; the range dot stays), the game's square art faded, a slate square behind", r == ("S1", "M4", "●", 0, 0, True), r)
+r = lua(L5, "return NS.taken.MainMenuBar ~= nil, NS.taken.MultiBarBottomLeft ~= nil, NS.taken.PetActionBar ~= nil, MainMenuBar:GetParent() == NS.hidden", ns5)
+check("the emptied game bars are hidden (modern client: the micro menu has its own frame)", r == (True, True, True, True), r)
+r = lua(L5, """local B = NS.bars.bars
+return B.bar2.holder:IsShown(), B.bar3.holder:IsShown(), B.bar4.holder:IsShown(), B.bar4.holder:GetHeight(), B.petbar.shownBy, NS.mover.byId.bar1 ~= nil, NS.mover.byId.petbar ~= nil""", ns5)
+check("defaults: two bottom bars, the side bars standing up (476 tall), the pet bar only with a pet, every bar in move-frames mode", r == (True, False, True, 476, "[pet] show; hide", True, True), r)
+r = lua(L5, "local B = NS.bars.bars; return B.bar1.holder.points[1][1], B.bar1.holder.points[1][5], B.bar2.holder.points[1][5], B.stancebar.holder.points[1][1], B.stancebar.holder.points[1][4]", ns5)
+check("placed by rule: main bar at the bottom, the next 40 above, stance bar above them at the main bar's left end", r == ("BOTTOM", 18, 58, "BOTTOMLEFT", -238), r)
+r = lua(L5, "local p = NS.uf.cast.points[1]; return p[1], p[5]", ns5)
+check("your cast bar sits above the bars and the pet and stance bars", r == ("BOTTOM", 149), r)
+r = lua(L5, """NS.set('actionbars', 'rows', 3); local a = NS.bars.bars.bar3.holder:IsShown()
+NS.set('actionbars', 'rows', 1); local b, c = NS.bars.bars.bar2.holder:IsShown(), NS.bars.bars.bar3.holder:IsShown()
+NS.set('actionbars', 'rows', 2); return a, b, c""", ns5)
+check("Bottom bars: 3 shows the third, 1 hides the other two", r == (True, False, False), r)
+r = lua(L5, "NS.set('actionbars', 'size', 'L'); local w, bw = NS.bars.bars.bar1.holder:GetWidth(), ActionButton1:GetWidth(); local ps = PetActionButton1:GetWidth(); NS.set('actionbars', 'size', 'M'); return w, bw, ps", ns5)
+check("large buttons: 42 wide, the main bar 548; pet buttons smaller (34)", r == (548, 42, 34), r)
+r = lua(L5, "NS.set('actionbars', 'keybinds', false); local a = ActionButton1.HotKey:GetAlpha(); NS.set('actionbars', 'keybinds', true); NS.set('actionbars', 'macros', false); local m = ActionButton1.Name:GetAlpha(); NS.set('actionbars', 'macros', true); return a, ActionButton1.HotKey:GetAlpha(), m, ActionButton1.Name:GetAlpha()", ns5)
+check("Keybind text and Macro names turn off and on", r == (0, 1, 0, 1), r)
+r = lua(L5, "NS.set('actionbars', 'petStance', false); local a, b = NS.bars.bars.petbar.shownBy, NS.bars.bars.stancebar.holder:IsShown(); NS.set('actionbars', 'petStance', true); return a, b, NS.bars.bars.petbar.shownBy", ns5)
+check("Pet and stance bars off hides both; on brings the pet bar's condition back", r == (False, False, "[pet] show; hide"), r)
+r = lua(L5, "MultiBarBottomLeft:UpdateGridLayout(); local b = MultiBarBottomLeftButton2; return b.points[1][2] == NS.bars.bars.bar2.holder, b.points[1][4]", ns5)
+check("when the game lays its bar out again, our buttons go back in place", r == (True, 40), r)
+r = lua(L5, "__combat = true; NS.set('actionbars', 'size', 'S'); local w = ActionButton1:GetWidth(); __combat = false; NS.LK.flush(); local w2 = ActionButton1:GetWidth(); NS.set('actionbars', 'size', 'M'); return w, w2", ns5)
+check("a resize in combat waits for the end of combat", r == (36, 30), r)
+r = lua(L5, "NS.applyPreset('compact'); local s = ActionButton1:GetWidth(); NS.applyPreset('centred'); return s, ActionButton1:GetWidth()", ns5)
+check("the compact layout uses small buttons, the others medium", r == (30, 36), r)
+check("no errors from the action bars", ns5.lastError is None, ns5.lastError)
+L6, ns6 = boot(saved="{schema = 1}", before="MicroMenuContainer = nil; MainMenuBarLeftEndCap = UIParent:CreateTexture(); ActionBarUpButton = CreateFrame('Button', 'ActionBarUpButton', MainMenuBar)")
+r = lua(L6, "return NS.taken.MainMenuBar == nil, MainMenuBarLeftEndCap:GetAlpha(), NS.taken.ActionBarUpButton ~= nil, NS.bars.bars.bar1.holder.points[1][5]", ns6)
+check("older client (micro menu on the main bar): the main bar stays, only its art and page arrows go, the bars sit higher", r == (True, 0, True, 48), r)
+
+# ---------------------------------------------------------------- 17. 1.2: Show
+r = lua(L5, """NS.set('actionbars', 'show', 'hover'); for i = 1, 6 do NS.fader.tick() end
+local a = NS.bars.bars.bar1.holder:GetAlpha(); __mouseOver[NS.bars.bars.bar1.holder] = true; for i = 1, 6 do NS.fader.tick() end
+local b = NS.bars.bars.bar1.holder:GetAlpha(); __mouseOver = {}; NS.set('actionbars', 'show', 'always'); return a, b, NS.bars.bars.bar1.holder:GetAlpha()""", ns5)
+check("Show: Mouse over fades the bars out, the mouse brings them back; Always puts them back to full", r == (0, 1, 1), r)
+r = lua(L5, "for i = 1, 6 do NS.fader.tick() end return NS.bars.bars.bar4.holder:GetAlpha(), NS.bars.bars.bar1.holder:GetAlpha()", ns5)
+check("the side bars show on mouse over by default; the main bar stays", r == (0, 1), r)
+r = lua(L5, """NS.set('unitframes', 'show', 'ooc'); __combat = true; for i = 1, 6 do NS.fader.tick() end local a = NS.uf.frames.player:GetAlpha()
+__combat = false; for i = 1, 6 do NS.fader.tick() end local b = NS.uf.frames.player:GetAlpha()
+NS.set('unitframes', 'show', 'combat'); for i = 1, 6 do NS.fader.tick() end local c = NS.uf.frames.player:GetAlpha()
+NS.set('unitframes', 'show', 'always'); return a, b, c""", ns5)
+check("Out of combat: the player frame fades in a fight; In combat: it shows with a target", r == (0, 1, 1), r)
+r = lua(L5, "NS.set('infobar', 'show', 'hover'); NS.set('party', 'show', 'hover'); NS.mover.unlock(); for i = 1, 6 do NS.fader.tick() end local a, b = NS.infobar.frame:GetAlpha(), NS.party.holder:GetAlpha(); NS.mover.lock(); NS.set('infobar', 'show', 'always'); NS.set('party', 'show', 'always'); return a, b", ns5)
+check("move-frames mode shows everything, whatever Show says (info bar and party too)", r == (1, 1), r)
+r = lua(L5, "NS.set('actionbars', 'sideHover', false); local t = NS.LK.ticks['bui-fade']; NS.set('actionbars', 'sideHover', true); return t == nil", ns5)
+check("with every part on Always, nothing ticks", r is True, r)
+
+# ---------------------------------------------------------------- 18. 1.2: the setup questions
+r = lua(L5, "return NS.DB().setupDone, NS.ui.frame == nil or not NS.ui.frame:IsShown()", ns5)
+check("an install from 1.0 or 1.1 counts as set up: the questions don't open by themselves", r == (True, True), r)
+L7, ns7 = boot()
+r = lua(L7, "return NS.DB().setupDone, NS.ui.frame ~= nil and NS.ui.frame:IsShown(), NS.ui.current", ns7)
+check("a fresh install opens on the Quick page's setup questions, once", r == (None, True, "quick"), r)
+check("and says why", "Three questions" in chat(L7), chat(L7)[-200:])
+r = lua(L7, """NS.options.answers = {look = 'corner', room = 'roomy', role = 'healer'}; local a = NS.options.applySetup()
+local p = NS.profile().pos.party; local pre = NS.get('quick', 'preset'); local what = NS.undo.top().label
+NS.undo.undo(); return a, pre, p[1], p[4], what, NS.get('quick', 'preset'), NS.profile().pos.party, NS.DB().setupDone""", ns7)
+check("top left and healer: the classic layout with the party block near the middle; one step to undo", r == ("classic", "classic", "CENTER", -90, "Setup", "centred", None, True), r)
+r = lua(L7, "NS.options.answers = {look = 'middle', room = 'tight', role = 'damage'}; return NS.options.applySetup(), NS.get('unitframes', 'playerSize')", ns7)
+check("tight: the compact layout", r == ("compact", "S"), r)
+
+# ---------------------------------------------------------------- 19. 1.2: sharing a profile
+r = lua(L7, """NS.set('party', 'healthText', 'both'); NS.profile().pos.player = {'CENTER', 'CENTER', -300, -180}
+NS.profile().mods.party.bogus = 5; NS.profile().mods.minimap = NS.profile().mods.minimap or {}; NS.profile().mods.minimap.size = 'XXL'
+NS.profile().pos.junk = {'NOWHERE', 'CENTER', 1, 2}
+local s = NS.profiles.export(); local ok, msg, name = NS.profiles.import(s)
+local p = NS.profile()
+return s:sub(1, 5), s:find('[^%w%-_:]') == nil, ok, name, NS.profileName(), p.mods.party.healthText, p.pos.player[3], p.mods.party.bogus, p.mods.minimap and p.mods.minimap.size, p.pos.junk""", ns7)
+check("a profile goes out as a plain string and comes back as a new profile with its settings and places", r[:7] == ("BUI1:", True, True, "Default 2", "Default 2", "both", -300), r)
+check("an import keeps only settings and places this version knows", r[7:] == (None, None, None), r[7:])
+r = lua(L7, """local s = NS.profiles.export(); local a = select(2, NS.profiles.import(s:sub(1, #s - 3)))
+local b = select(2, NS.profiles.import('hello')); local c = select(2, NS.profiles.import(''))
+local mid = math.floor(#s / 2); local ch = s:sub(mid, mid) == 'A' and 'B' or 'A'
+local d = select(2, NS.profiles.import(s:sub(1, mid - 1) .. ch .. s:sub(mid + 1)))
+return a, b, c, d""", ns7)
+check("a cut, changed or wrong string is refused with a reason", r == ("That string is cut short or changed. Copy all of it again.", "That isn't a Beautiful UI profile string.", "Paste a profile string first.", "That string is cut short or changed. Copy all of it again."), r)
+r = lua(L7, """local PR = NS.profiles; local out = {}; PR.write({a = 'x:y', b = {1, 2, true}, c = -1.5}, out, 0); local t = PR.read(table.concat(out), 1, 0)
+return t.a, t.b[2], t.b[3], t.c""", ns7)
+check("the reader reads back strings with colons, lists, true and decimals", r == ("x:y", 2, True, -1.5), r)
+r = lua(L7, "NS.ui.open('profiles'); NS.options.export(); return NS.options.shareBox:GetText():sub(1, 5), NS.options.shareBox.box:HasFocus()", ns7)
+check("Copy this profile puts the string in the box, selected", r == ("BUI1:", True), r)
+check("no errors from setup or sharing", ns7.lastError is None, ns7.lastError)
 
 # ---------------------------------------------------------------- 14. LeonKit: one library for every addon
 r = L.eval("LeonKit['LeonKit-1'].minor")

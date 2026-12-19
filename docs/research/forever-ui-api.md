@@ -1,7 +1,7 @@
 # What Beautiful UI assumes about Forever's client
 
-WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0
-and 1.1 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
+WoW: Forever runs a modern client (`## Interface: 16001`) with classic-era content. Everything below is what 1.0.0,
+1.1 and 1.2 rely on. "Assumed" means it's how the modern client works and nothing on Forever has confirmed it yet: the
 self-check (`/bui selftest`, then `tools/read_selfcheck.py`) reports each one. Update this file in the pull request
 that settles one.
 
@@ -26,5 +26,12 @@ that settles one.
 | 17 | `RegisterStateDriver(frame, "visibility", "[group:raid] hide; [group] show; hide")` shows the party block only in a group, in combat too | Party frames | Assumed (check `party`) |
 | 18 | `UnitInRange` gives (in range, checked) for party members; a range it can't tell counts as near | Party frames | Assumed (check `party`) |
 | 19 | The other UI suite's group-frames folder contains `Raid` or `Party` in its name | Running beside | **Guess**, like row 11 |
+| 20 | `C_UnitAuras.GetAuraDataByIndex(unit, i, filter)` gives `icon`, `applications`, `dispelName`, `duration`, `expirationTime`, `auraInstanceID`; `UnitAura` is the fallback. Filters `HARMFUL`, `HARMFUL\|RAID` (removable by you), `HELPFUL`, `HELPFUL\|PLAYER` | Party buffs and debuffs (1.2) | Assumed (check `auras` lists which calls exist) |
+| 21 | Aura values may be hidden in combat: the picture still goes to `SetTexture`; a hidden timer goes to `Cooldown:SetCooldownFromDurationObject(C_UnitAuras.GetAuraDuration(...))` where both exist, else no swipe | Party buffs and debuffs | Unknown (check `auras`) |
+| 22 | The game's action buttons are `ActionButton1`-`12`, `MultiBarBottomLeftButton`, `MultiBarBottomRightButton`, `MultiBarRightButton`, `MultiBarLeftButton` (1-12), `StanceButton1`-`10`, `PetActionButton1`-`10`, and keep working (actions, keybinds, cooldowns, main-bar paging) after `SetParent` into our bar out of combat | Action bars (1.2) | Assumed (check `actionbars` counts the buttons found and any the game moved back) |
+| 23 | Their old bars are `MainActionBar` or `MainMenuBar`, `MultiBarBottomLeft`, `MultiBarBottomRight`, `MultiBarRight`, `MultiBarLeft`, `StanceBar` or `StanceBarFrame`, `PetActionBar` or `PetActionBarFrame`. With `MicroMenuContainer`, `MicroMenu` or `BagsBar` present the whole main bar is hidden; without, only its art (`MainMenuBarTexture0`-`3`, end caps, page number) and page arrows go, because the micro menu and bags still sit on it | Action bars | **Unknown**: check `actionbars` says which kind of client and lists what was hidden |
+| 24 | A button's keybind text is rewritten by its `UpdateHotkeys` method (modern) or `ActionButton_UpdateHotkeys` / `PetActionButton_SetHotkeys` (older); we shorten it after | Action bars | Assumed (check `actionbars` says which hook took) |
+| 25 | `RegisterStateDriver(bar, "visibility", "[pet] show; hide")` shows the pet bar only with a pet; a modern client's bars call `UpdateGridLayout` when they lay their buttons out again (hooked to put ours back) | Action bars | Assumed |
+| 26 | `MouseIsOver(frame)` and `UnitAffectingCombat("player")` for Show; `SetAlpha` on secure frames works in combat | Show (1.2) | Assumed |
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.

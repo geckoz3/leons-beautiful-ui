@@ -1,6 +1,6 @@
 -- Leon's Beautiful UI: unit frames: player, target and target of target (1.0.0), focus and pet (1.1), with power bars,
 -- your cast bar, and thin cast bars under the target and the focus. Party frames (Party.lua) are built from the same
--- pieces (UF.button, UF.layout, UF.update).
+-- pieces (UF.button, UF.layout, UF.update, and the aura row UF.auras from 1.2). Show (1.2) fades the player and pet.
 -- The frames are the game's secure unit buttons (click to target, right-click for the unit's menu), so they work in
 -- combat; anything that changes their size, place or visibility waits for the end of combat (LeonKit's combat queue).
 -- Hidden values: in combat the game can hide health and power from addons. They go straight into the bars and
@@ -131,6 +131,7 @@ function UF.button(unit, id, parent)
   local f = CreateFrame("Button", "BeautifulUI_" .. id, parent or UIParent, "SecureUnitButtonTemplate")
   f.unit, f.id = unit, id
   f.big, f.lead, f.afterLayout = true, false, false
+  f.auraRow, f.auraOpts, f.auraIcons, f.auraCount = false, false, false, 0
   f.dims = function() local s = UF.SIZE.M; return s[1], s[2] end
   f.showPower = function() return NS.get("unitframes", "power") end
   f.showLevel = function() return NS.get("unitframes", "level") end
@@ -226,6 +227,7 @@ function UF.update(f)
   if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
   UF.healthText(f.htext, unit, f.hmode())
   if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
+  if f.auraRow then UF.auraUpdate(f) end
   if f.power:IsShown() then
     local pr, pg, pb = UF.powerColour(unit)
     f.power:Paint(pr, pg, pb)
@@ -235,7 +237,8 @@ function UF.update(f)
   end
 end
 function UF.onEvent(f, e, u)
-  if e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
+  if e == "UNIT_AURA" then if f.auraRow then UF.auraUpdate(f) end
+  elseif e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
     local max, cur = NS.raw(UnitHealthMax, f.unit), NS.raw(UnitHealth, f.unit)
     if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
     if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
@@ -249,6 +252,141 @@ function UF.onEvent(f, e, u)
   else UF.update(f) end
 end
 function UF.updateAll() for _, f in pairs(UF.frames) do UF.update(f) end end
+
+-- ---------------------------------------------------------------- buffs and debuffs (party frames now, raid frames later)
+-- UF.auras(f, o) gives a frame a row of aura icons beside it: debuffs first (edged in their kind's colour), then
+-- smaller buffs. o = {debuffs() -> "all" | "dispel" | "none", buffs() -> "mine" | "all" | "none", max = 3, side() ->
+-- "right" | "below"}. Hidden values: an aura's picture goes straight to the texture; its count, kind and timer are used
+-- only when the game shows them (a hidden timer goes to the game's own cooldown swipe if it offers one, else none).
+UF.MAX_AURAS = 3
+UF.DEBUFF_COLOUR = {Magic = {0.2, 0.6, 1}, Curse = {0.6, 0, 1}, Disease = {0.6, 0.4, 0}, Poison = {0, 0.6, 0}}
+function UF.auraIcon(row, f)
+  local K = NS.kit
+  local b = CreateFrame("Frame", nil, row)
+  b:EnableMouse(true)
+  b.edge = b:CreateTexture(nil, "BACKGROUND")
+  b.edge:SetAllPoints()
+  b.edge:SetColorTexture(0, 0, 0, 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetAllPoints(b.icon)
+  if b.cd.SetReverse then b.cd:SetReverse(true) end
+  if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(true) end
+  if b.cd.SetDrawEdge then b.cd:SetDrawEdge(false) end
+  b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel((b:GetFrameLevel() or 1) + 3)
+  b.count = NS.unitText(b.over, 10, true)
+  b.count:SetPoint("BOTTOMRIGHT", 1, 0)
+  b.f, b.aid, b.index, b.filter, b.harm = f, false, false, false, false
+  b:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+    local u = self.f.unit
+    local done = false
+    if self.aid then
+      local fn = self.harm and GameTooltip.SetUnitDebuffByAuraInstanceID or GameTooltip.SetUnitBuffByAuraInstanceID
+      if fn then done = pcall(fn, GameTooltip, u, self.aid, self.filter) end
+    end
+    if not done and GameTooltip.SetUnitAura and self.index then pcall(GameTooltip.SetUnitAura, GameTooltip, u, self.index, self.filter) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:Hide()
+  return b
+end
+function UF.auras(f, o)
+  local row = CreateFrame("Frame", nil, f)
+  row:SetSize(1, 1)
+  f.auraRow, f.auraOpts, f.auraIcons = row, o, {}
+  for i = 1, (o.max or UF.MAX_AURAS) * 2 do f.auraIcons[i] = UF.auraIcon(row, f) end
+  if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, "UNIT_AURA", f.unit) else pcall(f.RegisterEvent, f, "UNIT_AURA") end
+  return row
+end
+-- one aura of a unit: {icon, count, kind, duration, expires, aid, index}, or nil past the last. The modern call first,
+-- the older one if this client lacks it.
+function UF.readAura(unit, i, filter)
+  local get = NS.api("UnitAuras", "GetAuraDataByIndex")
+  if get then
+    local a = NS.raw(get, unit, i, filter)
+    if type(a) ~= "table" then return nil end
+    local r = {}
+    pcall(function()
+      r.icon, r.count, r.kind = a.icon, a.applications, a.dispelName
+      r.duration, r.expires, r.aid = a.duration, a.expirationTime, a.auraInstanceID
+    end)
+    if r.icon == nil then return nil end
+    r.index = i
+    return r
+  end
+  local name, icon, count, kind, duration, expires = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
+  if name == nil then return nil end
+  return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i}
+end
+local function plain(v) return v ~= nil and not NS.issecret(v) end
+function UF.showAura(b, a, harm, filter, size)
+  b:SetSize(size, size)
+  pcall(b.icon.SetTexture, b.icon, a.icon)
+  b.aid, b.index, b.filter, b.harm = a.aid or false, a.index, filter, harm
+  local c = harm and {0.8, 0.1, 0.1} or {0, 0, 0}
+  if harm and plain(a.kind) and UF.DEBUFF_COLOUR[a.kind] then c = UF.DEBUFF_COLOUR[a.kind] end
+  b.edge:SetColorTexture(c[1], c[2], c[3], 1)
+  if plain(a.count) and type(a.count) == "number" and a.count > 1 then b.count:SetText(tostring(a.count)) else b.count:SetText("") end
+  local cdShown = false
+  if plain(a.duration) and plain(a.expires) and type(a.duration) == "number" and a.duration > 0 then
+    cdShown = pcall(b.cd.SetCooldown, b.cd, a.expires - a.duration, a.duration)
+  elseif a.aid and not plain(a.duration) then
+    -- hidden timer: the game's own duration object, where this client has one
+    local dur = NS.api("UnitAuras", "GetAuraDuration")
+    local obj = dur and NS.raw(dur, b.f.unit, a.aid)
+    if obj ~= nil and b.cd.SetCooldownFromDurationObject then cdShown = pcall(b.cd.SetCooldownFromDurationObject, b.cd, obj) end
+  end
+  if not cdShown and b.cd.Clear then b.cd:Clear() end
+  b:Show()
+end
+-- fill the row from the unit's auras (the frame's own settings say which)
+function UF.auraUpdate(f)
+  local o, icons = f.auraOpts, f.auraIcons
+  if not (o and icons) then return end
+  local max = o.max or UF.MAX_AURAS
+  local _, h = f.dims()
+  local big, small = math.max(14, h - 10), math.max(12, math.floor((h - 10) * 0.7))
+  local n = 0
+  local exists = NS.V(UnitExists, f.unit)
+  local function fill(filter, harm, size)
+    local got = 0
+    for i = 1, 40 do
+      if got >= max then break end
+      local a = UF.readAura(f.unit, i, filter)
+      if not a then break end
+      n, got = n + 1, got + 1
+      UF.showAura(icons[n], a, harm, filter, size)
+    end
+  end
+  if exists then
+    local d = o.debuffs()
+    if d ~= "none" then fill(d == "dispel" and "HARMFUL|RAID" or "HARMFUL", true, big) end
+    local bf = o.buffs()
+    if bf ~= "none" then fill(bf == "mine" and "HELPFUL|PLAYER" or "HELPFUL", false, small) end
+  end
+  for i = n + 1, #icons do icons[i]:Hide() end
+  f.auraCount = n
+  UF.auraPlace(f)
+end
+-- the icons in a line beside the frame (to its right) or under it, when frames stand side by side
+function UF.auraPlace(f)
+  local below = f.auraOpts.side and f.auraOpts.side() == "below"
+  local prev
+  for i = 1, f.auraCount or 0 do
+    local b = f.auraIcons[i]
+    b:ClearAllPoints()
+    if not prev then
+      if below then b:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -3) else b:SetPoint("TOPLEFT", f, "TOPRIGHT", 4, -2) end
+    elseif below then b:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0)
+    else b:SetPoint("TOPLEFT", prev, "TOPRIGHT", 2, 0) end
+    prev = b
+  end
+end
 
 -- ---------------------------------------------------------------- cast bars
 -- yours on its own (moved in move-frames mode), the target's and the focus's under their frames. Each runs per frame only while
@@ -386,6 +524,9 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     for _, n in ipairs(UF.GAME) do NS.hideGame(n) end
     UF.setCast()
     for _, id in ipairs({"tot", "focus", "pet"}) do UF.setWatch(id) end
+    local show = function() return NS.get("unitframes", "show") end
+    NS.fader.add(UF.frames.player, show)
+    NS.fader.add(UF.frames.pet, show)
     NS.on("PLAYER_TARGET_CHANGED", targetChanged)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
     NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)

@@ -1,5 +1,5 @@
--- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (layout, scale, which modules are on), Look, Unit frames,
--- Party frames, Minimap and info bar, Profiles, Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
+-- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
+-- on), Look, Unit frames, Party frames, Action bars, Minimap and info bar, Profiles (with sharing), Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
 -- The window is built the first time it opens (LeonKit's window), so it costs nothing until then.
 local _, NS = ...
@@ -46,6 +46,11 @@ O.NOTES = {
   ["Info bar"] = "Time, gold, durability and your addons' buttons.",
   ["Profiles"] = "A profile is a whole layout: your settings and where your frames sit.",
   ["Move frames"] = "Drag frames where you want them. Your moves are saved in the profile.",
+  ["Setup"] = "Three questions, and Beautiful UI picks a layout for you. You can change anything afterwards.",
+  ["Buffs and debuffs"] = "Beside each member, or under them when the block runs across.",
+  ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
+  ["Buttons"] = "What each button shows, and when the bars show.",
+  ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
 }
 
 -- ---------------------------------------------------------------- controls from the settings list
@@ -213,9 +218,57 @@ end
 O.defsOf = defsOf
 
 -- ---------------------------------------------------------------- Quick
+-- the setup questions: three answers pick a layout (and, for a healer, put the party block near the middle). They
+-- open by themselves once, on a fresh install, and again with /bui setup. Applying them is one step to undo.
+O.SETUP = {
+  {key = "look", label = "Where do you look in a fight?", choices = {{"middle", "The middle"}, {"corner", "Top left"}}},
+  {key = "room", label = "How much on screen?", choices = {{"roomy", "Roomy"}, {"tight", "Tight"}}},
+  {key = "role", label = "Your role", choices = {{"tank", "Tank"}, {"healer", "Healer"}, {"damage", "Damage"}}},
+}
+O.answers = {look = "middle", room = "roomy", role = "damage"}
+function O.setupLayout(a)
+  if a.room == "tight" then return "compact" end
+  return a.look == "corner" and "classic" or "centred"
+end
+-- where a healer's party block goes: near the middle, under the target, for each layout
+O.HEALER_PARTY = {centred = {"CENTER", "CENTER", 0, -110}, classic = {"CENTER", "CENTER", 0, -90}, compact = {"CENTER", "CENTER", 0, -100}}
+function O.applySetup(a)
+  a = a or O.answers
+  local layout = O.setupLayout(a)
+  NS.undo.begin(L["Setup"])
+  NS.applyPreset(layout)
+  if a.role == "healer" then
+    NS.undo.push({kind = "pos", id = "party", old = NS.profile().pos.party})
+    NS.profile().pos.party = NS.LK.copy(O.HEALER_PARTY[layout])
+    if NS.mover then NS.mover.place("party") end
+  end
+  NS.undo.finish()
+  NS.DB().setupDone = true
+  return layout
+end
 UI.addPage("quick", L["Quick"], function(pf, K)
   local C = K.C
   O.cardsPage(pf, K, {
+    {"Setup", nil, build = function(c, K2, y, w)
+      for _, q in ipairs(O.SETUP) do
+        local lab = K2.label(c, L[q.label]); lab:SetPoint("TOPLEFT", 14, y); y = y - 16
+        local opts = {}
+        for _, o in ipairs(q.choices) do table.insert(opts, {o[1], L[o[2]]}) end
+        local seg = K2.seg(c, opts, function() return O.answers[q.key] end, function(v) O.answers[q.key] = v; O.syncControls() end, 92)
+        seg:SetPoint("TOPLEFT", 14, y)
+        table.insert(O.live, seg)
+        y = y - 32
+      end
+      local go = K2.button(c, L["Set up my layout"], 150, 26, true)
+      go:SetPoint("TOPLEFT", 14, y)
+      go:SetScript("OnClick", function()
+        local layout = O.applySetup()
+        O.setupNote:SetText(string.format(L["Done: the %s layout. Move frames to fine-tune it, or Undo."], L[NS.PRESETS[layout].name]))
+        O.syncAll()
+      end)
+      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 32); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
+      return y - 54
+    end},
     {"Layout", defsOf("quick")},
     {"Modules", nil, build = function(c, K2, y, w)
       O.modRows = {}
@@ -280,6 +333,13 @@ UI.addPage("party", L["Party frames"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Party", defsOf("party", "Party"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"party"}) end},
     {"Health and range", defsOf("party", "Health and range")},
+    {"Buffs and debuffs", defsOf("party", "Buffs and debuffs")},
+  })
+end, function() drawStates() end)
+UI.addPage("actionbars", L["Action bars"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Action bars", defsOf("actionbars", "Action bars"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"actionbars"}) end},
+    {"Buttons", defsOf("actionbars", "Buttons")},
   })
 end, function() drawStates() end)
 UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)
@@ -328,7 +388,36 @@ UI.addPage("profiles", L["Profiles"], function(pf, K)
       b:SetScript("OnClick", function() NS.mover.unlock() end)
       return y - 36
     end},
+    {"Share", nil, build = function(c, K2, y, w)
+      O.shareBox = K2.edit(c, w, nil)
+      O.shareBox.box:SetMaxLetters(0)
+      O.shareBox:SetPoint("TOPLEFT", 14, y)
+      y = y - 32
+      local ex = K2.button(c, L["Copy this profile"], 140, 24, true); ex:SetPoint("TOPLEFT", 14, y)
+      ex:SetScript("OnClick", function() O.export() end)
+      local im = K2.button(c, L["Use a pasted string"], 150, 24); im:SetPoint("TOPLEFT", 162, y)
+      im:SetScript("OnClick", function()
+        local ok, why = PR.import(O.shareBox:GetText())
+        if ok then O.shareBox:SetText("") end
+        O.shareNote:SetText((ok and "" or NS.C.red) .. tostring(why) .. "|r")
+        O.drawProfiles()
+        O.syncAll()
+      end)
+      y = y - 30
+      O.shareNote = K2.text(c, 11, C.mute); O.shareNote:SetPoint("TOPLEFT", 14, y); O.shareNote:SetWidth(w); O.shareNote:SetWordWrap(true)
+      O.shareNote:SetText(L["The string holds your settings and frame places, nothing else."])
+      return y - 34
+    end},
   })
+  -- the profile in use as text in the box, selected for Ctrl+C
+  function O.export()
+    if not O.shareBox then return end
+    O.shareBox:SetText(PR.export())
+    local e = O.shareBox.box
+    if e.SetFocus then e:SetFocus() end
+    if e.HighlightText then e:HighlightText() end
+    O.shareNote:SetText(L["Selected: press Ctrl+C to copy it."])
+  end
   function O.profMsg(ok, why)
     if ok then O.newName:SetText("") end
     O.drawProfiles(why and ((ok and "" or NS.C.red) .. why .. "|r") or nil)

@@ -204,3 +204,60 @@ local LDB = {}
 function LDB:DataObjectIterator() return pairs(ldbObjects) end
 function LDB:RegisterCallback(owner, ev, fn) __ldbCallback = fn end
 LibStub = setmetatable({}, {__call = function(_, name, silent) if name == "LibDataBroker-1.1" then return LDB end end})
+
+-- ---------------------------------------------------------------- 1.2: auras, action bars, Show
+-- auras: party1 (Mira) has a magic debuff (2 stacks, 10 s, 5 left) and two buffs, one of them yours
+__auras = {party1 = {
+  HARMFUL = {{icon = 136071, applications = 2, dispelName = "Magic", duration = 10, expirationTime = 1005, auraInstanceID = 11, mine = false}},
+  HELPFUL = {{icon = 135987, applications = 0, duration = 1800, expirationTime = 2500, auraInstanceID = 12, mine = true},
+    {icon = 135932, applications = 0, duration = 0, expirationTime = 0, auraInstanceID = 13, mine = false}}}}
+C_UnitAuras = {GetAuraDataByIndex = function(u, i, filter)
+  local a = __auras[u]
+  if not a then return nil end
+  local list = filter:find("HARMFUL") and a.HARMFUL or a.HELPFUL
+  local out, n = nil, 0
+  for _, x in ipairs(list or {}) do
+    if not filter:find("PLAYER") or x.mine then
+      if not filter:find("RAID") or x.dispelName == "Magic" then n = n + 1; if n == i then out = x end end
+    end
+  end
+  return out
+end}
+function Obj:SetCooldown(start, dur) rawset(self, "_cd", {start, dur}) end
+function Obj:Clear() rawset(self, "_cd", false) end
+function UnregisterStateDriver(f, state) __drivers[f] = nil end
+__mouseOver = {}
+function MouseIsOver(f) return __mouseOver[f] and true or false end
+function Obj:IsVisible() return self.shown ~= false end
+function UnitAffectingCombat(u) return __combat end
+RANGE_INDICATOR = "●"
+-- the game's action bars, the modern way round: the micro menu and bags in frames of their own
+MicroMenuContainer = CreateFrame("Frame", "MicroMenuContainer", UIParent)
+MainMenuBar = CreateFrame("Frame", "MainMenuBar", UIParent)
+local function gameBar(frameName, prefix, n)
+  local bar = frameName and CreateFrame("Frame", frameName, UIParent) or nil
+  for i = 1, n do
+    local b = CreateFrame("CheckButton", prefix .. i, bar or MainMenuBar)
+    b:SetSize(45, 45)
+    b:SetPoint("LEFT", bar or MainMenuBar, "LEFT", (i - 1) * 50, 0)
+    b.icon = b:CreateTexture()
+    b.HotKey = b:CreateFontString(); b.HotKey:SetText(i == 1 and "SHIFT-1" or (i == 2 and "Mouse Button 4" or "●"))
+    b.Count = b:CreateFontString()
+    b.Name = b:CreateFontString(); b.Name:SetText("Mount")
+    b.NormalTexture = b:CreateTexture()
+    b.SlotBackground = b:CreateTexture()
+    function b:GetNormalTexture() return self.NormalTexture end
+  end
+  return bar
+end
+gameBar(nil, "ActionButton", 12)
+gameBar("MultiBarBottomLeft", "MultiBarBottomLeftButton", 12)
+gameBar("MultiBarBottomRight", "MultiBarBottomRightButton", 12)
+gameBar("MultiBarRight", "MultiBarRightButton", 12)
+gameBar("MultiBarLeft", "MultiBarLeftButton", 12)
+gameBar("StanceBar", "StanceButton", 10)
+gameBar("PetActionBar", "PetActionButton", 10)
+-- the modern client lays a bar's buttons out again after its own layout changes
+function MultiBarBottomLeft:UpdateGridLayout()
+  for i = 1, 12 do local b = _G["MultiBarBottomLeftButton" .. i]; b:ClearAllPoints(); b:SetPoint("LEFT", self, "LEFT", (i - 1) * 50, 0) end
+end
