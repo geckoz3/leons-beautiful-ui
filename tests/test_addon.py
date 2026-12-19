@@ -833,6 +833,11 @@ w.scripts.OnDragStart(w); local blocked = not B.dragging; w.lock.scripts.OnClick
 __combat = true; w.scripts.OnDragStart(w); local fight = not B.dragging; __combat = false
 return moving, saved, locked, blocked, B.locked(), fight""", ns20)
 check("the bag window drags to a new place (saved) while unlocked; the padlock stops it; never in a fight", r == (True, True, True, True, False, True), r)
+r = lua(L20, """local B = NS.bags; local w = B.win.bags; B.draw(w); local bigW = w:GetWidth(); local b = B.btns[0][1]
+w.smallBtn.scripts.OnClick(w.smallBtn); local sw, side, size, label = w:GetWidth(), w.side:IsShown(), b:GetWidth(), w.smallBtn:GetText()
+w.smallBtn.scripts.OnClick(w.smallBtn); return sw < bigW, side, size, label, w.side:IsShown(), b:GetWidth(), NS.DB().bagSmall""", ns20)
+check("Small shrinks the window: smaller slots, no sidebar, the button says Full; Full brings it all back",
+      r == (True, False, 28, "Full", True, 37, None), r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}

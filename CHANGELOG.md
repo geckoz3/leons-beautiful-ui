@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.23.0 (2026-12-19)
+
+- **Bags, Small**: a new button in the bag and bank windows' header shrinks both windows: smaller slots, closer
+  together, and no sidebar. Click it again (it says Full) for the full window. Remembered for your account. Reload UI
+  is enough.
+
 ## 1.22.0 (2026-12-19)
 
 - **Bags, moving**: drag the bag window to move it, any time out of a fight; the bank window follows it. A padlock in
