@@ -235,6 +235,7 @@ function R.makeTools()
   end)
   f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
+    if self.SetUserPlaced then pcall(self.SetUserPlaced, self, false) end
     local x, y = NS.mover.centreOf(self)
     NS.mover.save("raidtools", x, y, true)
     if self.panel:IsShown() then R.toggle(true) end
