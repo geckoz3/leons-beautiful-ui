@@ -149,7 +149,7 @@ function MM.apply()
     MM.gatherBtn:ClearAllPoints()
     MM.gatherBtn:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", round and 6 or 8, round and 6 or 8)
     MM.buiBtn:ClearAllPoints()
-    if NS.get("minimap", "collect") then MM.buiBtn:SetPoint("LEFT", MM.gatherBtn, "RIGHT", 4, 0)
+    if NS.get("minimap", "collect") and not MM.compartment() then MM.buiBtn:SetPoint("LEFT", MM.gatherBtn, "RIGHT", 4, 0)
     else MM.buiBtn:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", round and 6 or 8, round and 6 or 8) end
     for _, k in ipairs(MM.KEEP) do
       local o = find(k[1])
@@ -161,10 +161,20 @@ function MM.apply()
         if o.SetFrameLevel then o:SetFrameLevel((h:GetFrameLevel() or 1) + 8) end
       end
     end
+    -- (1.40.5) the game's addon menu (the counter button) beside the calendar, inside the map
+    local ac, cal = MM.compartment(), find("GameTimeFrame")
+    if ac and ac.SetPoint then
+      keep(ac, "keep:AddonCompartmentFrame")
+      ac:SetParent(h)
+      ac:ClearAllPoints()
+      if type(cal) == "table" and cal.GetParent and cal:GetParent() == h then ac:SetPoint("RIGHT", cal, "LEFT", -4, 0)
+      else ac:SetPoint("BOTTOMRIGHT", h, "BOTTOMRIGHT", -4, 4) end
+      if ac.SetFrameLevel then ac:SetFrameLevel((h:GetFrameLevel() or 1) + 8) end
+    end
     if NS.infobar and NS.infobar.place then NS.infobar.place() end
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
-  MM.gatherBtn:SetShown(NS.get("minimap", "collect") and true or false)
+  MM.gatherBtn:SetShown(NS.get("minimap", "collect") and not MM.compartment() and true or false)
   MM.zone()
 end
 function MM.hideDecor()
@@ -246,6 +256,12 @@ function MM.wheel()
 end
 
 -- ---------------------------------------------------------------- gathering other addons' buttons
+-- (1.40.5) the game's own addon menu (a counter button that lists every addon). Where it exists, the gathered buttons
+-- stay hidden and our "+" button is left out: the addons are in that menu.
+function MM.compartment()
+  local ac = rawget(_G, "AddonCompartmentFrame")
+  return type(ac) == "table" and ac.SetPoint and ac or nil
+end
 MM.gathered, MM.gset = {}, {}
 local function isAddonButton(c)
   if type(c) ~= "table" or not c.GetName or c == MM.gatherBtn then return false end
