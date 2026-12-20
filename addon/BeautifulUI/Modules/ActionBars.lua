@@ -19,14 +19,14 @@ AB.GAP = 4
 AB.SMALL = 0.8 -- the stance and pet buttons, against the others
 -- {id, label, the game's button names (prefix .. 1 to n), the game's frames that held them}
 AB.DEF = {
-  {id = "bar1", label = "Main bar", prefix = "ActionButton", n = 12, game = {"MainActionBar", "MainMenuBar"}},
-  {id = "bar2", label = "Bottom left bar", prefix = "MultiBarBottomLeftButton", n = 12, game = {"MultiBarBottomLeft"}},
-  {id = "bar3", label = "Bottom right bar", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
-  {id = "bar4", label = "Right bar", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
-  {id = "bar5", label = "Second right bar", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
-  {id = "bar6", label = "Extra bar 1", prefix = "MultiBar5Button", n = 12, game = {"MultiBar5"}, extra = true},
-  {id = "bar7", label = "Extra bar 2", prefix = "MultiBar6Button", n = 12, game = {"MultiBar6"}, extra = true},
-  {id = "bar8", label = "Extra bar 3", prefix = "MultiBar7Button", n = 12, game = {"MultiBar7"}, extra = true},
+  {id = "bar1", label = "Action bar 1", prefix = "ActionButton", n = 12, game = {"MainActionBar", "MainMenuBar"}},
+  {id = "bar2", label = "Action bar 2", prefix = "MultiBarBottomLeftButton", n = 12, game = {"MultiBarBottomLeft"}},
+  {id = "bar3", label = "Action bar 3", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
+  {id = "bar4", label = "Action bar 4", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
+  {id = "bar5", label = "Action bar 5", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
+  {id = "bar6", label = "Action bar 6", prefix = "MultiBar5Button", n = 12, game = {"MultiBar5"}, extra = true},
+  {id = "bar7", label = "Action bar 7", prefix = "MultiBar6Button", n = 12, game = {"MultiBar6"}, extra = true},
+  {id = "bar8", label = "Action bar 8", prefix = "MultiBar7Button", n = 12, game = {"MultiBar7"}, extra = true},
   {id = "stancebar", label = "Stance bar", prefix = "StanceButton", n = 10, game = {"StanceBar", "StanceBarFrame"}, small = true},
   {id = "petbar", label = "Pet bar", prefix = "PetActionButton", n = 10, game = {"PetActionBar", "PetActionBarFrame"}, small = true,
     driver = "[pet] show; hide"},

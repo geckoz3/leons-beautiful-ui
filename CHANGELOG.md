@@ -3,6 +3,22 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.42.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Action bars:** the bars are now named like the game's own, Action bar 1 to 8 (they were Main bar, Bottom left
+  bar, Right bar, Extra bar 1 and so on). The stance and pet bars keep their names.
+- **Each bar:** a row of tabs (1 to 8, then Stance bar and Pet bar) replaces the dropdown, and the bar you're on is
+  named under them, so it's clear which bar the settings change.
+- **Move frames:** clicking a bar's box now shows that bar's settings only (shown or not, button size, buttons, rows,
+  columns) and its pin controls, not every action bar setting mixed in.
+- **Fixed:** in Move frames, a bar's picture stayed one long row whatever its rows and columns, so the icons looked
+  like they never moved. It now draws the bar in its real shape.
+- **Fixed:** dragging the Buttons, Rows or Columns slider made the screen flicker: every step rebuilt the bars and
+  pulled the slider back under the mouse. The bar now changes when you let go (or after a short pause), and the
+  slider stays where you drag it.
+
 ## 1.41.0 (2026-12-20)
 
 Reload UI is enough.
