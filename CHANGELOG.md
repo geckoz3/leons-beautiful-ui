@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.36.2 (2026-12-20)
+
+More fixes from the design critique (items 5 and 7). Reload UI is enough.
+
+- **Action bars:** an empty slot is now only a faint outline instead of a dark square that looked like a broken
+  button. Every slot comes back to full while you drag a spell or an item, so you can see where to drop it.
+- **Fixed:** chat tab names could stay faint. With Tabs always shown, the names now stay at full strength even when
+  the game fades the words apart from the tab, the other tabs are a lighter grey, and the names have a shadow.
+  (`CH.tabLook` and a post-hook on the tab text's `SetAlpha` in Chat.lua.)
+
 ## 1.36.1 (2026-12-20)
 
 Fixes from the design critique of your screenshot (items 2 to 4). Reload UI is enough.

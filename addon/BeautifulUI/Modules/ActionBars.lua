@@ -194,7 +194,20 @@ function AB.tintAll()
     if type(a) ~= "number" and b.GetAttribute then a = tonumber(NS.V(b.GetAttribute, b, "action")) end
     local k = icon and AB.tintOf(a)
     if k then local c = AB.TINT[k]; icon:SetVertexColor(c[1], c[2], c[3]) end
+    -- (1.36.2) an empty slot is only a faint outline, so it doesn't look like a broken button; it comes back to full
+    -- while you drag a spell or an item, so you can see where to drop it
+    local back = rawget(b, "buiBack")
+    if back and type(a) == "number" then
+      local has = HasAction and NS.V(HasAction, a)
+      local want = (has or AB.dragging()) and 1 or AB.EMPTY
+      if back:GetAlpha() ~= want then back:SetAlpha(want) end
+    end
   end
+end
+AB.EMPTY = 0.25
+function AB.dragging()
+  local ci = rawget(_G, "GetCursorInfo")
+  return ci and NS.V(ci) ~= nil or false
 end
 -- the keybind text, shortened (the game writes it; we shorten what it wrote)
 function AB.short(t)
