@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.53.0 (2026-12-20)
+- **Player and focus frames** now show buffs and debuffs in separate rows like your target. Hover over an icon for details.
+
 ## 1.52.1 (2026-12-20)
 - **Fixed:** In combat now waits for a fight even with a target selected. Mouse over can reveal fully faded action bars.
 

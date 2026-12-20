@@ -331,8 +331,8 @@ function UF.make(unit, id, label, o)
   if o.noPower then f.showPower = function() return false end end
   if o.small then f.hmode = function() return NS.get("unitframes", "healthText") == "none" and "none" or "percent" end end
   NS.scaleFrame(f)
-  if unit == "target" then
-    UF.auras(f, {max = 0})
+  if unit == "player" or unit == "target" or unit == "focus" then
+    UF.auras(f, {max = 0, grid = true})
     f.auraRow.pool = f.auraIcons
   end
   UF.frames[id] = f
@@ -486,6 +486,7 @@ end
 function UF.update(f)
   local unit = f.unit
   if not NS.V(UnitExists, unit) then
+    if f.auraRow then UF.auraUpdate(f) end
     if UF.pulsing[f] then UF.pulsing[f] = nil; f.alertKind = false; NS.skin.glowOn(f.glow, nil); UF.pulseTick() end
     return
   end
@@ -719,7 +720,22 @@ function UF.showAura(b, a, harm, filter, size)
   if not cdShown and b.cd.Clear then b.cd:Clear() end
   b:Show()
 end
--- Target and shared group inspection grid. Pool only as many icons as actually seen.
+-- Leave a nearby stance bar or focus frame clear, even at a different scale.
+local function auraGap(f, height)
+  local bar = NS.bars and NS.bars.bars and NS.bars.bars.stancebar
+  local other = f.unit == "player" and bar and bar.holder or (f.unit == "target" and UF.frames.focus)
+  if not other or not other:IsVisible() then return 4 end
+  local x,y,w,h = NS.V(f.GetRect,f)
+  local ox,oy,ow,oh = NS.V(other.GetRect,other)
+  if not (x and y and w and h and ox and oy and ow and oh) then return 4 end
+  local ratio = other:GetEffectiveScale() / f:GetEffectiveScale()
+  local bottom, top = oy*ratio, (oy+oh)*ratio
+  if ox*ratio < x+w and (ox+ow)*ratio > x and top > y+h and bottom < y+h+height+4 then
+    return top-y-h+4
+  end
+  return 4
+end
+-- Unit frames and the shared group inspection grid pool only icons actually seen.
 function UF.grid(f, row, inspect)
   local icons, n, lines = row.pool, 0, 0
   local width = inspect and 260 or f.dims()
@@ -751,15 +767,17 @@ function UF.grid(f, row, inspect)
   row:SetSize(cols*24, math.max(1, lines*24))
   row:ClearAllPoints()
   local top = f.GetTop and NS.V(f.GetTop, f)
-  if top and top + lines*24 + 6 > (UIParent:GetHeight() or 1080) then
+  local gap = inspect and 4 or auraGap(f, lines*24)
+  local screen = (UIParent:GetHeight() or 1080) * UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+  if top and top + lines*24 + gap > screen then
     row:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, inspect and -4 or -28)
   else
-    row:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 4)
+    row:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, gap)
   end
   row:SetShown(n > 0)
 end
 function UF.inspect(f)
-  if not f.auraRow or f.unit == "target" then return end
+  if not f.auraRow or f.auraOpts.grid then return end
   if not UF.detail then
     local row = CreateFrame("Frame", nil, UIParent)
     row.pool = {}
@@ -777,7 +795,7 @@ end
 function UF.auraUpdate(f)
   local o, icons = f.auraOpts, f.auraIcons
   if not (o and icons) then return end
-  if f.unit == "target" then
+  if o.grid then
     UF.grid(f, f.auraRow, false)
     f.auraCount = f.auraRow.total
     return

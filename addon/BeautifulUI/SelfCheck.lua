@@ -187,9 +187,14 @@ add("party", "Party frames", function()
     #found > 0 and table.concat(found, ", ") or "none", #hid > 0 and table.concat(hid, ", ") or "none",
     RegisterStateDriver and "yes" or "no", range, tostring(P.driver))
 end)
-add("auras", "Target, party and raid buffs and debuffs", function()
+add("auras", "Player, target, focus, party and raid buffs and debuffs", function()
   need(NS.uf and (NS.uf.on or NS.party.on or NS.raid.on), "unit frames are off")
-  if NS.uf.on and not (NS.uf.frames.target and NS.uf.frames.target.auraRow) then return "fail", "missing target aura grid" end
+  if NS.uf.on then
+    for _, id in ipairs({"player","target","focus"}) do
+      local f = NS.uf.frames[id]
+      if not (f and f.auraRow and f.auraOpts.grid) then return "fail", "missing aura grid on " .. id end
+    end
+  end
   local modern = NS.api("UnitAuras", "GetAuraDataByIndex") and "yes" or "no"
   local old = NS.LK.fn("UnitAura") and "yes" or "no"
   if modern == "no" and old == "no" then return "fail", "no aura call in this client: frames show no buffs or debuffs" end
