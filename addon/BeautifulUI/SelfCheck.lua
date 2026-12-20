@@ -395,8 +395,10 @@ add("reminders", "Buff reminders", function()
   end
   local names = {}
   for _, m in ipairs(R.shown) do table.insert(names, m[1]) end
-  return "pass", string.format("class: %s; buffs known for reminders: %s; missing now: %s; spell names by: %s; known spells by: %s; weapon enchant call: %s",
-    tostring(token), #known > 0 and table.concat(known, ", ") or "none", #names > 0 and table.concat(names, ", ") or "nothing",
+  local on = {}
+  for n in pairs((R.buffs())) do if #on < 12 then table.insert(on, n) end end
+  return "pass", string.format("class: %s; stance on: %s; buffs on you: %s; buffs known for reminders: %s; missing now: %s; spell names by: %s; known spells by: %s; weapon enchant call: %s",
+    tostring(token), R.formOn and (R.formOn() and "yes" or "no") or "?", #on > 0 and table.concat(on, ", ") or "none", #known > 0 and table.concat(known, ", ") or "none", #names > 0 and table.concat(names, ", ") or "nothing",
     NS.api("Spell", "GetSpellName") and "C_Spell" or (rawget(_G, "GetSpellInfo") and "GetSpellInfo" or "none"),
     rawget(_G, "IsPlayerSpell") and "IsPlayerSpell" or (rawget(_G, "IsSpellKnown") and "IsSpellKnown" or "none"), rawget(_G, "GetWeaponEnchantInfo") and "yes" or "no")
 end)

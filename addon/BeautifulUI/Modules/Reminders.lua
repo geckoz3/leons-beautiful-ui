@@ -16,7 +16,9 @@ R.MAX = 4
 -- each class's own buffs: {label, spell ids (any one known and on you fills it)}
 R.CLASS = {
   PALADIN = {
-    {L["An aura"], {465, 7294, 19746, 19876, 19888, 19891, 20218}},
+    -- every rank (matched by id too), and form: a paladin aura is a stance, so any active stance fills it (1.40.3)
+    {L["An aura"], {465, 7294, 19746, 19876, 19888, 19891, 20218, 10290, 643, 10291, 1032, 10292, 10293, 10298, 10299,
+      10300, 10301, 19895, 19896, 19897, 19898, 19899, 19900, 32223}, form = true},
     {L["A blessing"], {19740, 19742, 20217, 19977, 1038, 20911, 25782, 25894, 25898, 25890, 25895, 25899}},
   },
   PRIEST = {{L["Fortitude"], {1243, 21562}}, {L["Inner Fire"], {588}}},
@@ -48,23 +50,36 @@ function R.knows(id)
   local f = rawget(_G, "IsPlayerSpell") or rawget(_G, "IsSpellKnown")
   return f and NS.V(f, id) and true or false
 end
--- the names of the buffs on you now (a name the game hides is left out)
+-- the names (and spell ids) of the buffs on you now (a name the game hides is left out)
 function R.buffs()
-  local out = {}
+  local out, ids = {}, {}
   local get = NS.api("UnitAuras", "GetAuraDataByIndex")
   for i = 1, 40 do
     local name
     if get then
       local a = NS.raw(get, "player", i, "HELPFUL")
       if type(a) ~= "table" then break end
-      pcall(function() name = a.name end)
+      pcall(function() name = a.name; local id = a.spellId; if type(id) == "number" then ids[id] = true end end)
     else
       name = NS.raw(rawget(_G, "UnitAura") or rawget(_G, "UnitBuff"), "player", i, "HELPFUL")
       if name == nil then break end
     end
     if type(name) == "string" and not NS.issecret(name) then out[name] = true end
   end
-  return out
+  return out, ids
+end
+-- a stance on now (a paladin's aura sits on the stance bar)
+function R.formOn()
+  local n = NS.V(rawget(_G, "GetNumShapeshiftForms"))
+  local info = rawget(_G, "GetShapeshiftFormInfo")
+  if type(n) == "number" and info then
+    for i = 1, n do
+      local _, active = NS.V(info, i)
+      if active then return true end
+    end
+  end
+  local f = NS.V(rawget(_G, "GetShapeshiftForm"))
+  return type(f) == "number" and f > 0
 end
 -- When: always, in a group, or in dungeons and raids
 function R.wanted()
@@ -83,11 +98,12 @@ end
 function R.missing()
   local out = {}
   local _, token = NS.V(UnitClass, "player")
-  local have = R.buffs()
+  local have, haveId = R.buffs()
   if NS.get("reminders", "class") then
     for _, g in ipairs(R.CLASS[token or ""] or {}) do
       local known, icon, on = false, nil, false
       for _, id in ipairs(g[2]) do
+        if haveId[id] then on = true end
         if R.knows(id) then
           known = true
           icon = icon or R.spellIcon(id)
@@ -95,6 +111,7 @@ function R.missing()
           if n and have[n] then on = true end
         end
       end
+      if known and not on and g.form and R.formOn() then on = true end
       if known and not on then table.insert(out, {g[1], icon}) end
     end
   end

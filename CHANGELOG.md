@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.40.3 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** the "An aura" buff reminder stayed on screen with a paladin aura up. The reminder only looked for the
+  aura's buff by name, which can miss on Forever. It now also counts the aura as on when it's lit on your stance bar
+  (`R.formOn`) or when a buff on you has the spell id of any aura rank. The self-check now lists the buffs on you and
+  whether a stance is on, in case it still shows.
+
 ## 1.40.2 (2026-12-20)
 
 Beautiful UI's plates for your group in dungeons and raids too, with one name each. Reload UI is enough.
