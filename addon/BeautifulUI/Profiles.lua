@@ -227,6 +227,13 @@ function PR.fits(d, v)
     end
     return true
   end
+  if d.kind == "scales" then
+    if type(v) ~= "table" then return false end
+    for k, s in pairs(v) do
+      if type(k) ~= "string" or #k > 20 or type(s) ~= "number" or s < 0.5 or s > 2 then return false end
+    end
+    return true
+  end
   if d.kind == "flags" then return type(v) == "number" and v >= 0 and v < 256 and v == math.floor(v) end
   if d.kind == "picture" then
     if type(v) ~= "table" then return false end

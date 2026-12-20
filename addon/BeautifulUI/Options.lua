@@ -253,12 +253,30 @@ function O.control(parent, K, d, x, y, w)
     show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
     tipOn(show, L["Show this bar"], L["On or off for this bar. Out of the box bars 1 and 2 show, the side bars 4 and 5, bars 6 to 8 when the game had them on, and the stance and pet bars."])
     table.insert(c.parts, show)
-    local sz = K.seg(c, {{"same", L["Match"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
-      function() return own()[4] or "same" end, function(v) local n, cols = nc(); put(n, cols, nil, v) end,
-      math.min(72, math.floor((w - 18) / 4)))
-    sz:SetPoint("TOPLEFT", 0, top - 28)
-    tipOn(sz, L["Button size"], L["Match uses the Button size from the Action bars card; Small, Medium or Large gives this bar its own."])
-    table.insert(c.parts, sz)
+    -- (1.47.0) the bar's scale, in place of its Small/Medium/Large; from a bar's own box the card's Scale slider does it
+    local sz = false
+    if d.pick then top = top + 28
+    else
+      local wait
+      local function apply() if wait then local v = wait; wait = nil; NS.mover.scaleSet(c.pick, v / 100) end end
+      local sl = K.text(c, 12, K.C.text); sl:SetPoint("TOPLEFT", 0, top - 36); sl:SetText(L["Scale"])
+      sz = K.slider(c, math.max(120, math.min(w, 300) - 80), 50, 200, 5, function() return math.floor(NS.ownScale(c.pick) * 100 + 0.5) end,
+        function(v)
+          local first = wait == nil
+          wait = v
+          if first then NS.LK.later(0.3, function() if not sz.held then apply() end end) end
+        end, function(v) return v .. "%" end)
+      sz:SetPoint("TOPLEFT", 80, top - 34)
+      sz.held = false
+      if sz.slider and sz.slider.HookScript then
+        sz.slider:HookScript("OnMouseDown", function() sz.held = true end)
+        sz.slider:HookScript("OnMouseUp", function() sz.held = false; apply(); sz:Sync() end)
+      end
+      local sync = sz.Sync
+      function sz:Sync() if self.held or wait ~= nil then return end; sync(self) end
+      tipOn(sz, L["Scale"], L["This bar's own size, on top of the Action bars card's Button size. 100% is as the layout has it."])
+      table.insert(c.parts, sz)
+    end
     local rows = {
       {"Buttons", function() local n = shape(); return n end, function(v) local _, cols = shape(); put(v, cols) end},
       {"Rows", function() local _, _, r = shape(); return r end, function(v) local n = shape(); put(n, math.ceil(n / v)) end},

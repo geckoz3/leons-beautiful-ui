@@ -16,6 +16,9 @@ function MV.add(frame, id, label, mod, opts)
   local e = {frame = frame, id = id, label = label, mod = mod, opts = opts or {}}
   table.insert(MV.list, e)
   MV.byId[id] = e
+  -- (1.47.0) the frame's own scale goes with its id
+  NS.scaleId[frame] = id
+  if NS.ownScale(id) ~= 1 then NS.LK.safe(nil, function() frame:SetScale(NS.scaleOf(frame)) end) end
   MV.place(id)
   if MV.on then MV.makeBox(e) end
   return e
@@ -849,18 +852,25 @@ function MV.select(e)
   card.body = body
   local y = K.heading(body, e.label, L["Its settings; Reset position puts it back where the layout has it."], 272)
   local defs = {}
-  -- (1.41.1) an action bar's card holds that bar's own settings only; the settings every bar shares stay in the
-  -- settings window
+  -- (1.47.0) a frame's card holds that frame's own settings only: its scale, an action bar's shape, its pin. The
+  -- settings its whole part shares are one click away (All settings)
+  y = MV.scaleControl(body, K, e, y)
   local bar = e.mod == "actionbars" and NS.bars and NS.bars.byId and NS.bars.byId[e.id]
-  for _, d in ipairs(NS.SETTINGS) do
-    if bar then
+  if bar then
+    for _, d in ipairs(NS.SETTINGS) do
       if d.mod == "actionbars" and d.kind == "shapes" then table.insert(defs, setmetatable({pick = e.id}, {__index = d})) end
-    elseif d.mod == e.mod and d.card and not d.more and d.kind ~= "theme" and d.kind ~= "picture" and d.kind ~= "shapes" then table.insert(defs, d) end
+    end
   end
   y = NS.options and NS.options.controls(body, K, defs, 14, y, 272) or y
   y = MV.pinControls(body, K, e, y)
   local rp = K.button(body, L["Reset position"], 130, 24); rp:SetPoint("TOPLEFT", 14, y - 6)
   rp:SetScript("OnClick", function() MV.reset(e.id) end)
+  local page = MV.PAGE[e.mod]
+  if page and NS.ui and NS.ui.open then
+    local al = K.button(body, L["All settings"], 130, 24); al:SetPoint("LEFT", rp, "RIGHT", 8, 0)
+    al:SetScript("OnClick", function() NS.ui.open(page) end)
+    card.all = al
+  end
   card:SetHeight(-y + 44)
   card:ClearAllPoints()
   local b = e.box
@@ -870,6 +880,39 @@ function MV.select(e)
   return card
 end
 
+-- (1.47.0) the settings page of each part, for All settings on a frame's card
+MV.PAGE = {unitframes = "unitframes", party = "party", raid = "party", actionbars = "actionbars", minimap = "minimap",
+  infobar = "minimap", tooltips = "tooltips", chat = "tooltips", nameplates = "nameplates", questtracker = "skins",
+  skins = "skins", bags = "bags", reminders = "reminders"}
+-- (1.47.0) a frame's own scale: a slider from 50% to 200%, on top of Quick > Scale. It applies when you let go (or after
+-- a short pause), so the frame doesn't jump under the mouse; the box follows.
+function MV.scaleSet(id, v)
+  local all = NS.LK.copy(NS.get("mover", "frames") or {})
+  v = math.max(NS.SCALE_LO, math.min(NS.SCALE_HI, v))
+  if math.abs(v - 1) < 0.001 then all[id] = nil else all[id] = v end
+  NS.set("mover", "frames", next(all) and all or nil)
+end
+function MV.scaleControl(body, K, e, y)
+  local lab = K.label(body, L["Scale"]); lab:SetPoint("TOPLEFT", 14, y - 4)
+  local wait, sl
+  local function apply() if wait then local v = wait; wait = nil; MV.scaleSet(e.id, v / 100) end end
+  sl = K.slider(body, 182, 50, 200, 5, function() return math.floor(NS.ownScale(e.id) * 100 + 0.5) end, function(v)
+    local first = wait == nil
+    wait = v
+    if first then NS.LK.later(0.3, function() if not sl.held then apply() end end) end
+  end, function(v) return v .. "%" end)
+  sl:SetPoint("TOPLEFT", 90, y - 2)
+  sl.held = false
+  local inner = sl.slider
+  if inner and inner.HookScript then
+    inner:HookScript("OnMouseDown", function() sl.held = true end)
+    inner:HookScript("OnMouseUp", function() sl.held = false; apply(); sl:Sync() end)
+  end
+  local O_tip = NS.options and NS.options.tipOn
+  if O_tip then O_tip(sl, L["Scale"], L["This frame's own size, on top of Quick > Scale. 100% is as the layout has it."]) end
+  MV.card.scale = sl
+  return y - 32
+end
 -- (1.34) the pin controls on a frame's card: Pin to (another frame or None), Side, Match width or height, and the gap
 function MV.pinControls(body, K, e, y)
   local C = K.C

@@ -251,14 +251,29 @@ end
 -- ---------------------------------------------------------------- scale
 -- Quick > Scale: every frame Beautiful UI draws, not the game's own UI scale
 NS.scaled = {}
+-- (1.47.0) a frame's own scale (its box in move-frames mode), on top of Quick > Scale; frames know their id from
+-- NS.mover.add (NS.scaleId)
+NS.scaleId = NS.scaleId or {}
+NS.SCALE_LO, NS.SCALE_HI = 0.5, 2
+function NS.ownScale(id)
+  local t = id and NS.get("mover", "frames")
+  local v = type(t) == "table" and tonumber(t[id]) or 1
+  return math.max(NS.SCALE_LO, math.min(NS.SCALE_HI, v))
+end
+function NS.scaleOf(f) return (NS.get("quick", "scale") or 1) * NS.ownScale(NS.scaleId[f]) end
 function NS.scaleFrame(f)
   table.insert(NS.scaled, f)
-  LK.safe(nil, function() f:SetScale(NS.get("quick", "scale") or 1) end)
+  LK.safe(nil, function() f:SetScale(NS.scaleOf(f)) end)
 end
+NS.on("BUI_SET", function(mod, key)
+  if mod == "mover" and key == "frames" then
+    NS.applyScale()
+    if NS.bars and NS.bars.on then NS.bars.layoutAll() end
+  end
+end)
 function NS.applyScale()
   LK.safe("scale", function()
-    local s = NS.get("quick", "scale") or 1
-    for _, f in ipairs(NS.scaled) do f:SetScale(s) end
+    for _, f in ipairs(NS.scaled) do f:SetScale(NS.scaleOf(f)) end
     if NS.mover then NS.mover.placeAll() end
   end)
 end
