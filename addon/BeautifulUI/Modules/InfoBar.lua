@@ -154,10 +154,22 @@ function IB.layout()
   local order = {"clock", "gold", "dura"}
   if NS.get("infobar", "speed") then table.insert(order, "speed") end
   IB.cells.speed:SetShown(NS.get("infobar", "speed") and true or false)
+  -- Reserve both margins and the gaps before sizing the hover buttons.
+  local available = (f:GetWidth() or IB.TOP_W) - 12 - 2 * (#order - 1)
+  local total = 0
+  for _, k in ipairs(order) do
+    local c = IB.cells[k]
+    c.t:SetScale(1)
+    c.labelWidth = math.max(18, c.t:GetStringWidth() or 40)
+    total = total + c.labelWidth
+  end
+  local pad = math.max(4, math.min(12, (available - total) / #order))
+  local scale = math.min(1, math.max(1, available - pad * #order) / total)
   local x = 6
   for _, k in ipairs(order) do
     local c = IB.cells[k]
-    local w = math.max(30, (c.t:GetStringWidth() or 40) + 12)
+    local w = c.labelWidth * scale + pad
+    c.t:SetScale(scale)
     c:SetWidth(w)
     c:ClearAllPoints(); c:SetPoint("LEFT", f, "LEFT", x, 0)
     x = x + w + 2
