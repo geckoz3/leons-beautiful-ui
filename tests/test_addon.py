@@ -472,6 +472,26 @@ check("square edges and another theme build every page", r == (True, "warlock", 
 # ---------------------------------------------------------------- 15. 1.2: party buffs and debuffs
 L5, ns5 = boot(saved="{schema = 1}")
 lua(L5, "NS.party.frames.party1:Show(); NS.party.frames.party2:Show()", ns5)  # the game's unit watch shows them in a group
+r = lua(L5, """local F = NS.uf.frames
+local old, focus = __units.target, __units.focus
+__units.target, __units.focus = __units.player, __units.player
+local bar = NS.bars.bars.stancebar.holder
+local rect, shown = bar.GetRect, bar.IsVisible
+bar.IsVisible = function() return true end
+bar.GetRect = function() return 100,160,180,30 end
+F.player.GetRect = function() return 100,100,200,58 end
+for _, id in ipairs({"player","target","focus"}) do
+  __auras[id] = __auras.party1
+  __fire("UNIT_AURA",id)
+end
+local a,b,c = F.player.auraCount,F.target.auraCount,F.focus.auraCount
+local gap = F.player.auraRow.points[1][5]
+bar.GetRect,bar.IsVisible,F.player.GetRect = rect,shown,nil
+__auras.player,__auras.target,__auras.focus = nil,nil,nil
+__units.target,__units.focus = old,focus
+__fire("UNIT_AURA","player")
+return a,b,c,gap,F.player.auraRow:IsShown()""",ns5)
+check("Self-target, player and focus grids update independently and clear the stance bar",r == (3,3,3,36,False),r)
 r = lua(L5, """local t = NS.uf.frames.target
 __units.target = __units.party1
 local a = {HARMFUL = {}, HELPFUL = {}}
