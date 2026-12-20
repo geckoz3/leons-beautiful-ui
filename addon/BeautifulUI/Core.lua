@@ -207,7 +207,21 @@ function NS.hideGame(name)
   if type(f) ~= "table" or not f.SetParent or NS.taken[name] then return false end
   NS.taken[name] = {parent = f.GetParent and f:GetParent() or UIParent}
   LK.safe("hide " .. name, function() f:SetParent(NS.hidden) end)
+  NS.keepHidden(name, f)
   return true
+end
+-- the game can move a frame we hid back on screen (its layout code, like the right-side container the quest tracker
+-- lives in, sets the parent again on zoning or a layout change): while it's ours, it goes straight back (out of combat)
+NS.rehid = {}
+function NS.keepHidden(name, f)
+  if rawget(f, "buiHideHook") or type(f.SetParent) ~= "function" then return end
+  rawset(f, "buiHideHook", true)
+  hooksecurefunc(f, "SetParent", function(self, p)
+    if NS.taken[name] and p ~= NS.hidden then
+      NS.rehid[name] = (NS.rehid[name] or 0) + 1
+      LK.safe("hide " .. name, function() if NS.taken[name] then self:SetParent(NS.hidden) end end)
+    end
+  end)
 end
 function NS.giveBack(name)
   local t = NS.taken[name]
