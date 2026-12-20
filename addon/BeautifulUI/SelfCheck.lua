@@ -347,6 +347,16 @@ add("skins", "Game windows", function()
   end
   -- (1.42) Forever's character window: which of its parts were found and dressed
   local cd = S.done.CharacterFrame
+  if cd and cd.modeTabs and NS.get("skins", "character") and not NS.LK.inCombat() then
+    for _, tab in ipairs(cd.modeTabs) do
+      if tab:IsVisible() then
+        local point, parent, edge = tab:GetPoint(1)
+        if point ~= "TOPLEFT" or parent ~= CharacterFrame or edge ~= "BOTTOMLEFT" then
+          return "warn", "a character tab moved away from the bottom edge"
+        end
+      end
+    end
+  end
   if cd and cd.parts then table.insert(parts, "character parts: " .. (#cd.parts > 0 and table.concat(cd.parts, ", ") or "none")) end
   -- (1.41) the theme's picture behind the windows: how many have one, and how many show it now
   local SK, nb, shown = NS.skin, 0, 0
