@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.37.3 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** a second copy of your map coordinates showed through the info strip under the minimap, behind the time,
+  gold and durability. Beautiful UI already shows your coordinates under the zone name at the top of the map; the
+  game's own copy now stays hidden even when it sits on an unnamed frame inside the minimap. (`MM.hideGameCoords` in
+  Minimap.lua looked only at frames whose name starts with Minimap.)
+
 ## 1.37.2 (2026-12-20)
 
 Raid frames you can read. Reload UI is enough.
