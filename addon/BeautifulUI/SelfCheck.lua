@@ -401,7 +401,7 @@ add("bags", "Bags", function()
     NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total,
     tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", #(B.win.bags and B.win.bags.sideRows or {}), sorts)
 end)
--- (1.58) equipment set strips: the Equipment Manager's sets read, and how many of your slots carry a strip
+-- (1.59) equipment set strips: the Equipment Manager's sets read, and how many of your slots carry a strip
 add("bagsets", "Equipment set colours in bags", function()
   local B = NS.bags
   need(B and B.on and B.readSets, "not in this build")

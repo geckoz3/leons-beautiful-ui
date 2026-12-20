@@ -365,7 +365,7 @@ function B.tipLines(tt, id)
   if #rows > 1 then tt:AddDoubleLine(L["Total"], tostring(total), 0.7, 0.7, 0.7, 1, 1, 1) end
   return #rows
 end
--- ---------------------------------------------------------------- equipment sets (1.58.0)
+-- ---------------------------------------------------------------- equipment sets (1.59.0)
 -- the Equipment Manager's sets (C_EquipmentSet), each in its own colour: a strip along the bottom of every slot that
 -- holds one of its pieces, and the set's name in the item's tooltip. Pieces are matched by item id, so two copies of
 -- one ring both carry the mark. Colours go by the sets' order in the game and steer clear of the quest yellow.

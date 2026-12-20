@@ -3,10 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.58.0 (2026-12-20)
+## 1.59.0 (2026-12-20)
 - **Equipment sets in bags:** gear saved in one of your equipment sets has a coloured strip along the bottom of its
   slot, each set its own colour (an item in two sets shows both). Its tooltip names the set in that colour. Bags >
   Slots > Equipment sets turns it off.
+
+## 1.58.0 (2026-12-20)
+- **Chat tabs, one per type:** on your next login the chat splits into tabs: Whispers, Group (party, raid, instance and
+  battleground together), Guild, and one for each channel you're in (Trade, Zone for the zone's General channel,
+  Defense, Services and so on). General keeps say, yell, emotes, the game's own lines and whispers. A tab you close
+  isn't made again; the + menu's **One tab per type** adds tabs for channels you join later.
+- **Unread tabs:** a tab you aren't looking at shows its name in your theme's colour with a small dot when new lines
+  arrive.
 
 ## 1.57.0 (2026-12-20)
 - **Player nameplates** now show first and last names with the guild underneath when available.
