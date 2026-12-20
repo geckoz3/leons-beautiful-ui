@@ -1534,6 +1534,11 @@ local c = b.name.color; local d = b.buiDot.rgba
 local b2 = CreateFrame('Button', nil, FriendsFrame); b2.id = 2; b2.name = b2:CreateFontString(); S.friendRow(b2)
 return hooked, string.format('%.2f', c[1]), d[1], b2.buiDot.rgba[1], S.done.FriendsFrame ~= nil""", ns50)
 check("(1.36) the friends list gets its card; a friend's name in their class colour with a green dot, red when busy", r == (True, "0.25", 0.35, 0.95, True), r)
+r = lua(L50, """local t = NS.raid.tools; t:GetScript('OnDragStart')(t); t:ClearAllPoints(); t:SetPoint('CENTER', UIParent, 'CENTER', 200, -100)
+t:GetScript('OnDragStop')(t); local p = NS.profile().pos.raidtools; local open = t.panel.shown
+t:GetScript('OnClick')(t); local after = t.panel.shown; t:GetScript('OnClick')(t); local again = t.panel.shown; t:GetScript('OnClick')(t)
+return p[1], p[3], p[4], open, after, again""", ns50)
+check("(1.38.3) drag the Raid tools tab to move it: its place is saved; the click that ends a drag doesn't open the panel", r == ("CENTER", 200, -100, False, False, True), r)
 check("no errors from the cursor ring, raid tools and friends list", ns50.lastError is None, ns50.lastError)
 
 # ---------------------------------------------------------------- 51. 1.36.1: critique fixes (bag sidebar, city plates, tooltip beside the bags)

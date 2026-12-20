@@ -223,7 +223,22 @@ function R.makeTools()
   f.label = K.text(f, 11, C.text, K.BOLD); f.label:SetPoint("LEFT", f.flag, "RIGHT", 5, 0); f.label:SetText(L["Raid tools"])
   f.arrow = K.text(f, 11, C.mute); f.arrow:SetPoint("RIGHT", -7, 0); f.arrow:SetText("+")
   f.count = K.text(f, 14, C.gold or C.text, K.BOLD); f.count:SetPoint("LEFT", f, "RIGHT", 6, 0); f.count:SetText("")
-  f:SetScript("OnClick", function() R.toggle() end)
+  f:SetScript("OnClick", function(self) if self.dragged then self.dragged = false; return end; R.toggle() end)
+  -- (1.38.3) drag the tab itself to move it (saved like move-frames mode); a click still opens the panel
+  f.dragged = false
+  f:SetMovable(true); f:SetClampedToScreen(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function(self)
+    if NS.LK.inCombat() then return end
+    self.dragged = true
+    self:StartMoving()
+  end)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local x, y = NS.mover.centreOf(self)
+    NS.mover.save("raidtools", x, y, true)
+    if self.panel:IsShown() then R.toggle(true) end
+  end)
   -- the panel
   local p = CreateFrame("Frame", "BeautifulUI_RaidToolsPanel", f)
   p:SetFrameStrata("DIALOG")

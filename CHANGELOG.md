@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.38.3 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** the Raid tools tab couldn't be dragged. Drag the tab now to move it anywhere, and its place is saved
+  with your profile; a plain click still opens the panel. (Drag handlers on the tab in Raid.lua, saved through the
+  move-frames store.)
+
 ## 1.38.2 (2026-12-20)
 
 Nameplates for your group are back. Reload UI is enough.
