@@ -313,6 +313,81 @@ end
 -- ---------------------------------------------------------------- tabs (ours, over the game's)
 -- The game's docked tabs stay where the game puts them and take every click, drag and right-click menu; their strip
 -- is made invisible (GeneralDockManager's alpha, which the game never sets). Ours are drawn on frames anchored to them.
+-- Only explicit clicks create windows. Keep the native dock, saved tabs and menus.
+function CH.tradeChannel()
+  local list = rawget(_G, "GetChannelList") or NS.api("ChatInfo", "GetChannelList")
+  if not list then return end
+  local channels = {NS.V(list)}
+  for i = 2, #channels, 3 do
+    local name = channels[i]
+    if type(name) == "string" and (name == "Trade" or name:match("^Trade%s*%-")) and not name:match("^Trade%s*%-%s*Services") then
+      return name
+    end
+  end
+end
+function CH.newTab(kind)
+  if NS.LK.inCombat() then NS.say(L["Create chat tabs after combat."]); return end
+  local function failed() NS.say(L["Could not create a tab. Check for a free chat window or right-click General."]) end
+  if kind == "custom" then
+    local open = rawget(_G, "FCF_NewChatWindow")
+    if not open or not pcall(open) then failed() end
+    return
+  end
+  local guild = kind == "guild"
+  local label = guild and L["Guild"] or L["Trade"]
+  for i, frame in pairs(CH.frames) do
+    local tab = rawget(_G, "ChatFrame"..i.."Tab")
+    if tab and CH.docked(i) and CH.tabName(i, tab) == label then
+      local selectWindow = rawget(_G, "FCFDock_SelectWindow")
+      if selectWindow and GENERAL_CHAT_DOCK then pcall(selectWindow, GENERAL_CHAT_DOCK, frame) end
+      CH.update()
+      return
+    end
+  end
+  local channel
+  if not guild then
+    channel = CH.tradeChannel()
+    if not channel then NS.say(L["Join Trade in a city before creating this tab."]); return end
+  end
+  local open = rawget(_G, "FCF_OpenNewWindow")
+  if not open then failed(); return end
+  local ok, frame = pcall(open, label, true)
+  if not ok or type(frame) ~= "table" or frame == CH.frames[1] or frame == CH.frames[2] then failed(); return end
+  local method = guild and "AddMessageGroup" or "AddChannel"
+  local add = rawget(_G, "ChatFrame_"..method) or frame[method]
+  if not add or not pcall(add, frame, guild and "GUILD" or channel) then
+    NS.say(L["Right-click the new tab to choose its channels."])
+  end
+  CH.update()
+end
+function CH.addTabButton(s)
+  local K = NS.kit
+  local plus = K.button(s, "+", 20, 20)
+  plus:SetPoint("TOPRIGHT", CH.frames[1], "TOPRIGHT", -22, CH.TOP - 4)
+  plus.tip = L["New chat tab"]
+  CH.plus = plus
+  local menu = CreateFrame("Frame", nil, plus)
+  menu:SetFrameStrata("DIALOG")
+  menu:SetClampedToScreen(true)
+  menu:SetSize(144, 92)
+  menu:SetPoint("TOPRIGHT", plus, "BOTTOMRIGHT", 0, -3)
+  K.dress(menu, K.C.deep, 1, K.C.edge, 8)
+  menu:EnableMouse(true)
+  menu:Hide()
+  plus.menu, menu.items = menu, {}
+  for i, option in ipairs({{"guild", L["Guild"]}, {"trade", L["Trade"]}, {"custom", L["Custom tab"]}}) do
+    local kind = option[1]
+    local b = K.button(menu, option[2], 132, 24)
+    b:SetPoint("TOPLEFT", 6, -6-(i-1)*28)
+    b:SetScript("OnClick", function() menu:Hide(); CH.newTab(kind) end)
+    menu.items[kind] = b
+  end
+  plus:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
+  plus:SetScript("OnHide", function() menu:Hide() end)
+  NS.on("GLOBAL_MOUSE_DOWN", function()
+    if menu:IsShown() and not menu:IsMouseOver() and not plus:IsMouseOver() then menu:Hide() end
+  end)
+end
 function CH.strip()
   if CH.stripFrame then return CH.stripFrame end
   local gdm = rawget(_G, "GeneralDockManager")
@@ -321,6 +396,7 @@ function CH.strip()
   s:SetAllPoints(gdm)
   if s.EnableMouse then s:EnableMouse(false) end
   CH.stripFrame, CH.gdm = s, gdm
+  if CH.frames[1] then CH.addTabButton(s) end
   return s
 end
 function CH.ghost(i, tab)
@@ -383,7 +459,9 @@ function CH.tabs(over)
     end
   end
   -- Tabs always shown off: the strip shows only while the mouse is over the chat
-  local a = (NS.get("chat", "tabs") or over) and 1 or 0
+  local popup = CH.plus and CH.plus.menu:IsShown()
+  local a = (NS.get("chat", "tabs") or over or popup) and 1 or 0
+  if CH.plus then CH.plus:SetShown(a > 0) end
   if s:GetAlpha() ~= a then s:SetAlpha(a) end
 end
 
