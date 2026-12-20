@@ -2197,6 +2197,58 @@ check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastEr
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)
 check("(1.60) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)
+# ---------------------------------------------------------------- 1.58.0: the Social windows (friends list, Chat Channels)
+L59, ns59 = boot(saved="{schema = 2, setupDone = true}", before="""
+local function kids(f, ...) rawset(f, '_kids', {...}) end
+local function btn(name, parent) local b = CreateFrame('Button', name, parent); rawset(b, 'GetObjectType', function() return 'Button' end)
+  b.Left = b:CreateTexture(nil, 'BACKGROUND'); b.Middle = b:CreateTexture(nil, 'BACKGROUND'); b.Right = b:CreateTexture(nil, 'BACKGROUND')
+  b.fs = b:CreateFontString(); function b:GetFontString() return self.fs end; return b end
+FriendsFrame = CreateFrame('Frame', 'FriendsFrame', UIParent)
+FriendsFrame.NineSlice = CreateFrame('Frame', nil, FriendsFrame); FriendsFrame.NineSlice.TopEdge = FriendsFrame.NineSlice:CreateTexture(nil, 'BORDER')
+FriendsFrame.PortraitContainer = CreateFrame('Frame', nil, FriendsFrame); __ring = FriendsFrame.PortraitContainer:CreateTexture(nil, 'OVERLAY')
+FriendsFrame.Inset = CreateFrame('Frame', nil, FriendsFrame); FriendsFrame.Inset.Bg = FriendsFrame.Inset:CreateTexture(nil, 'BACKGROUND')
+FriendsFrame.CloseButton = CreateFrame('Button', nil, FriendsFrame); __x = FriendsFrame.CloseButton:CreateTexture(nil, 'ARTWORK')
+FriendsFrameAddFriendButton = btn('FriendsFrameAddFriendButton', FriendsFrame)
+__list = CreateFrame('Frame', 'FriendsListFrame', FriendsFrame)
+__sb = CreateFrame('Frame', nil, __list); __sb.Track = CreateFrame('Frame', nil, __sb); __sb.Back = CreateFrame('Button', nil, __sb)
+__sb.Track.Thumb = CreateFrame('Frame', nil, __sb.Track); __thumb = __sb.Track.Thumb:CreateTexture(nil, 'ARTWORK')
+__late = btn(nil, __list)
+kids(FriendsFrame, FriendsFrame.NineSlice, FriendsFrame.Inset, __list); kids(__list, __sb)
+FriendsFrameTab1 = CreateFrame('Button', 'FriendsFrameTab1', FriendsFrame); FriendsFrameTab1:SetSize(40, 40)
+FriendsFrameTab1.Background = FriendsFrameTab1:CreateTexture(nil, 'BACKGROUND'); FriendsFrame.selectedTab = 1
+function FriendsFrame_UpdateFriendButton(b) end""")
+r = lua(L59, """local d = NS.skins.done.FriendsFrame
+local a = {FriendsFrame.NineSlice:GetAlpha(), FriendsFrame.NineSlice.TopEdge:GetAlpha(), __ring:GetAlpha(), FriendsFrame.Inset.Bg:GetAlpha(),
+  FriendsFrameAddFriendButton.Left:GetAlpha(), rawget(FriendsFrameAddFriendButton, 'buiCard') ~= nil, FriendsFrameAddFriendButton.fs.color[1] == NS.kit.C.text[1],
+  __thumb:GetAlpha(), rawget(FriendsFrameTab1, 'buiCard') ~= nil, rawget(FriendsFrameTab1, 'buiCard').sel.shown, rawget(FriendsFrame.CloseButton, 'buiCard') ~= nil}
+return d ~= nil, unpack(a)""", ns59)
+check("(1.60.1) the friends list: its border, portrait and inset fade; red buttons, the scroll bar, the tabs and the close button are dressed",
+      r == (True, 0, 0, 0, 0, 0, True, True, 0, True, True, True), r)
+r = lua(L59, """local d = NS.skins.done.FriendsFrame
+FriendsFrame.NineSlice.TopEdge:SetAlpha(1); rawset(__list, '_kids', {__sb, __late}); FriendsFrame:GetScript('OnShow')
+for _, f in pairs(FriendsFrame.hooks or {}) do end
+NS.skins.socialRefresh(d)
+local a = FriendsFrame.NineSlice.TopEdge:GetAlpha(); local late = rawget(__late, 'buiCard') ~= nil
+NS.set('skins', 'friends', false); local off = {FriendsFrame.NineSlice:GetAlpha(), __ring:GetAlpha(), rawget(FriendsFrameAddFriendButton, 'buiCard').shown}
+NS.set('skins', 'friends', true)
+return a, late, off[1], off[2], off[3], FriendsFrame.NineSlice:GetAlpha(), NS.skins.err""", ns59)
+check("(1.60.1) opening the friends list again fades the border the game drew back and dresses buttons made since; off gives the art back",
+      r == (0, True, 1, 1, False, 0, None), r)
+r = lua(L59, """ChannelFrame = CreateFrame('Frame', 'ChannelFrame', UIParent); ChannelFrame.NineSlice = CreateFrame('Frame', nil, ChannelFrame)
+ChannelFrame.LeftInset = CreateFrame('Frame', nil, ChannelFrame); ChannelFrame.LeftInset.Bg = ChannelFrame.LeftInset:CreateTexture(nil, 'BACKGROUND')
+ChannelFrame.NewButton = CreateFrame('Button', nil, ChannelFrame); ChannelFrame.NewButton.Left = ChannelFrame.NewButton:CreateTexture(nil, 'BACKGROUND')
+ChannelFrame.ChannelList = CreateFrame('Frame', nil, ChannelFrame); local box = CreateFrame('Frame', nil, ChannelFrame.ChannelList); ChannelFrame.ChannelList.ScrollBox = box
+__head = CreateFrame('Button', nil, box); __head.Left = __head:CreateTexture(nil, 'BACKGROUND')
+function box:ForEachFrame(fn) fn(__head) end
+__fire('ADDON_LOADED', 'Blizzard_Channels')
+local d = NS.skins.done.ChannelFrame
+return d ~= nil, ChannelFrame.NineSlice:GetAlpha(), ChannelFrame.LeftInset.Bg:GetAlpha(), ChannelFrame.NewButton.Left:GetAlpha(), rawget(ChannelFrame.NewButton, 'buiCard') ~= nil,
+  __head.Left:GetAlpha(), rawget(__head, 'buiRow'), NS.skins.err""", ns59)
+check("(1.60.1) Chat Channels dresses when the game loads it: border and insets fade, New and Settings buttons and the channel headers get slate",
+      r == (True, 0, 0, 0, True, 0, True, None), r)
+r = lua(L59, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, c.detail end end", ns59)
+check("(1.60.1) the self-check lists the Social windows' parts", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1], r)
+check("no errors from 1.58.0", ns59.lastError is None, ns59.lastError)
 
 print()
 if FAILS:
