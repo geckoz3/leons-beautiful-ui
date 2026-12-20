@@ -93,7 +93,278 @@ function S.character(d, f)
     S.tabHook = true
     hs("PanelTemplates_SetTab", function(fr) if fr == f then S.tabState(d) end end)
   end
+  S.forever(d, f)
   S.tabState(d)
+end
+
+-- (1.42) WoW: Forever's own character window is a retail-style one: a left pane (slots and model) and a right pane
+-- (the stats, under Character, Equipment and Titles tabs), a model scene with its race backdrop and camera buttons,
+-- and a column of round tabs beside it (ModeTabs). Its art lives in those panes, not on the window, so the window's
+-- card alone left the bronze frame, the brown backdrop and the gold tabs showing. Each part is dressed only if it
+-- exists; pictures fade (never frames, which would take what they hold with them) and the few the game paints again
+-- on every show are hidden and kept hidden while the skin is on. The self-check lists the parts found.
+S.SCENE_ART = {"BackgroundOverlay", "BackgroundTopLeft", "BackgroundTopRight", "BackgroundBotLeft", "BackgroundBotRight"}
+S.CONTROLS = {"zoomInButton", "zoomOutButton", "rotateLeftButton", "rotateRightButton", "resetButton"}
+S.SIDE_NAMES = {"Character", "Equipment", "Titles", "Pet"}
+S.STATS_LISTS = {CharacterStatsPaneScrollBox = true, CharacterStatsPanePetScrollBox = true}
+-- every picture of one frame fades (its own regions only: its children keep theirs)
+function S.texOf(d, obj, key, keep)
+  if type(obj) ~= "table" or not obj.GetRegions then return 0 end
+  local n, i = 0, 0
+  for _, r in ipairs({obj:GetRegions()}) do
+    i = i + 1
+    if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" and not (keep and keep[r]) then
+      S.fade(d, r, key .. i); n = n + 1
+    end
+  end
+  return n
+end
+-- a picture the game shows again on its own: hidden now and on each show of the window while the skin is on
+function S.hideKeep(d, t)
+  if type(t) ~= "table" or not t.Hide then return end
+  d.hid = d.hid or {}
+  if not d.hidSeen then d.hidSeen = {} end
+  if not d.hidSeen[t] then d.hidSeen[t] = true; table.insert(d.hid, t) end
+  t:Hide()
+end
+function S.rehide(d)
+  if not (S.on and NS.get("skins", d.window)) then return end
+  for _, t in ipairs(d.hid or {}) do t:Hide() end
+  S.sideTabsPaint(d)
+end
+-- a small square button (camera controls, the pane's fold arrow, close): a slate square behind it; its art greyed so
+-- the gold goes but the arrow stays, or, given a glyph, its art faded and the glyph drawn instead
+function S.miniButton(d, b, key, glyph)
+  local K = NS.kit
+  if type(b) ~= "table" or not b.GetRegions or rawget(b, "buiCard") then return end
+  local icon = rawget(b, "Icon") or rawget(b, "icon")
+  for i, r in ipairs({b:GetRegions()}) do
+    if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" then
+      local layer = r.GetDrawLayer and r:GetDrawLayer()
+      if glyph or (icon and r ~= icon) or layer == "HIGHLIGHT" then S.fade(d, r, key .. i)
+      elseif r.SetDesaturated then
+        r:SetDesaturated(true)
+        local t = K.C.text
+        r:SetVertexColor(t[1], t[2], t[3], 1)
+        d.grey = d.grey or {}
+        table.insert(d.grey, r)
+      end
+    end
+  end
+  local c = CreateFrame("Frame", nil, b)
+  c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+  c:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+  K.dress(c, K.C.deep, 0.9, K.C.edge, 4)
+  if glyph then
+    c.glyph = K.text(b, 13, K.C.text, K.BOLD)
+    c.glyph:SetPoint("CENTER", 0, 1)
+    c.glyph:SetText(glyph)
+    table.insert(d.backs, c.glyph)
+  end
+  S.hover(b, c)
+  rawset(b, "buiCard", c)
+  table.insert(d.backs, c)
+  return c
+end
+-- hovering a dressed button edges it in the theme's colour
+function S.hover(b, c)
+  if not b.HookScript then return end
+  b:HookScript("OnEnter", function() local l = NS.kit.C.line; if c.edge then c.edge:SetVertexColor(l[1], l[2], l[3], 1) end end)
+  b:HookScript("OnLeave", function() local e = NS.kit.C.edge; if c.edge then c.edge:SetVertexColor(e[1], e[2], e[3], e[4] or 1) end end)
+end
+function S.forever(d, f)
+  local K = NS.kit
+  local parts = {}
+  d.parts = parts
+  -- the panes: their backdrops, the stone header and the strip under the title
+  local left, right = rawget(f, "LeftPaneHost"), rawget(f, "RightPaneHost")
+  local n = S.texOf(d, left, d.key .. "LeftPane:") + S.texOf(d, right, d.key .. "RightPane:")
+  if type(right) == "table" then
+    local stone = rawget(right, "StoneBg")
+    if type(stone) == "table" then S.fade(d, stone, d.key .. "StoneBg"); n = n + 1 end
+    if right.GetChildren then
+      for _, ch in ipairs({right:GetChildren()}) do
+        local nm = type(ch) == "table" and ch.GetName and ch:GetName()
+        if type(ch) == "table" and not S.STATS_LISTS[nm or ""] then n = n + S.texOf(d, ch, d.key .. "RightPane:" .. tostring(ch) .. ":") end
+      end
+    end
+  end
+  local doll = rawget(_G, "PaperDollFrame")
+  n = n + S.texOf(d, doll, d.key .. "PaperDoll:")
+  if type(doll) == "table" then n = n + S.texOf(d, rawget(doll, "TopBackgroundStripHost"), d.key .. "Strip:") end
+  for nm in pairs(S.STATS_LISTS) do n = n + S.texOf(d, rawget(_G, nm), d.key .. nm .. ":") end
+  if n > 0 then table.insert(parts, "pane art " .. n) end
+  -- the model: its race backdrop and shade (repainted by the game on every show, so hidden), and a dark well behind
+  -- the slots and the model in their place
+  local scene = rawget(_G, "CharacterModelScene")
+  if type(scene) == "table" then
+    S.texOf(d, scene, d.key .. "Scene:")
+    local k = 0
+    for _, a in ipairs(S.SCENE_ART) do
+      local t = rawget(scene, a)
+      if type(t) == "table" then S.hideKeep(d, t); k = k + 1 end
+    end
+    table.insert(parts, "model backdrop " .. k)
+    local ctl = rawget(scene, "ControlFrame")
+    local c = 0
+    if type(ctl) == "table" then
+      S.texOf(d, ctl, d.key .. "Controls:")
+      for _, bn in ipairs(S.CONTROLS) do
+        if S.miniButton(d, rawget(ctl, bn), d.key .. bn .. ":") then c = c + 1 end
+      end
+    end
+    table.insert(parts, "camera buttons " .. c)
+  end
+  local wellOn = type(left) == "table" and left or nil
+  if wellOn and not d.well then
+    local w = CreateFrame("Frame", nil, f)
+    w:SetPoint("TOPLEFT", wellOn, "TOPLEFT", 6, -6); w:SetPoint("BOTTOMRIGHT", wellOn, "BOTTOMRIGHT", -6, 6)
+    w:SetFrameLevel(f:GetFrameLevel() or 1)
+    K.dress(w, K.C.deep, 0.55, K.C.edge, 8)
+    d.well = w
+    table.insert(d.backs, w)
+    table.insert(parts, "model well")
+  end
+  if type(doll) == "table" and doll.HookScript and not rawget(doll, "buiShow") then
+    rawset(doll, "buiShow", true)
+    doll:HookScript("OnShow", function() S.rehide(d); if d.well and S.on and NS.get("skins", d.window) then d.well:Show() end end)
+    doll:HookScript("OnHide", function() if d.well then d.well:Hide() end end)
+  end
+  -- the slots' bronze frames: a frame of their own (BorderFrame), or the ammo slot's small ring on the slot
+  local sf = 0
+  for _, slot in ipairs(S.SLOTS) do
+    local nm = "Character" .. slot .. "Slot"
+    local b = rawget(_G, nm)
+    if type(b) == "table" and b.GetRegions then
+      local bf = rawget(b, "BorderFrame")
+      if type(bf) == "table" then sf = sf + 1; S.texOf(d, bf, d.key .. nm .. "Border:") end
+      for i, r in ipairs({b:GetRegions()}) do
+        if type(r) == "table" and r.GetAtlas and r:GetAtlas() == "UI-Character-Info-GearSlotSmall" then S.fade(d, r, d.key .. nm .. "Ring" .. i) end
+      end
+      -- the button's own art: the game rewrites its colour (and so its alpha) on every update, so it's hidden
+      local nt = rawget(_G, nm .. "NormalTexture") or (b.GetNormalTexture and b:GetNormalTexture())
+      if type(nt) == "table" then S.hideKeep(d, nt) end
+    end
+  end
+  table.insert(parts, "slot frames " .. sf)
+  -- the round tabs beside the window: square slate tiles with the theme's bar on the chosen one
+  local mt = rawget(f, "ModeTabs")
+  local tabs = type(mt) == "table" and rawget(mt, "Tabs")
+  if type(tabs) == "table" then
+    for i, tab in ipairs(tabs) do
+      if type(tab) == "table" and tab.CreateTexture then
+        local tn = "ModeTab" .. i
+        for _, k in ipairs({"Background", "TabGlow", "SelectedTexture", "HighlightTexture"}) do S.fade(d, rawget(tab, k), d.key .. tn .. k) end
+        local icon, mask = rawget(tab, "Icon"), rawget(tab, "Mask")
+        if type(icon) == "table" and type(mask) == "table" and icon.RemoveMaskTexture and not rawget(tab, "buiMask") then
+          icon:RemoveMaskTexture(mask)
+          rawset(tab, "buiMask", true)
+        end
+        S.charTab(d, tab, tn, i)
+        local c = rawget(tab, "buiCard")
+        if c then c.selTex = rawget(tab, "SelectedTexture"); S.hover(tab, c) end
+      end
+    end
+    table.insert(parts, "side tabs " .. #tabs)
+    for _, m in ipairs({"UpdateTabLayout", "UpdateTabs", "SetTab"}) do
+      if type(rawget(f, m) or f[m]) == "function" and hooksecurefunc and not (S.modeHooks or {})[m] then
+        S.modeHooks = S.modeHooks or {}
+        S.modeHooks[m] = true
+        pcall(hooksecurefunc, f, m, function() S.tabState(d) end)
+      end
+    end
+  end
+  S.sideTabs(d)
+  -- the close button and the right pane's fold arrow
+  if S.miniButton(d, rawget(f, "CloseButton"), d.key .. "Close:", "x") then table.insert(parts, "close") end
+  if S.miniButton(d, rawget(f, "RightPaneToggleButton"), d.key .. "Fold:") then table.insert(parts, "fold arrow") end
+end
+-- (1.42) Character, Equipment and Titles over the stats: words with the theme's line under the chosen one, like the
+-- tabs on Leon's Academy's panel, in place of the gold-framed icons
+function S.sideTabs(d)
+  local K = NS.kit
+  local host = rawget(_G, "PaperDollSidebarTabs")
+  d.side = d.side or {}
+  local found = 0
+  for i, name in ipairs(S.SIDE_NAMES) do
+    local tab = rawget(_G, "PaperDollSidebarTab" .. i)
+    if type(tab) == "table" and tab.CreateTexture then
+      found = found + 1
+      if not rawget(tab, "buiLabel") then
+        S.texOf(d, tab, d.key .. "SideTab" .. i .. ":")
+        local label = K.text(tab, 12, K.C.text, K.BOLD)
+        label:SetPoint("CENTER", 0, 1)
+        label:SetText(NS.L[name])
+        local ul = tab:CreateTexture(nil, "OVERLAY")
+        ul:SetHeight(2)
+        ul:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -3); ul:SetPoint("TOPRIGHT", label, "BOTTOMRIGHT", 0, -3)
+        local l = K.C.line
+        ul:SetColorTexture(l[1], l[2], l[3], 1)
+        rawset(tab, "buiLabel", label)
+        tab.buiLine = ul
+        table.insert(d.side, tab)
+        table.insert(d.backs, label); table.insert(d.backs, ul)
+        if tab.HookScript then
+          tab:HookScript("OnEnter", function() S.sideTabsPaint(d) end)
+          tab:HookScript("OnLeave", function() S.sideTabsPaint(d) end)
+          tab:HookScript("OnClick", function() S.sideTabsPaint(d) end)
+        end
+      end
+    end
+  end
+  if found == 0 then return end
+  table.insert(d.parts, "stats tabs " .. found)
+  local hs = rawget(_G, "hooksecurefunc")
+  if hs and not S.sideHooked then
+    S.sideHooked = true
+    if rawget(_G, "PaperDollFrame_UpdateSidebarTabLayout") then hs("PaperDollFrame_UpdateSidebarTabLayout", function() S.sideTabsLayout(d) end) end
+    if rawget(_G, "PaperDollFrame_UpdateSidebarTabs") then hs("PaperDollFrame_UpdateSidebarTabs", function() S.sideTabsPaint(d) end) end
+    if type(host) == "table" and host.HookScript then host:HookScript("OnShow", function() S.sideTabsLayout(d) end) end
+  end
+  S.sideTabsLayout(d)
+  S.sideTabsPaint(d)
+end
+-- is this stats tab the chosen one? a check button says so; else the game's cover (Hider) is off it
+function S.sideSelected(tab)
+  local ok, c = pcall(function() return tab.GetChecked and tab:GetChecked() end)
+  if ok and type(c) == "boolean" then return c end
+  local h = rawget(tab, "Hider")
+  return type(h) == "table" and h.IsShown and not h:IsShown() or false
+end
+function S.sideTabsPaint(d)
+  if not (d.side and S.on and NS.get("skins", d.window)) then return end
+  local t = NS.kit.C.text
+  for _, tab in ipairs(d.side) do
+    local label = rawget(tab, "buiLabel")
+    local enabled = not (tab.IsEnabled and tab:IsEnabled() == false)
+    local sel = enabled and S.sideSelected(tab)
+    local over = tab.IsMouseOver and tab:IsMouseOver()
+    if label then label:SetTextColor(t[1], t[2], t[3], not enabled and 0.3 or (sel or over) and 1 or 0.55) end
+    if tab.buiLine then tab.buiLine:SetShown(sel and true or false) end
+  end
+end
+-- the words need more room than the icons: each tab as wide as its word, the row centred where the game had it
+function S.sideTabsLayout(d)
+  local host = rawget(_G, "PaperDollSidebarTabs")
+  if not (d.side and type(host) == "table" and S.on and NS.get("skins", d.window)) then return end
+  NS.LK.safe(nil, function()
+    local row, total = {}, 0
+    for _, tab in ipairs(d.side) do
+      if tab.IsShown and tab:IsShown() ~= false and not (tab.IsProtected and tab:IsProtected()) then
+        local label = rawget(tab, "buiLabel")
+        local w = (label and label.GetStringWidth and label:GetStringWidth() or 0)
+        w = math.max(40, (type(w) == "number" and w or 0) + 20)
+        table.insert(row, {tab, w}); total = total + w
+      end
+    end
+    local x = -total / 2
+    for _, e in ipairs(row) do
+      e[1]:SetWidth(e[2])
+      e[1]:ClearAllPoints()
+      e[1]:SetPoint("TOPLEFT", host, "TOP", x, -2)
+      x = x + e[2]
+    end
+  end)
 end
 -- (1.30.3) the Character tab's own panes are left alone (1.26 already dresses them): fading there could take its stats
 S.CHAR_PANES = {"ReputationFrame", "SkillFrame", "HonorFrame", "PVPFrame", "TokenFrame", "ReputationListScrollFrame",
@@ -158,7 +429,10 @@ function S.tabState(d)
   end
   for i, tab in ipairs(d.tabs) do
     local c = rawget(tab, "buiCard")
-    if c then c.sel:SetShown(sel == c.index) end
+    if c then
+      local st = c.selTex
+      if type(st) == "table" and st.IsShown then c.sel:SetShown(st:IsShown() and true or false) else c.sel:SetShown(sel == c.index) end
+    end
     if tab.GetFrameLevel and (tab:GetFrameLevel() or 0) <= top + 1 then
       NS.LK.safe(nil, function()
         tab:SetFrameLevel(top + 3)
@@ -284,6 +558,15 @@ function S.apply(wkey)
       if on then for _, b in ipairs(d.bits) do NS.hideBit(b[1], b[2]) end; d.card:Show()
       else NS.showBits(d.key); d.card:Hide() end
       for _, c in ipairs(d.backs) do c:SetShown(on and true or false) end
+      -- (1.42) what the game shows again by itself, and the greyed buttons
+      for _, t in ipairs(d.hid or {}) do if on then t:Hide() else t:Show() end end
+      for _, t in ipairs(d.grey or {}) do
+        if t.SetDesaturated then t:SetDesaturated(on) end
+        local c = NS.kit.C.text
+        if on then t:SetVertexColor(c[1], c[2], c[3], 1) else t:SetVertexColor(1, 1, 1, 1) end
+      end
+      if on then S.sideTabsLayout(d); S.sideTabsPaint(d)
+      elseif d.side and rawget(_G, "PaperDollFrame_UpdateSidebarTabLayout") then pcall(PaperDollFrame_UpdateSidebarTabLayout) end
     end
   end
   if on then S.tryAll() end

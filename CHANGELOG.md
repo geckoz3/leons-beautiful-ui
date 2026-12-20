@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.43.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Character window:** now dressed all the way on WoW: Forever. The bronze frame round both panes, the brown race
+  backdrop behind your model and the slots' gold corners go; the slots and model sit in a dark slate well.
+- **Character window tabs:** the round gold tabs beside the window are slate tiles with your theme's bar on the open
+  one, and Character, Equipment and Titles over the stats are words underlined in your theme's colour, like Leon's
+  Academy's tabs.
+- **Character window buttons:** the camera buttons, the fold arrow and the close button are small slate squares that
+  edge in your theme's colour on hover.
+
 ## 1.42.1 (2026-12-20)
 
 Reload UI is enough.
