@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.37.2 (2026-12-20)
+
+Raid frames you can read. Reload UI is enough.
+
+- **Raid frames** are bigger: Medium is now 104 by 46 (was 86 by 34), Small 84 by 38, Large 128 by 54.
+- **Fixed:** names and health numbers ran into each other and were cut off. The name now has the top line to itself,
+  cut to fit (10 letters on Medium), the health text has the bottom line, and the power bar stays thin with no
+  numbers on it. Debuffs inside a frame are at most 16 pixels, so they leave the health text room.
+  (`afterLayout` and `R.SIZE` in Raid.lua, `UF.cut` in UnitFrames.lua.)
+
 ## 1.37.1 (2026-12-20)
 
 Reload UI is enough.

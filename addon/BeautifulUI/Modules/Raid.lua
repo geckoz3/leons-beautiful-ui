@@ -10,7 +10,9 @@ NS = NS or {}
 local L = NS.L
 local R = {frames = {}, on = false, groups = 8}
 NS.raid = R
-R.SIZE = {S = {72, 30}, M = {86, 34}, L = {110, 42}}
+-- (1.37.1) bigger, so a name and the health text each get a line of their own; NAMES: how many letters of a name fit
+R.SIZE = {S = {84, 38}, M = {104, 46}, L = {128, 54}}
+R.NAMES = {S = 7, M = 10, L = 13}
 R.GAP = 4
 R.MAX = 40
 R.FADE = 0.45
@@ -22,15 +24,18 @@ local function dims()
   return s[1], s[2]
 end
 
--- the name at the top, the health text at the bottom right: a raid frame is too narrow for both on one line
+-- the name on the top line (cut short, never under the role tag), the health text on the bottom line: one line each,
+-- so they never run into each other (1.37.1: they did on 34-pixel frames, with the power numbers squeezing the bar)
 local function afterLayout(f)
   local w = f.dims()
   local x = NS.get("party", "style") == "dark" and 7 or 4
-  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", x, -3); f.name:SetWidth(w - 12 - x - 10)
-  f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, 10, "OUTLINE")
+  f.name:ClearAllPoints(); f.name:SetPoint("TOPLEFT", f.health, "TOPLEFT", x, -3); f.name:SetWidth(w - 6 - x - 22)
+  f.name:SetFont(NS.get("look", "font") == "game" and NS.font() or NS.kit.BOLD, 11, "OUTLINE")
   f.name:SetJustifyH("LEFT")
-  f.htext:ClearAllPoints(); f.htext:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -3, 2); f.htext:SetWidth(w - 8)
-  f.htext:SetFont(NS.font(), 9, "OUTLINE")
+  if f.name.SetWordWrap then f.name:SetWordWrap(false) end
+  f.htext:ClearAllPoints(); f.htext:SetPoint("BOTTOMRIGHT", f.health, "BOTTOMRIGHT", -3, 3); f.htext:SetWidth(w - 10)
+  f.htext:SetFont(NS.font(), 10, "OUTLINE")
+  if f.htext.SetWordWrap then f.htext:SetWordWrap(false) end
 end
 
 function R.member(i)
@@ -42,6 +47,9 @@ function R.member(i)
   f.style = function() return NS.get("party", "style") end
   f.roles = true
   f.afterLayout = afterLayout
+  -- no power numbers: they made the power bar tall and left the health bar too short for its text
+  f.pmode = function() return "none" end
+  f.nameMax = function() return R.NAMES[NS.get("raid", "size")] or R.NAMES.M end
   NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return "none" end,
     max = 2, side = function() return "inside" end})
   R.frames[i] = f

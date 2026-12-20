@@ -733,6 +733,7 @@ T.GUIDE = {
   {"Raid frames", "Your raid's frames, group by group, in place of the game's (Party and raid page, /bui raid).", {
     {"One block", "The raid moves as one block in move-frames mode. Each raid group has a column (Side by side) or a row (Stacked)."},
     {"Clicks", "Click a member to target them; right-click for their menu."},
+    {"Readable", "The name sits on the top line, cut short to fit, and the health text on the bottom line, so they never overlap. Power bars stay thin, without numbers (Size on the Raid card: Small, Medium or Large)."},
     {"When it shows", "Only in a raid."},
     {"Raid tools bar", "While you lead or assist a group: the eight raid markers (click: on your target; right-click: off it), Ready check, Pull in 10 (a countdown everyone sees) and Clear marks. It moves in move-frames mode (Raid tools card)."},
     {"Like the party", "Bar style, health text, power bars, the range fade, roles, alerts and Show follow the party frames' choices. A small Group label tops each column."},
