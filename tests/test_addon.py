@@ -757,6 +757,18 @@ r = lua(L8, "__itemRefCallbacks.SetItemRef(nil, 'addon:BeautifulUI:url:https://e
 check("clicking one opens the copy box with the address selected", r == (True, "https://example.com", "Copy the link", True, "addon links + SetItemRef"), r)
 r = lua(L8, "NS.set('chat', 'links', false); local a = select(2, __chatFilters.CHAT_MSG_SAY(nil, 'x', 'https://a.b')); NS.set('chat', 'links', true); return a", ns8)
 check("Web links off: addresses stay plain text", r is None, r)
+r = lua(L8, """local CH = NS.chat
+OneForAllDB = {qol={copyChat=true}}
+CH.update()
+local hidden = not CH.cards[1].copyBtn:IsShown() and not CH.cards[2].copyBtn:IsShown()
+OneForAllDB = nil
+ChatFrameChannelButton:Show()
+NS.set("chat","buttons",true); CH.update()
+local face = CH.faces[ChatFrameChannelButton]
+local shown = face and face:IsShown()
+NS.set("chat","buttons",false)
+return hidden,CH.cards[1].copyBtn:IsShown(),shown,face and face:IsShown(),CH.ghosts[1].hover:GetHeight()""",ns8)
+check("A single copy provider, reversible sidebar styling and contained tab underline",r == (True,True,True,False,2),r)
 r = lua(L8, "local b = NS.chat.cards[1].copyBtn; b.scripts.OnClick(b); return NS.chat.boxFrame.edit:GetText(), NS.chat.boxFrame.title:GetText()", ns8)
 check("the copy button puts the window's lines in the box as plain text", r == ("[Guild] Mira: hi\n[Thunderfury] for sale\nplain line", "Copy this chat"), r)
 r = lua(L8, "NS.set('chat', 'copy', false); local a = NS.chat.cards[1].copyBtn.shown; NS.set('chat', 'copy', true); return a, NS.chat.cards[1].copyBtn.shown", ns8)

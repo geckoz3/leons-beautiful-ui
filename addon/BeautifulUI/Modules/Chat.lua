@@ -120,6 +120,43 @@ function CH.side()
 end
 -- the shown side buttons, stacked in the column inside the card (their places are put back when Side buttons goes off)
 CH.orig = {}
+-- Decorative, mouse-transparent faces leave clicks and tooltips to the game.
+CH.faces = {}
+function CH.face(name, b)
+  local face = CH.faces[b]
+  if not face then
+    face = CreateFrame("Frame", nil, b)
+    face:EnableMouse(false)
+    face:SetPoint("TOPLEFT", 1, -1)
+    face:SetPoint("BOTTOMRIGHT", -1, 1)
+    local C = NS.kit.C
+    if name == "ChatFrameChannelButton" or name == "ChatFrameMenuButton" then
+      NS.kit.dress(face, C.deep, 1, C.edge, 4)
+      local function stroke(x, y, width, height)
+        local t = face:CreateTexture(nil, "ARTWORK")
+        t:SetSize(width, height)
+        t:SetPoint("CENTER", x, y)
+        t:SetColorTexture(C.line[1], C.line[2], C.line[3], 1)
+      end
+      if name == "ChatFrameChannelButton" then
+        for _, v in ipairs({-3, 3}) do stroke(v, 0, 2, 14); stroke(0, v, 14, 2) end
+      else
+        stroke(0, 1, 15, 10); stroke(-4,-5,3,3)
+        for _, x in ipairs({-4,0,4}) do
+          local dot = face:CreateTexture(nil, "OVERLAY")
+          dot:SetSize(2,2); dot:SetPoint("CENTER", x, 1)
+          dot:SetColorTexture(C.deep[1], C.deep[2], C.deep[3], 1)
+        end
+      end
+    else
+      -- Friends and voice have live counts or mute states. Keep those visible.
+      NS.skin.shape(face, "OVERLAY", C.line, 0.8, 4, true)
+    end
+    CH.faces[b] = face
+  end
+  face:SetFrameLevel(b:GetFrameLevel()+1)
+  face:Show()
+end
 function CH.seat()
   local cf = CH.frames[1]
   if not (cf and NS.get("chat", "buttons")) then return end
@@ -147,6 +184,7 @@ function CH.seat()
       end
       b:SetFrameStrata("MEDIUM")
       b:SetFrameLevel(35)
+      CH.face(n, b)
       if b.SetIgnoreParentAlpha then b:SetIgnoreParentAlpha(true) end
       b:SetAlpha(1)
       if b.SetScale then b:SetScale(k) end
@@ -161,6 +199,7 @@ function CH.unseat(n)
   local o, b = CH.orig[n], rawget(_G, n)
   if not (o and b) then return end
   CH.orig[n] = nil
+  if CH.faces[b] then CH.faces[b]:Hide() end
   NS.LK.safe("chat unseat " .. n, function()
     b:SetFrameStrata(o.strata)
     b:SetFrameLevel(o.level)
@@ -210,7 +249,7 @@ function CH.dress(i)
   NS.skin.lift(card, 8, true)
   card:SetFrameLevel(math.max(0, (cf:GetFrameLevel() or 1) - 1))
   CH.cards[i] = card
-  NS.skin.header(card, CH.TOP - 4, K.C.line, 8)
+  NS.skin.header(card, CH.TOP - 6, K.C.line, 8)
   card.rule = card:CreateTexture(nil, "BORDER", nil, 3)
   card.rule:SetPoint("TOPLEFT", 6, -(CH.TOP - 2)); card.rule:SetPoint("TOPRIGHT", -6, -(CH.TOP - 2)); card.rule:SetHeight(1)
   local e = K.C.edge
@@ -292,8 +331,8 @@ function CH.ghost(i, tab)
   if g.EnableMouse then g:EnableMouse(false) end
   g:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0); g:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
   g.hover = g:CreateTexture(nil, "BACKGROUND")
-  g.hover:SetPoint("TOPLEFT", 2, -3); g.hover:SetPoint("BOTTOMRIGHT", -2, 3)
-  g.hover:SetColorTexture(1, 1, 1, 0.06); g.hover:Hide()
+  g.hover:SetPoint("BOTTOMLEFT", 8, 3); g.hover:SetPoint("BOTTOMRIGHT", -8, 3); g.hover:SetHeight(2)
+  g.hover:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 0.5); g.hover:Hide()
   g.text = K.text(g, 11, K.C.text, K.BOLD)
   g.text:SetPoint("LEFT", 4, 1); g.text:SetPoint("RIGHT", -4, 1); g.text:SetJustifyH("CENTER")
   if g.text.SetShadowOffset then g.text:SetShadowOffset(1, -1); g.text:SetShadowColor(0, 0, 0, 1) end
@@ -530,8 +569,10 @@ end
 function CH.updateNow()
   if not CH.on then return end
   local over = false
-  local sel = CH.selected()
+  local sel, copy = CH.selected(), CH.wantCopy()
   for i, cf in pairs(CH.frames) do
+    local b = CH.cards[i].copyBtn
+    if b:IsShown() ~= copy then b:SetShown(copy) end
     local card, eb = CH.cards[i], CH.edits[i]
     local open = eb and eb.IsShown and eb:IsShown() and true or false
     if CH.based[i] ~= CH.base(i) or CH.open[i] ~= open then CH.place(i); CH.placeBar(i) elseif not CH.editAt(i) then CH.placeEdit(i) end
@@ -572,6 +613,12 @@ end
 
 -- ---------------------------------------------------------------- copying
 -- the copy button at a window's top right: faint until the mouse is over the window
+-- OneForAll can already provide the same copy action on every chat window.
+-- Read its preference without touching its settings or its frames.
+function CH.wantCopy()
+  local db = rawget(_G, "OneForAllDB")
+  return NS.get("chat","copy") and not (type(db) == "table" and type(db.qol) == "table" and db.qol.copyChat) or false
+end
 function CH.copyButton(cf, card)
   local b = CreateFrame("Button", nil, card)
   b:SetSize(16, 16)
@@ -587,7 +634,7 @@ function CH.copyButton(cf, card)
   end)
   b:SetScript("OnLeave", function(self) self:SetAlpha(0.35); if GameTooltip then GameTooltip:Hide() end end)
   b:SetScript("OnClick", function() CH.copy(cf) end)
-  b:SetShown(NS.get("chat", "copy") and true or false)
+  b:SetShown(CH.wantCopy())
   card.copyBtn = b
   return b
 end
@@ -754,6 +801,6 @@ NS.on("BUI_SET", function(mod, key)
   for i, cf in pairs(CH.frames) do
     if key == "size" then CH.font(cf)
     elseif key == "fade" and cf.SetFading then cf:SetFading(NS.get("chat", "fade") and true or false)
-    elseif key == "copy" and CH.cards[i].copyBtn then CH.cards[i].copyBtn:SetShown(NS.get("chat", "copy") and true or false) end
+    elseif key == "copy" and CH.cards[i].copyBtn then CH.cards[i].copyBtn:SetShown(CH.wantCopy()) end
   end
 end)
