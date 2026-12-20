@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.40.5 (2026-12-20)
+
+Reload UI is enough.
+
+- **Minimap:** one addon button instead of two. The "+" button at the bottom left is gone; the game's addon menu (the
+  counter button that lists your addons) now sits inside the map, beside the calendar, and other addons' minimap
+  buttons stay tidied away into it. Beautiful UI's own gem button moves to the bottom-left corner.
+
 ## 1.40.4 (2026-12-20)
 
 V turns nameplates off and on again. Reload UI is enough.

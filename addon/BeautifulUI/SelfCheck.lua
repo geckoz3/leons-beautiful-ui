@@ -449,9 +449,9 @@ add("minimap", "Minimap", function()
   -- (1.33.1) the zone name over the map, our coordinates, and the game's coordinate texts hidden
   local h = MM.holder
   local zoneOver = h.top and h.top:GetFrameLevel() > (Minimap:GetFrameLevel() or 0)
-  return "pass", string.format("decorations hidden: %d; game buttons kept: %s; addon buttons gathered: %d; zone name over the map: %s (\"%s\"); coordinates: \"%s\"; game coordinate texts hidden: %d; another addon's coordinates in: %s",
+  return "pass", string.format("decorations hidden: %d; game buttons kept: %s; addon buttons gathered: %d; zone name over the map: %s (\"%s\"); coordinates: \"%s\"; game coordinate texts hidden: %d; another addon's coordinates in: %s; the game's addon menu: %s",
     MM.found or 0, #keep > 0 and table.concat(keep, ", ") or "none found", #MM.gathered, tostring(zoneOver),
-    tostring(h.zone and h.zone:GetText() or ""), tostring(h.coords and h.coords:GetText() or ""), MM.gameCoords or 0, tostring(MM.otherCoords or "none"))
+    tostring(h.zone and h.zone:GetText() or ""), tostring(h.coords and h.coords:GetText() or ""), MM.gameCoords or 0, tostring(MM.otherCoords or "none"), MM.compartment() and "beside the calendar" or "none (the + button instead)")
 end)
 add("infobar", "Info bar", function()
   need(NS.infobar and NS.infobar.on, "the info bar is off")

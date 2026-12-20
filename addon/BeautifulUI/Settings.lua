@@ -204,7 +204,7 @@ opt({mod = "minimap", key = "shape", kind = "choice", default = "square", card =
 opt({mod = "minimap", key = "size", kind = "choice", default = "M", card = "Minimap", label = "Size", choices = SIZES,
   tip = "Small, medium or large."})
 opt({mod = "minimap", key = "collect", kind = "toggle", default = true, card = "Minimap", label = "Gather addon buttons",
-  tip = "Other addons' minimap buttons go into one button at the map's corner."})
+  tip = "Other addons' minimap buttons are tidied away into the game's addon menu (the counter at the map's corner)."})
 opt({mod = "minimap", key = "zone", kind = "toggle", default = true, card = "Minimap", label = "Zone name",
   tip = "The zone's name and your coordinates across the top of the map."})
 opt({mod = "infobar", key = "enabled", kind = "toggle", default = true, card = "Info bar", label = "Info bar", reload = true,
