@@ -1572,11 +1572,13 @@ __units.nameplate2.group = nil; NP.added('nameplate2')
 return h, g[1], g[2], g[3], f.nameOnly""", ns51)
 check("(1.38.2) a name-only plate has no health text over the name; your party or raid keeps the whole plate", r == (False, False, True, True, True), r)
 r = lua(L51, """local NP = NS.plates; NamePlate1.UnitFrame:SetAlpha(1); local a = NamePlate1.UnitFrame:GetAlpha()
-__instance = 'raid'; NP.added('nameplate2'); local f2 = NP.byUnit.nameplate2; local b = NamePlate2.UnitFrame:GetAlpha()
-NP.added('nameplate1'); local e = NP.byUnit.nameplate1 ~= nil
-__instance = nil; NP.added('nameplate2')
-return a, f2 == nil, b, e, NP.byUnit.nameplate2 ~= nil""", ns51)
-check("(1.39.1) the game can't bring its plate's look back under ours; in a dungeon or raid friendly plates stay the game's (one name), enemies stay ours", r == (0, True, 1, True, True), r)
+local extra = CreateFrame('Frame', nil, NamePlate2); extra:SetAlpha(1)
+rawset(NamePlate2, '_kids', {NamePlate2.UnitFrame, extra, NP.plates[NamePlate2]})
+__instance = 'raid'; NP.added('nameplate2'); local f2 = NP.byUnit.nameplate2
+local b, c, mine = NamePlate2.UnitFrame:GetAlpha(), extra:GetAlpha(), f2 and f2:GetAlpha()
+extra:SetAlpha(1); local d = extra:GetAlpha(); __instance = nil
+return a, f2 ~= nil, b, c, d, mine > 0""", ns51)
+check("(1.40.1) the game can't bring its plate's look back under ours; in a raid your group gets ours too, and every other part of the game's plate fades (one name)", r == (0, True, 0, 0, 0, True), r)
 r = lua(L51, """local f = NS.plates.byUnit.nameplate1; __units.nameplate1.hp = 1000; __fire('UNIT_HEALTH', 'nameplate1'); local a = f.htext:GetText()
 __units.nameplate1.hp = 700; __fire('UNIT_HEALTH', 'nameplate1'); return a, f.htext:GetText()""", ns51)
 check("(1.36.1) no health numbers on a plate at full health; they come back when it drops", r == ("", "70%"), r)
