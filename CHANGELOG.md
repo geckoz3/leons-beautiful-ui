@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.38.0 (2026-12-20)
+
+Raid tools for everyone in a group, as a pop-out, in place of the game's raid manager. Reload UI is enough.
+
+- **Raid tools:** a small Raid tools tab now shows whenever you're in a group, not only while you lead. Click it and
+  a panel pops out under it (above it when the tab sits low on the screen) with the eight target markers, Ready
+  check, **Role check** (new), Pull in 10, Clear marks and **Leave group** (new). Click the tab again to close it.
+- Ready check, Role check and Pull in 10 need raid lead or assist and grey out without it. Target markers work for
+  anyone in a party and need lead or assist in a raid, like the game's.
+- **The game's raid manager** (the panel at the left edge with the groups and Leave Party) now hides while the raid
+  tools are on. Turn Raid tools off on the Raid card to get it back.
+
 ## 1.37.2 (2026-12-20)
 
 Raid frames you can read. Reload UI is enough.
