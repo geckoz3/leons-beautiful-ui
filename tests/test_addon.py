@@ -1977,8 +1977,8 @@ check("(1.42.1) the checked, lit and flash looks are pinned to the button's edge
 # ---------------------------------------------------------------- 1.45.0: the Action bars page goes by bar
 r = lua(L57, """local out = {}; for _, d in ipairs(NS.options.defsOf('actionbars', 'Action bars')) do if not d.more then out[#out+1] = d.label end end
 return table.concat(out, ',')""", ns57)
-check("(1.45.0) the Action bars card no longer has Bottom bars, Side bars, Extra bars or Pet and stance bars (each bar has Show this bar)",
-      r == "Action bars,Button size,Menu and bag bars,Experience bar", r)
+check("(1.45.0) the Action bars card no longer has Button size, Bottom bars, Side bars, Extra bars or Pet and stance bars (each bar has Show this bar)",
+      r == "Action bars,Menu and bag bars,Experience bar", r)
 
 # ---------------------------------------------------------------- 1.47.0: each frame's own scale
 L58, ns58 = boot(saved="{schema = 2, setupDone = true}")

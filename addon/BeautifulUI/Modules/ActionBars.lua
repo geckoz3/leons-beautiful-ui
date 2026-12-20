@@ -71,8 +71,7 @@ function AB.wanted(d)
   return NS.get("actionbars", "petStance") and true or false
 end
 function AB.size(d)
-  local o = d and AB.own(d)
-  -- (1.47.0) a bar's own size is now its scale (its box in move-frames mode); the old Small/Medium/Large per bar is left out
+  -- Preserve the base size of existing profiles. Each bar is adjusted with Scale.
   local s = AB.SIZE[NS.get("actionbars", "size")] or AB.SIZE.M
   if d and d.small then s = math.floor(s * AB.SMALL + 0.5) end
   return s
