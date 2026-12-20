@@ -2258,6 +2258,22 @@ local p = w.points or {}; return p[1] and p[1][1], p[1] and p[1][2] == NS.chat.b
 check("(1.60.2) the chat card has a darker well behind its lines, the size of the chat window, under the text", r == ("TOPLEFT", True, "BOTTOMRIGHT", True, True), r)
 check("no errors from 1.60.2", ns60.lastError is None, ns60.lastError)
 
+# ---------------------------------------------------------------- 1.60.3: Guild & Communities
+L61, ns61 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L61, """CommunitiesFrame = CreateFrame('Frame', 'CommunitiesFrame', UIParent); CommunitiesFrame.NineSlice = CreateFrame('Frame', nil, CommunitiesFrame)
+CommunitiesFrame.PortraitOverlay = CreateFrame('Frame', nil, CommunitiesFrame)
+CommunitiesFrame.ChatTab = CreateFrame('Button', nil, CommunitiesFrame); CommunitiesFrame.ChatTab:SetSize(40, 40)
+local ck = true; function CommunitiesFrame.ChatTab:GetChecked() return ck end
+CommunitiesFrame.InviteButton = CreateFrame('Button', nil, CommunitiesFrame); CommunitiesFrame.InviteButton.Left = CommunitiesFrame.InviteButton:CreateTexture(nil, 'BACKGROUND')
+CommunitiesFrame.StreamDropdown = CreateFrame('Frame', nil, CommunitiesFrame); CommunitiesFrame.StreamDropdown.Background = CommunitiesFrame.StreamDropdown:CreateTexture(nil, 'BACKGROUND')
+__fire('ADDON_LOADED', 'Blizzard_Communities')
+local c = rawget(CommunitiesFrame.ChatTab, 'buiCard')
+return NS.skins.done.CommunitiesFrame ~= nil, CommunitiesFrame.NineSlice:GetAlpha(), CommunitiesFrame.PortraitOverlay:GetAlpha(), c ~= nil and c.sel.shown,
+  CommunitiesFrame.InviteButton.Left:GetAlpha(), CommunitiesFrame.StreamDropdown.Background:GetAlpha(), NS.skins.err""", ns61)
+check("(1.60.3) Guild & Communities dresses when the game loads it: border, portrait, side tabs (chosen one marked), Invite Member and the channel drop-down",
+      r == (True, 0, 0, True, 0, 0, None), r)
+check("no errors from 1.60.3", ns61.lastError is None, ns61.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
