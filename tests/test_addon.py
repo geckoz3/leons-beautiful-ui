@@ -1589,6 +1589,12 @@ local b, c, mine = NamePlate2.UnitFrame:GetAlpha(), extra:GetAlpha(), f2 and f2:
 extra:SetAlpha(1); local d = extra:GetAlpha(); __instance = nil
 return a, f2 ~= nil, b, c, d, mine > 0""", ns51)
 check("(1.40.2) the game can't bring its plate's look back under ours; in a raid your group gets ours too, and every other part of the game's plate fades (one name)", r == (0, True, 0, 0, 0, True), r)
+r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate1
+__cvars.nameplateShowEnemies = '0'; __fire('CVAR_UPDATE', 'nameplateShowEnemies'); local off = {f.shown, NP.byUnit.nameplate2.shown}
+NP.added('nameplate1'); local still = f.shown
+__cvars.nameplateShowEnemies = '1'; __fire('CVAR_UPDATE', 'nameplateShowEnemies')
+return off[1], off[2], still, f.shown, NP.byUnit.nameplate2.shown""", ns51)
+check("(1.40.4) the game's nameplate key (V) hides our plates, friends' too, and brings them back", r == (False, False, False, True, True), r)
 r = lua(L51, """local f = NS.plates.byUnit.nameplate1; __units.nameplate1.hp = 1000; __fire('UNIT_HEALTH', 'nameplate1'); local a = f.htext:GetText()
 __units.nameplate1.hp = 700; __fire('UNIT_HEALTH', 'nameplate1'); return a, f.htext:GetText()""", ns51)
 check("(1.36.1) no health numbers on a plate at full health; they come back when it drops", r == ("", "70%"), r)

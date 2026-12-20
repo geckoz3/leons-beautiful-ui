@@ -797,7 +797,7 @@ T.GUIDE = {
     {"Copy", "The faint button at a window's top right puts its last 300 lines in a box to copy from, as plain text."},
     {"Fade old lines", "Lines fade out after a while, as the game does; turn it off to keep them."},
   }},
-  {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks.", {
+  {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks. The game's nameplate key (V) turns them all off and on.", {
     {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},
     {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, yellow when it's coming back to you, blue when another tank has it and red when it's on someone else; as damage or a healer, orange when you're close to pulling it and red when it's on you. A plate flashes red the moment you lose it (or, as damage, pull it). By your spec picks for you, from your spec or your tank stance, Righteous Fury or bear form."},
     {"Your target", "Its plate is 25% bigger (Target size) and edged in your theme's colour; the others fade a little (Fade the others, under More)."},
@@ -805,7 +805,7 @@ T.GUIDE = {
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
-    {"Friendly plates", "Just the name (players in their class colour), no bar, so cities stay clear; your own party and raid keep the whole plate. Health numbers hide at full health on every plate. Off: the game draws them. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
+    {"Friendly plates", "Just the name (players in their class colour), no bar, so cities stay clear; your own party and raid keep the whole plate. Health numbers hide at full health on every plate. Off: the game draws them."},
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},

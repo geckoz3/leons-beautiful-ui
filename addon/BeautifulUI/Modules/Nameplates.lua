@@ -380,6 +380,17 @@ function NP.fadeGame(plate, on)
   local ok, kids = pcall(function() return {plate:GetChildren()} end)
   if ok then for _, k in ipairs(kids) do if k ~= mine then NP.fadeOne(k, on) end end end
 end
+-- (1.40.4) the game's nameplate key (V, the "show enemy plates" choice) turns ours off and on too, friends' included,
+-- so V clears the screen as it does without Beautiful UI. Unknown (no value) counts as on.
+function NP.allowed()
+  local C = rawget(_G, "C_CVar")
+  local get = C and C.GetCVar or rawget(_G, "GetCVar")
+  return NS.V(get, "nameplateShowEnemies") ~= "0"
+end
+function NP.showAll()
+  local on = NP.allowed()
+  for _, f in pairs(NP.byUnit) do f:SetShown(on) end
+end
 function NP.added(unit)
   local plate = NP.plateOf(unit)
   -- your own plate (the game's personal resource display) stays the game's
@@ -397,7 +408,7 @@ function NP.added(unit)
   NP.layout(f)
   NP.byUnit[unit] = f
   NP.fadeGame(plate, true)
-  f:Show()
+  f:SetShown(NP.allowed())
   NP.update(f)
 end
 function NP.removed(unit)
@@ -455,6 +466,7 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NS.on("UNIT_TARGET", function(u) NP.onUnit("UNIT_TARGET", u) end)
     for e in pairs(NP.CAST) do NS.on(e, function(u) NP.onUnit(e, u) end) end
     NS.on("PLAYER_TARGET_CHANGED", function() NP.each(NP.target) end)
+    NS.on("CVAR_UPDATE", function(name) if NP.on and (name == nil or tostring(name):lower() == "nameplateshowenemies") then NP.showAll() end end)
     NS.on("RAID_TARGET_UPDATE", function() NP.each(NP.marker) end)
     NS.on("PLAYER_REGEN_ENABLED", function() NP.each(NP.paint) end)
     NS.on("UNIT_CLASSIFICATION_CHANGED", function(u) local f = NP.on and NP.byUnit[u]; if f then NP.paint(f); NP.target(f) end end)
