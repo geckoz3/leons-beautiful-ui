@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.60.2 (2026-12-20)
+- **Chat** lines now sit on a darker well inside the card, so the text reads more easily against the game world.
+
 ## 1.60.1 (2026-12-20)
 - **Friends list and Chat Channels** now match the rest of the UI: the bronze frame, round portrait and red buttons are
   gone for a slate card, slate buttons with white words, slate tabs with the open one underlined, slim scroll bars and
