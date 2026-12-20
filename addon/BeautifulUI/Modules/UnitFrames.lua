@@ -167,6 +167,17 @@ function UF.powerText(f)
   elseif mode == "value" then fs:SetText(short(cur))
   else fs:SetText(short(cur) .. " · " .. pct .. "%") end
 end
+-- (1.37.1) a name cut to n letters (UTF-8 safe), for frames too narrow for a long one
+function UF.cut(name, n)
+  if type(name) ~= "string" or not n then return name end
+  local out, count = {}, 0
+  for ch in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    count = count + 1
+    if count > n then break end
+    out[count] = ch
+  end
+  return table.concat(out)
+end
 -- the health text for a unit: plain numbers in our own maths; hidden ones only through the game's formatting
 function UF.healthText(fs, unit, mode)
   if mode == "none" then fs:SetText(""); return end
@@ -237,7 +248,7 @@ function UF.button(unit, id, parent)
   local C = K.C
   local f = CreateFrame("Button", "BeautifulUI_" .. id, parent or UIParent, "SecureUnitButtonTemplate")
   f.unit, f.id = unit, id
-  f.big, f.lead, f.afterLayout = true, false, false
+  f.big, f.lead, f.afterLayout, f.nameMax = true, false, false, false
   f.auraRow, f.auraOpts, f.auraIcons, f.auraCount = false, false, false, 0
   f.dims = function() local s = UF.SIZE.M; return s[1], s[2] end
   f.showPower = function() return NS.get("unitframes", "power") end
@@ -469,6 +480,7 @@ function UF.update(f)
     return
   end
   local name = NS.V(UnitName, unit)
+  if f.nameMax and name then name = UF.cut(name, f.nameMax()) end
   f.name:SetText(name or "")
   local lv = NS.V(UnitLevel, unit)
   f.level:SetText(lv and (lv < 0 and "??" or tostring(lv)) or "")
@@ -699,7 +711,7 @@ function UF.auraUpdate(f)
   local max = o.max or UF.MAX_AURAS
   local _, h = f.dims()
   local big, small = math.max(14, h - 10), math.max(12, math.floor((h - 10) * 0.7))
-  if o.side and o.side() == "inside" then big = math.max(10, math.floor(h * 0.42)); small = big end
+  if o.side and o.side() == "inside" then big = math.min(16, math.max(10, math.floor(h * 0.42))); small = big end
   local n = 0
   local exists = NS.V(UnitExists, f.unit)
   local function fill(filter, harm, size)
