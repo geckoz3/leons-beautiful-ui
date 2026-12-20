@@ -1736,6 +1736,8 @@ CharacterHeadSlotNormalTexture = CharacterHeadSlot:CreateTexture(nil, 'BORDER');
 CharacterFrame.ModeTabs = CreateFrame('Frame', nil, CharacterFrame); local mt = CreateFrame('Button', nil, CharacterFrame.ModeTabs); mt:SetSize(40, 40)
 mt.Background = mt:CreateTexture(nil, 'BACKGROUND'); mt.SelectedTexture = mt:CreateTexture(nil, 'OVERLAY'); mt.SelectedTexture:Show()
 mt.Icon = mt:CreateTexture(nil, 'ARTWORK'); mt.Mask = {}; CharacterFrame.ModeTabs.Tabs = {mt}
+mt.HasScript = function(self, e) return e ~= 'OnClick' end
+local hk = mt.HookScript; mt.HookScript = function(self, e, fn) if e == 'OnClick' then error("Cannot assign script handler for 'onclick'") end; return hk(self, e, fn) end
 PaperDollSidebarTabs = CreateFrame('Frame', 'PaperDollSidebarTabs', CharacterFrame)
 PaperDollSidebarTab1 = CreateFrame('Button', 'PaperDollSidebarTab1', PaperDollSidebarTabs); __sideArt = PaperDollSidebarTab1:CreateTexture(nil, 'BACKGROUND'); PaperDollSidebarTab1:Show()
 PaperDollSidebarTab1.Hider = PaperDollSidebarTab1:CreateTexture(nil, 'OVERLAY'); PaperDollSidebarTab1.Hider:Hide()
@@ -1746,7 +1748,7 @@ return __left:GetAlpha(), CharacterFrame.RightPaneHost.StoneBg:GetAlpha(), __chr
   CharacterModelScene.BackgroundTopLeft.shown, __zRing:GetAlpha(), zb and 1 or 1, __bronze:GetAlpha(), CharacterHeadSlotNormalTexture.shown,
   mt.Background:GetAlpha(), c ~= nil and c.sel.shown, __sideArt:GetAlpha(), lab and lab:GetText(), PaperDollSidebarTab1.buiLine.shown,
   __closeArt:GetAlpha(), d.well ~= nil, NS.lastError""", ns90)
-check("(1.42) Forever's character window: pane art, model backdrop, slot bronze, round tabs' art and close art go; stats lists keep theirs; slate tabs with words and a well",
+check("(1.42, 1.44.2: round tabs without OnClick) Forever's character window: pane art, model backdrop, slot bronze, round tabs' art and close art go; stats lists keep theirs; slate tabs with words and a well",
       r == (0, 0, 0, 0, False, 0, 1, 0, False, 0, True, 0, "Character", True, 0, True, None), r)
 r = lua(L90, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame
 local a = {__left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, CharacterHeadSlotNormalTexture.shown, d.well.shown, rawget(PaperDollSidebarTab1, 'buiLabel').shown}

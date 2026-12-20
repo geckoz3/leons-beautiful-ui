@@ -166,11 +166,23 @@ function S.miniButton(d, b, key, glyph)
   table.insert(d.backs, c)
   return c
 end
+-- (1.44.2) hook a script only where the object has it: Forever's round tabs aren't buttons, and hooking their
+-- OnClick stopped the whole Game windows part from starting. else: the script to try instead (OnMouseUp)
+function S.hook(obj, ev, fn, alt)
+  if type(obj) ~= "table" or not obj.HookScript then return false end
+  local has = obj.HasScript and obj:HasScript(ev)
+  if has == false then
+    if alt then return S.hook(obj, alt, fn) end
+    return false
+  end
+  local ok = pcall(obj.HookScript, obj, ev, fn)
+  if not ok and alt then return S.hook(obj, alt, fn) end
+  return ok
+end
 -- hovering a dressed button edges it in the theme's colour
 function S.hover(b, c)
-  if not b.HookScript then return end
-  b:HookScript("OnEnter", function() local l = NS.kit.C.line; if c.edge then c.edge:SetVertexColor(l[1], l[2], l[3], 1) end end)
-  b:HookScript("OnLeave", function() local e = NS.kit.C.edge; if c.edge then c.edge:SetVertexColor(e[1], e[2], e[3], e[4] or 1) end end)
+  S.hook(b, "OnEnter", function() local l = NS.kit.C.line; if c.edge then c.edge:SetVertexColor(l[1], l[2], l[3], 1) end end)
+  S.hook(b, "OnLeave", function() local e = NS.kit.C.edge; if c.edge then c.edge:SetVertexColor(e[1], e[2], e[3], e[4] or 1) end end)
 end
 function S.forever(d, f)
   local K = NS.kit
@@ -304,11 +316,9 @@ function S.sideTabs(d)
         tab.buiLine = ul
         table.insert(d.side, tab)
         table.insert(d.backs, label); table.insert(d.backs, ul)
-        if tab.HookScript then
-          tab:HookScript("OnEnter", function() S.sideTabsPaint(d) end)
-          tab:HookScript("OnLeave", function() S.sideTabsPaint(d) end)
-          tab:HookScript("OnClick", function() S.sideTabsPaint(d) end)
-        end
+        S.hook(tab, "OnEnter", function() S.sideTabsPaint(d) end)
+        S.hook(tab, "OnLeave", function() S.sideTabsPaint(d) end)
+        S.hook(tab, "OnClick", function() S.sideTabsPaint(d) end, "OnMouseUp")
       end
     end
   end
@@ -411,7 +421,7 @@ function S.charTab(d, tab, tn, i)
     c.square, c.index = square, i
     rawset(tab, "buiCard", c)
     table.insert(d.backs, c)
-    if tab.HookScript then tab:HookScript("OnClick", function() S.tabState(d) end) end
+    S.hook(tab, "OnClick", function() S.tabState(d) end, "OnMouseUp")
   end
   d.tabs = d.tabs or {}
   if not d.tabSeen then d.tabSeen = {} end
