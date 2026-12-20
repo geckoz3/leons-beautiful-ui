@@ -86,37 +86,58 @@ function AB.extras()
   for _, d in ipairs(AB.DEF) do if d.extra and AB.wanted(d) then table.insert(out, d.id) end end
   return out
 end
-function AB.stacked() return AB.rows() + #AB.extras() end
--- the top of the bottom bars (and the extra bars above them), in screen units from the bottom of the screen
-function AB.barsTop()
-  local s = AB.size()
-  return AB.base() + scaled(AB.stacked() * (s + AB.GAP) - AB.GAP)
+-- (1.37) each bar's shape (Bar shape card): how many buttons it shows and how many go in a row, so how many rows.
+-- Stored as {buttons, columns} per bar; out of the box every bar shows all its buttons in one row, the side bars in
+-- one column.
+function AB.shape(d)
+  local t = NS.get("actionbars", "shapes")
+  local s = type(t) == "table" and type(t[d.id]) == "table" and t[d.id] or nil
+  local n = math.max(1, math.min(d.n, math.floor(tonumber(s and s[1]) or d.n)))
+  local cols = math.floor(tonumber(s and s[2]) or (d.side and 1 or d.n))
+  cols = math.max(1, math.min(n, cols))
+  return n, cols, math.ceil(n / cols)
 end
+function AB.width(d)
+  local s, _, cols = AB.size(d), AB.shape(d)
+  return cols * (s + AB.GAP) - AB.GAP
+end
+function AB.height(d)
+  local s, _, _, rows = AB.size(d), AB.shape(d)
+  return rows * (s + AB.GAP) - AB.GAP
+end
+-- the bottom bars and the extra bars that show, from the bottom up: they stack, each as tall as its rows
+function AB.stack()
+  local out = {"bar1"}
+  if AB.rows() >= 2 then table.insert(out, "bar2") end
+  if AB.rows() >= 3 then table.insert(out, "bar3") end
+  for _, e in ipairs(AB.extras()) do table.insert(out, e) end
+  return out
+end
+-- how far up a stacked bar starts (screen units at scale 100%), or the height of the whole stack
+function AB.below(id)
+  local h = 0
+  for _, e in ipairs(AB.stack()) do
+    if e == id then return h end
+    h = h + AB.height(AB.byId[e]) + AB.GAP
+  end
+  return h
+end
+-- the top of the bottom bars (and the extra bars above them), in screen units from the bottom of the screen
+function AB.barsTop() return AB.base() + scaled(AB.below() - AB.GAP) end
 -- (1.35) and above the experience and reputation strips while they show there
 function AB.top() return AB.barsTop() + (XP and XP.room() or 0) end
-function AB.width(d)
-  local s = AB.size(d)
-  return d.n * (s + AB.GAP) - AB.GAP
+for _, id in ipairs({"bar1", "bar2", "bar3", "bar6", "bar7", "bar8"}) do
+  NS.posFor[id] = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(AB.below(id))} end
 end
-NS.posFor.bar1 = function() return {"BOTTOM", "BOTTOM", 0, AB.base()} end
-NS.posFor.bar2 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(AB.size() + AB.GAP)} end
-NS.posFor.bar3 = function() return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(2 * (AB.size() + AB.GAP))} end
 NS.posFor.bar4 = function() return {"RIGHT", "RIGHT", -8, 0} end
-NS.posFor.bar5 = function() return {"RIGHT", "RIGHT", -8 - scaled(AB.size() + AB.GAP), 0} end
-for _, id in ipairs({"bar6", "bar7", "bar8"}) do
-  NS.posFor[id] = function()
-    local row = AB.rows()
-    for i, e in ipairs(AB.extras()) do if e == id then row = AB.rows() + i - 1 end end
-    return {"BOTTOM", "BOTTOM", 0, AB.base() + scaled(row * (AB.size() + AB.GAP))}
-  end
-end
+NS.posFor.bar5 = function() return {"RIGHT", "RIGHT", -8 - scaled(AB.width(AB.byId.bar4) + AB.GAP), 0} end
 NS.posFor.stancebar = function() return {"BOTTOMLEFT", "BOTTOM", -scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
 NS.posFor.petbar = function() return {"BOTTOMRIGHT", "BOTTOM", scaled(AB.width(AB.byId.bar1)) / 2, AB.top() + 6} end
 -- the quest tracker, the bags and the tooltip spot keep clear of the side bars while they're on: the layout's place,
 -- moved left by the side bars' width
 function AB.besideSide(p)
   if not (AB.on and p and NS.get("actionbars", "side")) then return nil end
-  return {p[1], p[2], (p[3] or 0) - scaled(2 * (AB.size() + AB.GAP)), p[4]}
+  return {p[1], p[2], (p[3] or 0) - scaled(AB.width(AB.byId.bar4) + AB.width(AB.byId.bar5) + 2 * AB.GAP), p[4]}
 end
 NS.posFor.quests = function(_, p) return AB.besideSide(p) end
 NS.posFor.bags = function(_, p) return AB.besideSide(p) end
@@ -258,7 +279,7 @@ function AB.take(b, holder)
     rawset(b, "buiTakeHook", true)
     hooksecurefunc(b, "SetParent", function(self, p)
       local d = AB.on and AB.mine[self]
-      if d and d.holder and p ~= d.holder then
+      if d and d.holder and p ~= d.holder and p ~= d.spare then
         AB.movedBack = (AB.movedBack or 0) + 1
         AB.layout(d)
       end
@@ -266,7 +287,7 @@ function AB.take(b, holder)
     -- or anchors it to its own bar again (it may skip the layout function we hook): back into place in ours
     hooksecurefunc(b, "SetPoint", function(self, _, rel)
       local d = not AB.placing and AB.on and AB.mine[self]
-      if d and d.holder and rel ~= d.holder then
+      if d and d.holder and rel ~= d.holder and self:GetParent() ~= d.spare then
         AB.movedBack = (AB.movedBack or 0) + 1
         AB.layout(d)
       end
@@ -280,6 +301,9 @@ function AB.build(d)
   h:SetFrameStrata("LOW")
   h:SetSize(1, 1)
   d.holder, d.buttons = h, AB.buttonsOf(d)
+  -- (1.37) the buttons past the bar's shape wait in a hidden frame of their own: still the game's, just not shown
+  d.spare = CreateFrame("Frame", nil, h)
+  d.spare:Hide()
   AB.bars[d.id] = d
   NS.scaleFrame(h)
   NS.mover.add(h, d.id, L[d.label], "actionbars", {shown = function() return AB.wanted(d) end})
@@ -294,18 +318,20 @@ function AB.layout(d)
   if not d.holder then return end
   NS.LK.safe("ab layout " .. d.id, function()
     local s = AB.size(d)
-    local up = d.side
+    local n, cols = AB.shape(d)
     AB.placing = true
     for i, b in ipairs(d.buttons) do
-      AB.take(b, d.holder)
-      b:SetSize(s, s)
-      b:ClearAllPoints()
-      if up then b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", 0, -(i - 1) * (s + AB.GAP))
-      else b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", (i - 1) * (s + AB.GAP), 0) end
+      if i <= n then
+        AB.take(b, d.holder)
+        b:SetSize(s, s)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP))
+      else
+        AB.take(b, d.spare)
+      end
     end
     AB.placing = false
-    local len = math.max(1, d.n * (s + AB.GAP) - AB.GAP)
-    if up then d.holder:SetSize(s, len) else d.holder:SetSize(len, s) end
+    d.holder:SetSize(math.max(1, AB.width(d)), math.max(1, AB.height(d)))
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
   end)
 end
@@ -732,6 +758,6 @@ NS.on("BUI_SET", function(mod, key)
   if key == "menus" then if NS.get("actionbars", "menus") then AB.buildMenus(); NS.mover.placeAll() else AB.giveMenus() end
   elseif key == "keybinds" then AB.restyleAll()
   elseif key == "macros" then AB.restyleAll("macro")
-  elseif key == "size" or key == "rows" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll(); XP.update()
+  elseif key == "size" or key == "rows" or key == "shapes" or key == "side" or key == "extra" or key == "petStance" then AB.layoutAll(); XP.update()
   elseif key == "xp" or key == "rep" then XP.update() end
 end)

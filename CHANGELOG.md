@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.37.0 (2026-12-20)
+
+You can now choose how many buttons each action bar shows and in how many rows and columns. Reload UI is enough.
+
+- **Action bars, new Bar shape card:** pick a bar (main, bottom left, bottom right, the two side bars, the extra bars,
+  stance or pet), then set its Buttons, Rows and Columns. Rows and columns follow each other: 12 buttons in 2 rows
+  makes 6 columns. Buttons you leave out are hidden, so a bar with empty slots can show only the ones you use.
+- The bars above a taller bar move up to make room, and the second side bar moves left when the first gets wider.
+  A bar you've moved yourself stays where you put it.
+- Out of the box nothing changes: every bar shows all its buttons in one row, the side bars in one column. The card's
+  Reset gives every bar that back, and a bar's shape goes with a shared profile.
+
 ## 1.36.2 (2026-12-20)
 
 More fixes from the design critique (items 5 and 7). Reload UI is enough.
