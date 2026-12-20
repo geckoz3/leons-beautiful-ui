@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.54.0 (2026-12-20)
+- **Action bars** now use Scale on each bar. The old Button size control is gone and existing layouts keep their sizes.
+
 ## 1.53.0 (2026-12-20)
 - **Player and focus frames** now show buffs and debuffs in separate rows like your target. Hover over an icon for details.
 

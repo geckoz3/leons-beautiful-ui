@@ -83,7 +83,7 @@ O.NOTES = {
   ["Buffs and debuffs"] = "Choose compact icons for party and raid frames. Hover over a frame for all effects.",
   ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
   ["Buttons"] = "What each button shows, and when the bars show.",
-  ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8: whether it shows, its button size and its shape. A bar's box in move-frames mode has the same settings.",
+  ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8: whether it shows, its scale and its shape. A bar's box in move-frames mode has the same settings.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
 }
 
@@ -275,7 +275,7 @@ function O.control(parent, K, d, x, y, w)
       end
       local sync = sz.Sync
       function sz:Sync() if self.held or wait ~= nil then return end; sync(self) end
-      tipOn(sz, L["Scale"], L["This bar's own size, on top of the Action bars card's Button size. 100% is as the layout has it."])
+      tipOn(sz, L["Scale"], L["Scale this bar and its buttons together. 100% uses the layout's original size."])
       table.insert(c.parts, sz)
     end
     local rows = {
