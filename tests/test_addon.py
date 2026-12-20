@@ -1712,6 +1712,18 @@ local tabs = c.parts[1]; tabs.btns[6]:GetScript('OnClick')(tabs.btns[6]); return
 check("(1.41.1) the Each bar card has a tab for each bar (1-8, then stance and pet)", r == ("bar6", "Action bar 6", 8, 2), r)
 check("no errors from 1.41.1", ns56.lastError is None, ns56.lastError)
 
+# ---------------------------------------------------------------- 1.42.1: lit and checked looks fit the square
+L57, ns57 = boot(saved="{schema = 2, setupDone = true}", before="""
+local function tex(b) local t = b:CreateTexture(); t:SetSize(46, 45); t:SetPoint('TOPLEFT', b, 'TOPLEFT', 0, 0); return t end
+local f = ActionButton7; local ck, hl = tex(f), tex(f); rawset(f, '__ck', ck); rawset(f, '__hl', hl)
+rawset(f, 'GetCheckedTexture', function() return ck end); rawset(f, 'GetHighlightTexture', function() return hl end)
+rawset(f, 'Flash', tex(f))""")
+r = lua(L57, """local b = ActionButton7; local ck, hl, fl = rawget(b, '__ck'), rawget(b, '__hl'), rawget(b, 'Flash')
+if not ck then return 'no mock' end
+local p1, p2 = ck.points[1], ck.points[2]
+return #ck.points, p1[1], p1[2] == b, p2[1], p2[2] == b, #hl.points, #fl.points, NS.bars.misfit(b)""", ns57)
+check("(1.42.1) the checked, lit and flash looks are pinned to the button's edges, so they shrink with it", r == (2, "TOPLEFT", True, "BOTTOMRIGHT", True, 2, 2, 0), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
