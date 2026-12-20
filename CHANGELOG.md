@@ -3,7 +3,7 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.45.1 (2026-12-20)
+## 1.45.2 (2026-12-20)
 
 Reload UI is enough.
 
@@ -14,6 +14,14 @@ Reload UI is enough.
   our tabs are kept one layer above the chat every time the game re-levels it. Unchosen tabs are a little brighter.
 - **Fixed:** an error in the chat's watcher stopped it for the rest of the session; it now keeps running and the
   self-check shows the error.
+
+## 1.45.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** Game windows showed "Couldn't start" and the character window kept the game's gold look. Forever's round
+  tabs beside the character window can't take a click hook, and hooking one stopped the whole part (`S.charTab` in
+  Skins.lua). Hooks now go only where the object has that script.
 
 ## 1.45.0 (2026-12-20)
 
