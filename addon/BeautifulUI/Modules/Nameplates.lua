@@ -361,22 +361,24 @@ function NP.nameOnly(unit)
   if NS.V(rawget(_G, "UnitInParty"), unit) or NS.V(rawget(_G, "UnitInRaid"), unit) then return false end
   return true
 end
--- the game's own look on a plate fades out (alpha only: its frames keep working), and back when ours isn't on it
--- (1.39.1) the game sets its plate's alpha again (range, target, stacking): while ours is on it, it goes straight back to 0
-function NP.fadeGame(plate, on)
-  local uf = rawget(plate, "UnitFrame")
-  if type(uf) ~= "table" or not uf.SetAlpha then return end
-  rawset(uf, "buiFaded", on and true or false)
-  if on and not rawget(uf, "buiFadeHook") then
-    rawset(uf, "buiFadeHook", true)
-    hooksecurefunc(uf, "SetAlpha", function(self, a) if rawget(self, "buiFaded") and a ~= 0 then self:SetAlpha(0) end end)
+-- the game's own look on a plate fades out (alpha only: its frames keep working), and back when ours isn't on it.
+-- (1.39.1) the game sets its alpha again (range, target, stacking): while ours is on it, it goes straight back to 0.
+-- (1.40.2) every part of the plate but ours fades, not only its UnitFrame: in dungeons and raids the game draws group
+-- members' plates (name, level, class badge) in a part of its own, which showed through under ours
+function NP.fadeOne(part, on)
+  if type(part) ~= "table" or type(part.SetAlpha) ~= "function" then return end
+  rawset(part, "buiFaded", on and true or false)
+  if on and not rawget(part, "buiFadeHook") then
+    rawset(part, "buiFadeHook", true)
+    hooksecurefunc(part, "SetAlpha", function(self, a) if rawget(self, "buiFaded") and a ~= 0 then self:SetAlpha(0) end end)
   end
-  uf:SetAlpha(on and 0 or 1)
+  pcall(part.SetAlpha, part, on and 0 or 1)
 end
--- (1.39.1) inside a dungeon or raid the game keeps friendly plates to itself: ours stays off them, so there's one name
-function NP.gameKeeps(unit)
-  if NS.V(rawget(_G, "UnitIsFriend"), "player", unit) ~= true then return false end
-  return NS.V(rawget(_G, "IsInInstance")) and true or false
+function NP.fadeGame(plate, on)
+  local mine = NP.plates[plate]
+  NP.fadeOne(rawget(plate, "UnitFrame"), on)
+  local ok, kids = pcall(function() return {plate:GetChildren()} end)
+  if ok then for _, k in ipairs(kids) do if k ~= mine then NP.fadeOne(k, on) end end end
 end
 function NP.added(unit)
   local plate = NP.plateOf(unit)
@@ -389,7 +391,7 @@ function NP.added(unit)
     NP.count = NP.count + 1
   end
   if f.unit and NP.byUnit[f.unit] == f then NP.byUnit[f.unit] = nil end
-  if not NP.wanted(unit) or NP.gameKeeps(unit) then f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
+  if not NP.wanted(unit) then f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
   f.unit, f.cast.unit = unit, unit
   f.nameOnly = NP.nameOnly(unit)
   NP.layout(f)

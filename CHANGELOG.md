@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.40.2 (2026-12-20)
+
+Beautiful UI's plates for your group in dungeons and raids too, with one name each. Reload UI is enough.
+
+- **Friendly plates:** in a dungeon or raid your group gets Beautiful UI's slim plate again, not the game's big one with
+  the level badge. 1.39.1 handed them back to the game to stop the double names; this fixes the double names instead.
+- **Fixed:** the game's plate showed through under ours (two names, two bars). Only its main part was faded before; now
+  every part of the game's plate fades and stays faded (`NP.fadeGame` fades each child but ours). The self-check lists
+  a plate's parts in case one still shows.
+
 ## 1.40.1 (2026-12-20)
 
 Reload UI is enough.

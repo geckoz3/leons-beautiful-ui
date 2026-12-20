@@ -259,10 +259,22 @@ add("nameplates", "Nameplates", function()
     local uf = rawget(f.plate, "UnitFrame")
     if type(uf) == "table" and uf.GetAlpha and uf:GetAlpha() == 0 then faded = faded + 1 end
   end
-  return "pass", string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s; UnitClassification: %s; your class can purge: %s",
+  -- (1.40.2) what a plate is made of, so a part of the game's that still shows can be named
+  local parts = {}
+  for _, f in pairs(NP.byUnit) do
+    local ok, kids = pcall(function() return {f.plate:GetChildren()} end)
+    for _, k in ipairs(ok and kids or {}) do
+      if k ~= f then
+        local n = (k.GetName and k:GetName()) or (k.GetObjectType and k:GetObjectType()) or "?"
+        table.insert(parts, string.format("%s %.1f", tostring(n), k.GetAlpha and (k:GetAlpha() or 1) or 1))
+      end
+    end
+    break
+  end
+  return "pass", string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s; UnitClassification: %s; your class can purge: %s; one plate's game parts: %s",
     NP.count, shown, faded, NS.api("NamePlate", "GetNamePlates") and "yes" or "no", NS.LK.fn("UnitThreatSituation") and "yes" or "no",
     NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role(), NS.LK.fn("UnitClassification") and "yes" or "no",
-    NP.canPurge and (NP.canPurge() and "yes" or "no") or "?")
+    NP.canPurge and (NP.canPurge() and "yes" or "no") or "?", #parts > 0 and table.concat(parts, ", ") or "none")
 end)
 add("skins", "Game windows", function()
   need(NS.skins and NS.skins.on, "game windows are off")
