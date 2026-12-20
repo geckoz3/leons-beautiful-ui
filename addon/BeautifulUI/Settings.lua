@@ -179,8 +179,8 @@ opt({mod = "actionbars", key = "size", kind = "choice", default = "M", card = "A
   tip = "Small, medium or large buttons on every bar."})
 opt({mod = "actionbars", key = "menus", kind = "toggle", default = true, card = "Action bars", label = "Menu and bag bars",
   tip = "The game's menu buttons and bag buttons in slate cards of their own, placed in move-frames mode. Off gives them back to the game."})
-opt({mod = "actionbars", key = "shapes", kind = "shapes", default = nil, card = "Bar shape", label = "Bar shape",
-  tip = "Pick a bar, then how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."})
+opt({mod = "actionbars", key = "shapes", kind = "shapes", default = nil, card = "Each bar", label = "Each bar",
+  tip = "Pick a bar, then its own settings: whether it shows, its button size, how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."})
 opt({mod = "actionbars", key = "keybinds", kind = "toggle", default = true, card = "Buttons", label = "Keybind text",
   tip = "The key for each button, shortened (S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4)."})
 opt({mod = "actionbars", key = "macros", kind = "toggle", default = true, card = "Buttons", label = "Macro names",

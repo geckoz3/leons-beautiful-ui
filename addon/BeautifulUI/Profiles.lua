@@ -222,6 +222,8 @@ function PR.fits(d, v)
     for k, s in pairs(v) do
       if type(k) ~= "string" or #k > 12 or type(s) ~= "table" then return false end
       for i = 1, 2 do if type(s[i]) ~= "number" or s[i] < 1 or s[i] > 12 or s[i] ~= math.floor(s[i]) then return false end end
+      if s[3] ~= nil and type(s[3]) ~= "boolean" then return false end
+      if s[4] ~= nil and s[4] ~= "S" and s[4] ~= "M" and s[4] ~= "L" then return false end
     end
     return true
   end
