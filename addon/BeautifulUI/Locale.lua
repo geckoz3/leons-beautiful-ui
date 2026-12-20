@@ -801,7 +801,7 @@ T.GUIDE = {
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
-    {"Friendly plates", "Just the name (players in their class colour), no bar, so cities stay clear; health numbers hide at full health on every plate. Off: the game draws them. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
+    {"Friendly plates", "Just the name (players in their class colour), no bar, so cities stay clear; your own party and raid keep the whole plate. Health numbers hide at full health on every plate. Off: the game draws them. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},

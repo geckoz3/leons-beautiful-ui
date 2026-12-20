@@ -346,6 +346,9 @@ function UnitThreatSituation(p, u) return __threat[u] end
 __marks = {nameplate1 = 8}
 function GetRaidTargetIndex(u) return __marks[u] end
 function UnitCanAttack(a, u) return U(u) ~= nil and (U(u).reaction or 5) <= 4 end
+function UnitIsFriend(a, u) return U(u) ~= nil and (U(u).reaction or 5) >= 5 end
+function UnitInParty(u) return U(u) ~= nil and U(u).group == true end
+function UnitInRaid(u) return U(u) ~= nil and U(u).group == true and 1 or nil end
 __role = "DAMAGER"
 function GetSpecializationRole() return __role end
 
