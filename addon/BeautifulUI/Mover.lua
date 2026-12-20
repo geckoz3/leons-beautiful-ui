@@ -366,9 +366,12 @@ function MV.syncBoxes()
       if b.EnableKeyboard then b:EnableKeyboard(sel and not lk) end
       local show = MV.on and (not e.opts.shown or e.opts.shown()) and MV.groupShows(e) and true or false
       b:SetShown(show)
-      -- a box with a preview needs no fill; the others (the minimap, the info bar, the reminders) show their frame
-      local pv = show and MV.preview(e)
-      if b.fill then b.fill:SetAlpha(pv and 0 or 1) end
+      -- (1.45.0) a frame that's on screen shows itself (your real bars, unit frames, minimap...): its box is only an
+      -- outline. A preview is drawn only for one that isn't there now (no target, no group, a tooltip, faded out).
+      local real = show and MV.hasReal(e)
+      if real and b.pv then b.pv:Hide(); b.pv, b.pvSig = false, false end
+      local pv = show and not real and MV.preview(e)
+      if b.fill then b.fill:SetAlpha((pv or real) and 0 or 1) end
       MV.ghost(e, pv and true or false)
       MV.syncTag(b)
     end
@@ -434,6 +437,33 @@ function MV.realOf(e)
     if ok and type(list) == "table" then return list end
   end
   return {e.frame}
+end
+-- (1.45.0) is the frame itself on screen now: shown, and not faded out (by its Show choice; our own fading while a
+-- preview covers it doesn't count)
+MV.NEVER_REAL = {tooltip = true} -- the tooltip's box is a place, not a frame: always its sample
+local function exists(u) return type(u) == "string" and UnitExists and NS.V(UnitExists, u) and true or false end
+function MV.hasReal(e)
+  local kind = MV.kindOf(e)
+  if MV.NEVER_REAL[e.id] then return false end
+  -- a unit frame is there when its unit is (the game hides the frame without one, but not always at once)
+  if kind == "unit" then
+    local u = rawget(e.frame, "unit")
+    if type(u) == "string" and not exists(u) then return false end
+  elseif kind == "party" or kind == "raid" then
+    -- a group block is there when one of its members is
+    for _, c in ipairs({e.frame:GetChildren()}) do
+      if type(c) == "table" and exists(rawget(c, "unit")) and c.IsVisible and c:IsVisible() then return true end
+    end
+    return false
+  end
+  for _, f in ipairs(MV.realOf(e)) do
+    if type(f) == "table" and f.IsVisible and f:IsVisible() then
+      local a = MV.ghosted[f]
+      if a == nil then a = f.GetAlpha and f:GetAlpha() or 1 end
+      if (tonumber(a) or 1) > 0.05 then return true end
+    end
+  end
+  return false
 end
 function MV.ghost(e, on)
   for _, f in ipairs(MV.realOf(e)) do
@@ -825,7 +855,7 @@ function MV.select(e)
   for _, d in ipairs(NS.SETTINGS) do
     if bar then
       if d.mod == "actionbars" and d.kind == "shapes" then table.insert(defs, setmetatable({pick = e.id}, {__index = d})) end
-    elseif d.mod == e.mod and not d.more and d.kind ~= "theme" and d.kind ~= "picture" and d.kind ~= "shapes" then table.insert(defs, d) end
+    elseif d.mod == e.mod and d.card and not d.more and d.kind ~= "theme" and d.kind ~= "picture" and d.kind ~= "shapes" then table.insert(defs, d) end
   end
   y = NS.options and NS.options.controls(body, K, defs, 14, y, 272) or y
   y = MV.pinControls(body, K, e, y)

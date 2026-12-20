@@ -152,9 +152,9 @@ groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1]
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
 check("a changed setting is stored; set back to its default it isn't", r == ("percent", None, "both"), r)
-r = lua(L, "local d = NS.SETTING['quick.preset']; local n = 0; for _, x in ipairs(NS.SETTINGS) do if not (x.label and x.tip and x.card) then n = n + 1 end end; return n", ns)
-check("every setting has a label, a tip and a card", r == 0, r)
-r = lua(L, "local n = {}; for _, d in ipairs(NS.SETTINGS) do local k = d.mod .. d.card; if not d.more then n[k] = (n[k] or 0) + 1 end end; local m = 0; for _, v in pairs(n) do if v > m then m = v end end; return m", ns)
+r = lua(L, "local d = NS.SETTING['quick.preset']; local n = 0; for _, x in ipairs(NS.SETTINGS) do if not (x.label and x.tip and (x.card or x.hidden)) then n = n + 1 end end; return n", ns)
+check("every setting has a label, a tip and a card (or is hidden: 1.45.0)", r == 0, r)
+r = lua(L, "local n = {}; for _, d in ipairs(NS.SETTINGS) do local k = d.mod .. tostring(d.card); if not d.more and d.card then n[k] = (n[k] or 0) + 1 end end; local m = 0; for _, v in pairs(n) do if v > m then m = v end end; return m", ns)
 check("no card shows more than 8 choices before More", r <= 8, r)
 
 # ---------------------------------------------------------------- 4. the text table
@@ -992,33 +992,43 @@ r = lua(L28, "NS.set('actionbars', 'side', false); local a, b = NS.bags.spot.poi
 check("with the side bars off, at the layout's own place", r == (-20, -24), r)
 r = lua(L28, "OpenAllBags(); local w = NS.bags.win.bags; ObjectiveTrackerFrame:SetSize(240, 2000); __gameLayout(); return NS.bags.spot:GetWidth() == w:GetWidth(), NS.bags.spot:GetHeight() == w:GetHeight(), w:GetWidth() > 400, NS.quests.spot:GetWidth(), NS.quests.spot:GetHeight()", ns28)
 check("the bags and quest tracker spots take their window's real size (the tracker's height capped)", r == (True, True, True, 240, 560), r)
-r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local out = {}
-for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'castbar', 'party', 'bar1', 'bar4', 'tooltip', 'quests'}) do
-  local e = M.byId[id]; if not (e and e.box and e.box.pv and e.box.pv.shown ~= false) then out[#out+1] = id end
+r = lua(L28, """NS.mover.unlock(); local M = NS.mover; local real, pv = {}, {}
+for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'party', 'bar1', 'bar4', 'tooltip', 'quests', 'minimap'}) do
+  local e = M.byId[id]; if e and e.box and e.box.pv and e.box.pv.shown ~= false then pv[#pv+1] = id else real[#real+1] = id end
 end
-local mm = M.byId.minimap.box; return table.concat(out, ','), mm.pv, mm.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha(), M.byId.bags.box.shown""", ns28)
-check("move-frames mode: every frame's box shows a preview; the minimap's shows the real one (a slate fill); (1.27.1) no bags box (the bag window moves by its title)", r == ("", False, 1, 0, False), r)
-r = lua(L28, """local M = NS.mover
-local a1, a2, a3, a4 = M.byId.player.frame:GetAlpha(), ObjectiveTrackerFrame:GetAlpha(), M.byId.raid.box:IsShown(), M.byId.party.box:IsShown()
+return table.concat(real, ','), table.concat(pv, ','), M.byId.minimap.box.fill:GetAlpha(), M.byId.player.box.fill:GetAlpha(),
+  M.byId.player.frame:GetAlpha(), M.byId.bar1.frame:GetAlpha(), M.byId.bags.box.shown""", ns28)
+check("(1.45.0) move-frames mode shows the frames that are there (player, target, group, bars, quests, minimap) as themselves, in an outline box; the tooltip's place gets its sample; no bags box",
+      r == ("player,target,tot,focus,pet,bar1,bar4,quests,minimap", "party,tooltip", 0, 0, 1, 1, False), r)
+r = lua(L28, """local M = NS.mover; local keep = {}
+for _, u in ipairs({'target', 'targettarget', 'focus', 'pet', 'party1', 'party2'}) do keep[u] = __units[u]; __units[u] = nil end
+M.syncBoxes(); local out = {}
+for _, id in ipairs({'player', 'target', 'tot', 'focus', 'pet', 'party'}) do local b = M.byId[id].box; out[#out+1] = (b.pv and b.pv.shown ~= false) and 'pv' or 'real' end
+local a1, a2 = M.byId.target.frame:GetAlpha(), M.byId.player.frame:GetAlpha()
+M.lock(); local c1 = M.byId.target.frame:GetAlpha()
+for u, v in pairs(keep) do __units[u] = v end
+return table.concat(out, ','), a1, a2, c1""", ns28)
+check("(1.45.0) with no target, focus, pet or group, those get a sample (their real frame faded behind it); Done gives every frame back",
+      r == ("real,pv,pv,pv,pv,pv", 0, 1, 1), r)
+r = lua(L28, """local M = NS.mover; M.unlock()
+local a3, a4 = M.byId.raid.box:IsShown(), M.byId.party.box:IsShown()
 M.group = 'raid25'; M.syncBoxes()
-local b1, b2, b3 = M.byId.raid.box:IsShown(), M.byId.party.box:IsShown(), M.byId.party.frame:GetAlpha()
-M.lock()
-local c1, c2, c3 = M.byId.player.frame:GetAlpha(), ObjectiveTrackerFrame:GetAlpha(), M.byId.party.frame:GetAlpha()
-M.group = 'party'; M.unlock()
-return a1, a2, a3, a4, b1, b2, b3, c1, c2, c3""", ns28)
-check("(1.12.1) the real frames fade behind their previews (the quest tracker too), one group shows at a time, and all come back on Done",
-      r == (0, 0, False, True, True, False, 1, 1, 1, 1), r)
-r = lua(L28, """local function texts(f, out) for _, t in ipairs(__fonts) do local p = t:GetParent(); while p do if p == f then out[#out+1] = t:GetText(); break end; p = p:GetParent() end end; return out end
-local M = NS.mover; local pl = table.concat(texts(M.byId.player.box.pv, {}), '|'); local tg = table.concat(texts(M.byId.target.box.pv, {}), '|')
-local q = table.concat(texts(M.byId.quests.box.pv, {}), '|'); local cast = table.concat(texts(M.byId.castbar.box.pv, {}), '|')
-local n = 0; for _, t in ipairs(__fonts) do if t:GetText() == '1' then local p = t:GetParent(); while p do if p == M.byId.bar1.box.pv then n = n + 1; break end; p = p:GetParent() end end end
-return pl, tg, q:find('A sample quest') ~= nil, cast, n""", ns28)
-check("the previews show the real player and target, sample quests, a cast and the main bar's keybinds", r[0].startswith("Leon|") and r[1].startswith("Hogger|") and r[2:] == (True, "Hearthstone|4.0", 1), r)
+local b1, b2 = M.byId.raid.box:IsShown(), M.byId.party.box:IsShown()
+M.lock(); M.group = 'party'
+return a3, a4, b1, b2""", ns28)
+check("(1.12.1) one group shows at a time in move-frames mode", r == (False, True, True, False), r)
+r = lua(L28, """local M = NS.mover; local keep = __units.target; __units.target = nil; M.unlock()
+local function texts(f, out) for _, t in ipairs(__fonts) do local p = t:GetParent(); while p do if p == f then out[#out+1] = t:GetText(); break end; p = p:GetParent() end end; return out end
+local tg = table.concat(texts(M.byId.target.box.pv, {}), '|'); local tip = table.concat(texts(M.byId.tooltip.box.pv, {}), '|')
+local pv = M.byId.target.box.pv; M.syncBoxes(); local same = M.byId.target.box.pv == pv
+__units.target = keep; M.syncBoxes(); local gone = M.byId.target.box.pv == false
+return tg:find('Defias Bandit') ~= nil, tip ~= '', same, gone""", ns28)
+check("(1.45.0) a sample target while you have none, drawn once; it gives way to the real frame when you pick one", r == (True, True, True, True), r)
 r = lua(L28, """local b = NS.mover.byId.infobar.box; local a = b.tag.shown; b.scripts.OnEnter(b); local h = b.tag.shown; local up = b.tag.points[1][1]
 b.cy = 380; UIParent:SetSize(1366, 768); NS.mover.syncTag(b); local p = b.tag.points[1]
 b.scripts.OnLeave(b); return a, h, up, p[1], p[2] == b, p[3], b.tag.shown""", ns28)
 check("a frame's name is on a tag outside its box, shown while pointed at (under it at the top of the screen)", r == (False, True, "BOTTOMLEFT", "TOPLEFT", True, "BOTTOMLEFT", False), r)
-r = lua(L28, "local M = NS.mover; local pv = M.byId.player.box.pv; M.syncBoxes(); local same = M.byId.player.box.pv == pv; NS.set('unitframes', 'playerSize', 'L'); local again = M.byId.player.box.pv ~= pv; NS.set('unitframes', 'playerSize', 'M'); return same, again", ns28)
+r = lua(L28, "local M = NS.mover; local keep = __units.player; __units.player = nil; M.syncBoxes(); local pv = M.byId.player.box.pv; M.syncBoxes(); local same = M.byId.player.box.pv == pv; NS.set('unitframes', 'playerSize', 'L'); local again = M.byId.player.box.pv ~= pv; NS.set('unitframes', 'playerSize', 'M'); __units.player = keep; M.syncBoxes(); return same, again", ns28)
 check("a preview is drawn again only when its frame's size or settings change", r == (True, True), r)
 r = lua(L28, '''NS.set("mover", "grid", 0); local M = NS.mover; local b = M.byId.player.box; local t = M.byId.target.box
 local tx, ty = M.centreOf(t)
@@ -1760,8 +1770,7 @@ local cards = 0; for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') == 
 local sl = c.parts[#c.parts]; local inner = sl.slider
 inner.scripts.OnMouseDown(inner); inner:SetValue(2); local during = NS.get('actionbars', 'shapes'); inner:SetValue(3); __runTimers()
 local still = NS.get('actionbars', 'shapes'); inner.scripts.OnMouseUp(inner)
-local v = NS.get('actionbars', 'shapes').bar6; MV.syncBoxes(); local pv = MV.byId.bar6.box.pv
-local xs, ys = {}, {}; local kids = {pv:GetChildren()}
+local v = NS.get('actionbars', 'shapes').bar6; MV.syncBoxes()
 return cards, during, still, v[1], v[2], NS.bars.bars.bar6.holder:GetWidth() < 150, NS.LK.lastError""", ns56)
 check("(1.41.1) only that bar's settings; dragging Columns changes the bar when the drag ends, not at every step", r == (0, None, None, 12, 3, True, None), r)
 r = lua(L56, """NS.set('actionbars', 'shapes', nil); local c; for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') == 'bar6' then c = x end end
@@ -1785,6 +1794,12 @@ if not ck then return 'no mock' end
 local p1, p2 = ck.points[1], ck.points[2]
 return #ck.points, p1[1], p1[2] == b, p2[1], p2[2] == b, #hl.points, #fl.points, NS.bars.misfit(b)""", ns57)
 check("(1.42.1) the checked, lit and flash looks are pinned to the button's edges, so they shrink with it", r == (2, "TOPLEFT", True, "BOTTOMRIGHT", True, 2, 2, 0), r)
+
+# ---------------------------------------------------------------- 1.45.0: the Action bars page goes by bar
+r = lua(L57, """local out = {}; for _, d in ipairs(NS.options.defsOf('actionbars', 'Action bars')) do if not d.more then out[#out+1] = d.label end end
+return table.concat(out, ',')""", ns57)
+check("(1.45.0) the Action bars card no longer has Bottom bars, Side bars, Extra bars or Pet and stance bars (each bar has Show this bar)",
+      r == "Action bars,Button size,Menu and bag bars,Experience bar", r)
 
 print()
 if FAILS:

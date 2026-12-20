@@ -166,16 +166,18 @@ opt({mod = "raid", key = "grow", kind = "choice", default = "columns", card = "R
   choices = {{"columns", "Side by side"}, {"rows", "Stacked"}}})
 
 -- ---------------------------------------------------------------- Action bars
+-- (1.45.0) which bars show is set one bar at a time (Each bar, Show this bar). Bottom bars, Side bars, Extra bars and
+-- Pet and stance bars stay as hidden settings: the layouts set them, and a bar left as it is follows them.
 opt({mod = "actionbars", key = "enabled", kind = "toggle", default = true, card = "Action bars", label = "Action bars", reload = true,
   tip = "Beautiful UI's action bars in place of the game's. Your buttons, keybinds and paging stay the game's own."})
-opt({mod = "actionbars", key = "rows", kind = "choice", default = 2, card = "Action bars", label = "Bottom bars",
+opt({mod = "actionbars", key = "rows", kind = "choice", default = 2, card = false, hidden = true, label = "Bottom bars",
   tip = "How many bars stack at the bottom: the main bar, then the game's bottom left and bottom right bars.",
   choices = {{1, "1"}, {2, "2"}, {3, "3"}}})
-opt({mod = "actionbars", key = "side", kind = "toggle", default = true, card = "Action bars", label = "Side bars",
+opt({mod = "actionbars", key = "side", kind = "toggle", default = true, card = false, hidden = true, label = "Side bars",
   tip = "The game's two right-hand bars, standing up at the right edge."})
-opt({mod = "actionbars", key = "extra", kind = "toggle", default = true, card = "Action bars", label = "Extra bars",
+opt({mod = "actionbars", key = "extra", kind = "toggle", default = true, card = false, hidden = true, label = "Extra bars",
   tip = "The game's bars 6, 7 and 8 (those it showed), stacked above the bottom bars."})
-opt({mod = "actionbars", key = "petStance", kind = "toggle", default = true, card = "Action bars", label = "Pet and stance bars",
+opt({mod = "actionbars", key = "petStance", kind = "toggle", default = true, card = false, hidden = true, label = "Pet and stance bars",
   tip = "Your pet's buttons (while you have a pet) and your stances, forms or auras, above the bottom bars."})
 opt({mod = "actionbars", key = "size", kind = "choice", default = "M", card = "Action bars", label = "Button size", choices = SIZES,
   tip = "Small, medium or large buttons on every bar."})
@@ -193,8 +195,8 @@ opt({mod = "actionbars", key = "rep", kind = "toggle", default = true, card = "A
   tip = "The faction you watch, in its standing's colour, over the bars. At the top level it takes the experience bar's place."})
 opt({mod = "actionbars", key = "show", kind = "choice", default = "always", card = "Buttons", label = "Show", choices = SHOW,
   tip = "When the bars show. Faded bars still work: their keys and clicks go through."})
-opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = false, card = "Buttons", label = "Side bars on mouse over", more = true,
-  tip = "The side bars show only while the mouse is over them, whatever Show says."})
+opt({mod = "actionbars", key = "sideHover", kind = "toggle", default = false, card = "Buttons", label = "Bars 4 and 5 on mouse over", more = true,
+  tip = "Action bars 4 and 5 (the side bars) show only while the mouse is over them, whatever Show says."})
 opt({mod = "actionbars", key = "hide", kind = "flags", default = 1, card = "Buttons", label = "Also hide", choices = HIDE, more = true,
   tip = "Hide the bars at these times too, whatever Show says: when mounted, out of the box. Mouse over still brings them back."})
 
