@@ -355,8 +355,8 @@ opt({mod = "bags", key = "enabled", kind = "toggle", default = true, card = "Bag
 opt({mod = "bags", key = "view", kind = "choice", default = "sections", card = "Bags", label = "View",
   tip = "Your items in sections (new items, gear, consumables, trade goods, quest items, junk, other), or every slot in one big grid. The switch in the bag window's header does the same.",
   choices = {{"sections", "Sections"}, {"grid", "One grid"}}})
-opt({mod = "bags", key = "columns", kind = "slider", default = 12, lo = 10, hi = 20, step = 1, card = "Bags", label = "Slots across",
-  tip = "How many slots wide the bag and bank windows are."})
+opt({mod = "bags", key = "columns", kind = "slider", default = 12, lo = 6, hi = 24, step = 1, card = "Bags", label = "Slots across",
+  tip = "How many slots wide the bag and bank windows are. Dragging the grip at a window's bottom right sets it too."})
 opt({mod = "bags", key = "bank", kind = "toggle", default = true, card = "Bags", label = "Bank",
   tip = "The bank in a window of the same kind, beside your bags. Off: the game's own bank window."})
 opt({mod = "bags", key = "counts", kind = "toggle", default = true, card = "Bags", label = "Counts in tooltips",

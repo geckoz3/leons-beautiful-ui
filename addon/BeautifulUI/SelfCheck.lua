@@ -374,6 +374,13 @@ add("bags", "Bags", function()
     NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total,
     tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", #(B.win.bags and B.win.bags.sideRows or {}), sorts)
 end)
+add("bagsize", "Bag window size", function()
+  local B = NS.bags
+  need(B and B.on and B.grip and B.win and B.win.bags, "no resize grip in this build")
+  local w = B.win.bags
+  return w.grip and "pass" or "fail", string.format("grip: %s; slots across: %d (%s view); window %dx%d",
+    w.grip and "yes" or "missing", B.cols(w), B.small() and "compact" or "full", math.floor(w:GetWidth() or 0), math.floor(w:GetHeight() or 0))
+end)
 add("questtracker", "Quest tracker", function()
   need(NS.quests and NS.quests.on, "the quest tracker is off")
   local Q = NS.quests
