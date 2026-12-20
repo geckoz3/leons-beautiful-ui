@@ -1325,7 +1325,7 @@ eb:Show(); CH.update(); local open = card.points[2][2] == eb
 eb:Hide(); CH.update(); local shut = card.points[2][2] == ChatFrame1
 return hidden, parent, back, open, shut, card.points[1][5], rawget(ChatFrame1Tab, 'buiLine'), NS.lastError""", ns34)
 check("(1.25, 1.44) the chat's side buttons fade without being moved (Side buttons gives them back); one card holds the tabs, the lines and the typing box while it's open",
-      r == (True, True, True, True, True, 30, None, None), r)
+      r == (True, True, True, True, True, 38, None, None), r)
 
 # ---------------------------------------------------------------- 35. 1.26: the character window, all the way
 L35, ns35 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterHeadSlot = CreateFrame('Button', 'CharacterHeadSlot', CharacterFrame)
@@ -1526,6 +1526,9 @@ return a, g:find('+4PARTY', 1, true) ~= nil, g:find('-1PARTY', 1, true) ~= nil, 
   CH.unread[4], CH.dots[4].shown, CH.ghosts[4].text:GetText()""", ns37)
 check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channel (General's is Zone); General gives up groups and channels but keeps whispers; made once; a tab with new lines gets a dot",
       r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+6General -1General +7Trade -1Trade", 0, True, True, True, "Group"), r)
+r = lua(L37, """local CH = NS.chat; CH.update(); local C = NS.kit.C; local t1, t2 = CH.ghosts[1].tile, CH.ghosts[2].tile
+return t1.edge.rgba[1] == C.line[1], t2.edge.rgba[1] == C.edge[1], t1.bg ~= nil, CH.cards[1].points[1][5]""", ns37)
+check("(1.60.3) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded

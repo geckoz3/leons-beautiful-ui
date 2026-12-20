@@ -3,6 +3,10 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.60.3 (2026-12-20)
+- **Chat tabs** are outlined tiles now, the chosen one edged in your theme's colour and a hovered one a little lighter,
+  and the chat card has a bit more room above them.
+
 ## 1.60.2 (2026-12-20)
 - **Chat** lines now sit on a darker well inside the card, so the text reads more easily against the game world.
 
