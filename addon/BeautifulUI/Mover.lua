@@ -660,9 +660,10 @@ function MV.PV.bar(p, e, w, h)
   local keys = e.id == "bar1" and NS.get("actionbars", "keybinds")
   local off = 0
   for i, x in ipairs(AB.DEF) do if x == d then off = (i - 1) * 3 end end
-  for i = 1, d.n do
-    local x, y = (i - 1) * (s + AB.GAP), 0
-    if d.side then x, y = 0, -(i - 1) * (s + AB.GAP) end
+  -- (1.41.1) in the bar's own shape: its buttons, in its rows and columns
+  local n, cols = AB.shape(d)
+  for i = 1, n do
+    local x, y = ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP)
     local tex = buttonTex(d.buttons and d.buttons[i]) or MV.icon(i + off)
     MV.pvButton(p, x, y, s, tex, keys and MV.KEYS[i] or nil)
   end
@@ -765,6 +766,8 @@ function MV.preview(e)
     tostring(NS.get("party", "healthText")), tostring(NS.get("party", "player")), tostring(NS.get("party", "grow")),
     tostring(NS.get("raid", "grow")), tostring(NS.get("actionbars", "keybinds")), tostring(NS.get("questtracker", "card")),
     tostring(MV.group), tostring(NS.get("unitframes", "style")), tostring(NS.get("unitframes", "portrait")), tostring(NS.get("party", "style"))}, ":")
+  local AB = NS.bars
+  if kind == "bar" and AB and AB.byId and AB.byId[e.id] then sig = sig .. ":" .. table.concat({AB.shape(AB.byId[e.id])}, "x") end
   if b.pv and b.pvSig == sig then return true end
   if b.pv then b.pv:Hide() end
   local p = CreateFrame("Frame", nil, b)
@@ -816,8 +819,13 @@ function MV.select(e)
   card.body = body
   local y = K.heading(body, e.label, L["Its settings; Reset position puts it back where the layout has it."], 272)
   local defs = {}
+  -- (1.41.1) an action bar's card holds that bar's own settings only; the settings every bar shares stay in the
+  -- settings window
+  local bar = e.mod == "actionbars" and NS.bars and NS.bars.byId and NS.bars.byId[e.id]
   for _, d in ipairs(NS.SETTINGS) do
-    if d.mod == e.mod and not d.more and d.kind ~= "theme" and d.kind ~= "picture" then table.insert(defs, d) end
+    if bar then
+      if d.mod == "actionbars" and d.kind == "shapes" then table.insert(defs, setmetatable({pick = e.id}, {__index = d})) end
+    elseif d.mod == e.mod and not d.more and d.kind ~= "theme" and d.kind ~= "picture" and d.kind ~= "shapes" then table.insert(defs, d) end
   end
   y = NS.options and NS.options.controls(body, K, defs, 14, y, 272) or y
   y = MV.pinControls(body, K, e, y)

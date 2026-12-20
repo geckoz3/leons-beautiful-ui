@@ -1684,7 +1684,7 @@ check("(1.39) a bar's own settings go with a shared profile; a wrong one is left
 check("no errors from the 1.39 bar settings", ns55.lastError is None, ns55.lastError)
 
 # ---------------------------------------------------------------- 1.42: Forever's own character window
-L56, ns56 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFrame.LeftPaneHost = CreateFrame('Frame', nil, CharacterFrame); __left = CharacterFrame.LeftPaneHost:CreateTexture(nil, 'BACKGROUND')
+L90, ns90 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFrame.LeftPaneHost = CreateFrame('Frame', nil, CharacterFrame); __left = CharacterFrame.LeftPaneHost:CreateTexture(nil, 'BACKGROUND')
 CharacterFrame.RightPaneHost = CreateFrame('Frame', nil, CharacterFrame); CharacterFrame.RightPaneHost.StoneBg = CharacterFrame.RightPaneHost:CreateTexture(nil, 'BACKGROUND')
 CharacterStatsPaneScrollBox = CreateFrame('Frame', 'CharacterStatsPaneScrollBox', CharacterFrame.RightPaneHost); __rowArt = CharacterStatsPaneScrollBox:CreateTexture(nil, 'BACKGROUND')
 __chrome = CreateFrame('Frame', nil, CharacterFrame.RightPaneHost); __chromeArt = __chrome:CreateTexture(nil, 'BORDER')
@@ -1703,21 +1703,61 @@ PaperDollSidebarTabs = CreateFrame('Frame', 'PaperDollSidebarTabs', CharacterFra
 PaperDollSidebarTab1 = CreateFrame('Button', 'PaperDollSidebarTab1', PaperDollSidebarTabs); __sideArt = PaperDollSidebarTab1:CreateTexture(nil, 'BACKGROUND'); PaperDollSidebarTab1:Show()
 PaperDollSidebarTab1.Hider = PaperDollSidebarTab1:CreateTexture(nil, 'OVERLAY'); PaperDollSidebarTab1.Hider:Hide()
 CharacterFrame.CloseButton = CreateFrame('Button', nil, CharacterFrame); __closeArt = CharacterFrame.CloseButton:CreateTexture(nil, 'ARTWORK')""")
-r = lua(L56, """local d = NS.skins.done.CharacterFrame; local mt = CharacterFrame.ModeTabs.Tabs[1]; local c = rawget(mt, 'buiCard')
+r = lua(L90, """local d = NS.skins.done.CharacterFrame; local mt = CharacterFrame.ModeTabs.Tabs[1]; local c = rawget(mt, 'buiCard')
 local lab = rawget(PaperDollSidebarTab1, 'buiLabel')
 return __left:GetAlpha(), CharacterFrame.RightPaneHost.StoneBg:GetAlpha(), __chromeArt:GetAlpha(), __rowArt:GetAlpha(),
   CharacterModelScene.BackgroundTopLeft.shown, __zRing:GetAlpha(), zb and 1 or 1, __bronze:GetAlpha(), CharacterHeadSlotNormalTexture.shown,
   mt.Background:GetAlpha(), c ~= nil and c.sel.shown, __sideArt:GetAlpha(), lab and lab:GetText(), PaperDollSidebarTab1.buiLine.shown,
-  __closeArt:GetAlpha(), d.well ~= nil, NS.lastError""", ns56)
+  __closeArt:GetAlpha(), d.well ~= nil, NS.lastError""", ns90)
 check("(1.42) Forever's character window: pane art, model backdrop, slot bronze, round tabs' art and close art go; stats lists keep theirs; slate tabs with words and a well",
       r == (0, 0, 0, 0, False, 0, 1, 0, False, 0, True, 0, "Character", True, 0, True, None), r)
-r = lua(L56, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame
+r = lua(L90, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame
 local a = {__left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, CharacterHeadSlotNormalTexture.shown, d.well.shown, rawget(PaperDollSidebarTab1, 'buiLabel').shown}
 NS.set('skins', 'character', true)
-return a[1], a[2], a[3], a[4], a[5], __left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, NS.lastError""", ns56)
+return a[1], a[2], a[3], a[4], a[5], __left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, NS.lastError""", ns90)
 check("(1.42) off gives Forever's character window back (art, backdrop, slot art; our well and words hide); on again dresses it", r == (1, True, True, False, False, 0, False, None), r)
-r = lua(L56, "local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, (c.detail:find('character parts: pane art') ~= nil) end end", ns56)
+r = lua(L90, "local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, (c.detail:find('character parts: pane art') ~= nil) end end", ns90)
 check("(1.42) the self-check lists the character window's parts", r == ("pass", True), r)
+# ---------------------------------------------------------------- 1.41.1: bars named 1-8, each bar's own card, live re-grid
+L56, ns56 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L56, """local AB = NS.bars; local out = {}
+for i = 1, 8 do out[i] = AB.DEF[i].label end; return table.concat(out, ',')""", ns56)
+check("(1.41.1) the bars are named like the game's: Action bar 1 to 8", r == ",".join("Action bar %d" % i for i in range(1, 9)), r)
+r = lua(L56, """local MV = NS.mover; MV.unlock(); MV.select(MV.byId.bar6); local c, n = nil, 0
+for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') then c = x end end
+for _, x in ipairs(NS.options.live) do n = n + 1 end
+return c and c.pick, c and rawget(c, 'title') == false, MV.byId.bar6.box.pv ~= nil""", ns56)
+check("(1.41.1) a bar's box in move-frames mode opens that bar's own settings, with no tabs", r == ("bar6", True, True), r)
+r = lua(L56, """local MV = NS.mover; local c; for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') == 'bar6' then c = x end end
+local cards = 0; for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') == nil and x.GetParent and x:GetParent() == MV.card.body then cards = cards + 1 end end
+local sl = c.parts[#c.parts]; local inner = sl.slider
+inner.scripts.OnMouseDown(inner); inner:SetValue(2); local during = NS.get('actionbars', 'shapes'); inner:SetValue(3); __runTimers()
+local still = NS.get('actionbars', 'shapes'); inner.scripts.OnMouseUp(inner)
+local v = NS.get('actionbars', 'shapes').bar6; MV.syncBoxes(); local pv = MV.byId.bar6.box.pv
+local xs, ys = {}, {}; local kids = {pv:GetChildren()}
+return cards, during, still, v[1], v[2], NS.bars.bars.bar6.holder:GetWidth() < 150, NS.LK.lastError""", ns56)
+check("(1.41.1) only that bar's settings; dragging Columns changes the bar when the drag ends, not at every step", r == (0, None, None, 12, 3, True, None), r)
+r = lua(L56, """NS.set('actionbars', 'shapes', nil); local c; for _, x in ipairs(NS.options.live) do if rawget(x, 'pick') == 'bar6' then c = x end end
+local sl = c.parts[#c.parts]; sl.slider:SetValue(4); local now = NS.get('actionbars', 'shapes'); __runTimers()
+local v = NS.get('actionbars', 'shapes'); NS.set('actionbars', 'shapes', nil); return now, v and v.bar6 and v.bar6[2]""", ns56)
+check("(1.41.1) a slider moved without a drag applies a moment later", r == (None, 4), r)
+r = lua(L56, """NS.mover.lock(); NS.ui.open('actionbars'); local c
+for _, x in ipairs(NS.options.live) do if rawget(x, 'title') and rawget(x, 'pick') then c = x end end
+local tabs = c.parts[1]; tabs.btns[6]:GetScript('OnClick')(tabs.btns[6]); return c.pick, c.title:GetText(), #tabs.btns, #c.parts[2].btns""", ns56)
+check("(1.41.1) the Each bar card has a tab for each bar (1-8, then stance and pet)", r == ("bar6", "Action bar 6", 8, 2), r)
+check("no errors from 1.41.1", ns56.lastError is None, ns56.lastError)
+
+# ---------------------------------------------------------------- 1.42.1: lit and checked looks fit the square
+L57, ns57 = boot(saved="{schema = 2, setupDone = true}", before="""
+local function tex(b) local t = b:CreateTexture(); t:SetSize(46, 45); t:SetPoint('TOPLEFT', b, 'TOPLEFT', 0, 0); return t end
+local f = ActionButton7; local ck, hl = tex(f), tex(f); rawset(f, '__ck', ck); rawset(f, '__hl', hl)
+rawset(f, 'GetCheckedTexture', function() return ck end); rawset(f, 'GetHighlightTexture', function() return hl end)
+rawset(f, 'Flash', tex(f))""")
+r = lua(L57, """local b = ActionButton7; local ck, hl, fl = rawget(b, '__ck'), rawget(b, '__hl'), rawget(b, 'Flash')
+if not ck then return 'no mock' end
+local p1, p2 = ck.points[1], ck.points[2]
+return #ck.points, p1[1], p1[2] == b, p2[1], p2[2] == b, #hl.points, #fl.points, NS.bars.misfit(b)""", ns57)
+check("(1.42.1) the checked, lit and flash looks are pinned to the button's edges, so they shrink with it", r == (2, "TOPLEFT", True, "BOTTOMRIGHT", True, 2, 2, 0), r)
 
 print()
 if FAILS:

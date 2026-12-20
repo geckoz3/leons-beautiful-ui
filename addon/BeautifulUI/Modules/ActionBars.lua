@@ -19,14 +19,14 @@ AB.GAP = 4
 AB.SMALL = 0.8 -- the stance and pet buttons, against the others
 -- {id, label, the game's button names (prefix .. 1 to n), the game's frames that held them}
 AB.DEF = {
-  {id = "bar1", label = "Main bar", prefix = "ActionButton", n = 12, game = {"MainActionBar", "MainMenuBar"}},
-  {id = "bar2", label = "Bottom left bar", prefix = "MultiBarBottomLeftButton", n = 12, game = {"MultiBarBottomLeft"}},
-  {id = "bar3", label = "Bottom right bar", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
-  {id = "bar4", label = "Right bar", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
-  {id = "bar5", label = "Second right bar", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
-  {id = "bar6", label = "Extra bar 1", prefix = "MultiBar5Button", n = 12, game = {"MultiBar5"}, extra = true},
-  {id = "bar7", label = "Extra bar 2", prefix = "MultiBar6Button", n = 12, game = {"MultiBar6"}, extra = true},
-  {id = "bar8", label = "Extra bar 3", prefix = "MultiBar7Button", n = 12, game = {"MultiBar7"}, extra = true},
+  {id = "bar1", label = "Action bar 1", prefix = "ActionButton", n = 12, game = {"MainActionBar", "MainMenuBar"}},
+  {id = "bar2", label = "Action bar 2", prefix = "MultiBarBottomLeftButton", n = 12, game = {"MultiBarBottomLeft"}},
+  {id = "bar3", label = "Action bar 3", prefix = "MultiBarBottomRightButton", n = 12, game = {"MultiBarBottomRight"}},
+  {id = "bar4", label = "Action bar 4", prefix = "MultiBarRightButton", n = 12, game = {"MultiBarRight"}, side = true},
+  {id = "bar5", label = "Action bar 5", prefix = "MultiBarLeftButton", n = 12, game = {"MultiBarLeft"}, side = true},
+  {id = "bar6", label = "Action bar 6", prefix = "MultiBar5Button", n = 12, game = {"MultiBar5"}, extra = true},
+  {id = "bar7", label = "Action bar 7", prefix = "MultiBar6Button", n = 12, game = {"MultiBar6"}, extra = true},
+  {id = "bar8", label = "Action bar 8", prefix = "MultiBar7Button", n = 12, game = {"MultiBar7"}, extra = true},
   {id = "stancebar", label = "Stance bar", prefix = "StanceButton", n = 10, game = {"StanceBar", "StanceBarFrame"}, small = true},
   {id = "petbar", label = "Pet bar", prefix = "PetActionButton", n = 10, game = {"PetActionBar", "PetActionBarFrame"}, small = true,
     driver = "[pet] show; hide"},
@@ -207,6 +207,7 @@ function AB.dress(b, d)
     o:Hide()
     rawset(b, "buiEquip", o)
   end
+  AB.fit(b)
   local font = NS.font()
   local hk, ct, nm = AB.part(b, "HotKey"), AB.part(b, "Count"), AB.part(b, "Name")
   -- (1.18) the keybind smaller and muted, so the icon leads; the count stays white
@@ -218,6 +219,40 @@ function AB.dress(b, d)
   AB.hotkey(b)
   AB.macro(b)
   if not AB.tinting then AB.tinting = true; NS.LK.tick("bui ab tint", 0.2, AB.tintAll) end
+end
+-- (1.42.1) the game's looks for a button that's lit (mouse over), checked (an active seal or aura), pressed, flashing or
+-- new are drawn at the game's own button size from its top left corner, so on our smaller square they stuck out to the
+-- bottom right. Each is pinned to our square's edges instead, so it grows and shrinks with the button.
+AB.FIT = {"HighlightTexture", "CheckedTexture", "PushedTexture", "Flash", "NewActionTexture", "SpellHighlightTexture"}
+function AB.fitted(b)
+  local out, seen = {}, {}
+  local function add(t) if type(t) == "table" and t.ClearAllPoints and not seen[t] then seen[t] = true; table.insert(out, t) end end
+  if type(b.GetHighlightTexture) == "function" then add(b:GetHighlightTexture()) end
+  if type(b.GetCheckedTexture) == "function" then add(b:GetCheckedTexture()) end
+  if type(b.GetPushedTexture) == "function" then add(b:GetPushedTexture()) end
+  for _, k in ipairs(AB.FIT) do add(AB.part(b, k)) end
+  return out
+end
+function AB.fit(b)
+  for _, t in ipairs(AB.fitted(b)) do
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+  end
+  local cd = rawget(b, "cooldown") or AB.part(b, "Cooldown")
+  local icon = rawget(b, "icon") or AB.part(b, "Icon")
+  if type(cd) == "table" and cd.ClearAllPoints and icon then
+    cd:ClearAllPoints(); cd:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0); cd:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
+  end
+end
+-- (1.42.1) the looks that don't sit on the button's edges (for the self-check)
+function AB.misfit(b)
+  local n = 0
+  for _, t in ipairs(AB.fitted(b)) do
+    local pt, rel = t:GetPoint(1)
+    if (t.GetNumPoints and t:GetNumPoints() or 0) ~= 2 or pt ~= "TOPLEFT" or rel ~= b then n = n + 1 end
+  end
+  return n
 end
 -- (1.21) the icon tinted red while the target is out of range, blue without the mana, grey when it can't be used
 AB.TINT = {range = {0.95, 0.32, 0.32}, mana = {0.42, 0.52, 1}, no = {0.45, 0.45, 0.45}, ok = {1, 1, 1}}
@@ -387,6 +422,7 @@ function AB.layout(d)
       if i <= n then
         AB.take(b, d.holder)
         b:SetSize(s, s)
+        AB.fit(b)
         b:ClearAllPoints()
         local x, y = ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP)
         rawset(b, "buiSpot", {x, y})
