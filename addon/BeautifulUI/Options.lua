@@ -83,7 +83,7 @@ O.NOTES = {
   ["Buffs and debuffs"] = "Beside each party member, or under them when the block runs across; raid frames show debuffs inside.",
   ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
   ["Buttons"] = "What each button shows, and when the bars show.",
-  ["Each bar"] = "Pick a bar for its own settings. The Action bars card's choices go for every bar you leave as it is.",
+  ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8, for its own settings. The Action bars card's choices go for every bar you leave as it is. A bar's box in move-frames mode has its own settings too.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
 }
 
@@ -212,11 +212,11 @@ function O.control(parent, K, d, x, y, w)
   elseif d.kind == "shapes" then
     -- (1.37) one bar at a time: pick it, then its buttons, rows and columns (rows and columns follow each other);
     -- (1.39) and whether it shows and its button size, its own or the Action bars card's
+    -- (1.41.1) tabs for the bars (Action bar 1 to 8, stance, pet) instead of a dropdown; from a bar's own box in
+    -- move-frames mode the card is that bar's alone (d.pick), with no tabs
     local AB = NS.bars
     c = CreateFrame("Frame", nil, parent)
-    c.pick, c.parts = "bar1", {}
-    local opts = {}
-    for _, b in ipairs(AB.DEF) do table.insert(opts, {b.id, L[b.label]}) end
+    c.pick, c.parts = d.pick or "bar1", {}
     local function shape() return AB.shape(AB.byId[c.pick]) end
     local function put(n, cols, on, size)
       local all = NS.LK.copy(get() or {})
@@ -230,19 +230,33 @@ function O.control(parent, K, d, x, y, w)
       set(next(all) and all or nil)
     end
     local function own() return AB.own(AB.byId[c.pick]) or {} end
-    local dd = K.dropdown(c, math.min(w, 220), opts, function() return c.pick end, function(v) c.pick = v; c:Sync() end)
-    dd:SetPoint("TOPLEFT", 0, 0)
-    table.insert(c.parts, dd)
+    local top = 0
+    c.title = false
+    if not d.pick then
+      local nums, more = {}, {}
+      for i, b in ipairs(AB.DEF) do
+        if i <= 8 then table.insert(nums, {b.id, tostring(i), L[b.label]}) else table.insert(more, {b.id, L[b.label]}) end
+      end
+      local bw = math.max(24, math.floor((math.min(w, 330) + 6) / 8) - 6)
+      local pickIt = function(v) c.pick = v; c:Sync() end
+      local t1 = K.seg(c, nums, function() return c.pick end, pickIt, bw)
+      t1:SetPoint("TOPLEFT", 0, 0)
+      local t2 = K.seg(c, more, function() return c.pick end, pickIt, math.floor((bw + 6) * 4 - 6))
+      t2:SetPoint("TOPLEFT", 0, -28)
+      table.insert(c.parts, t1); table.insert(c.parts, t2)
+      c.title = K.text(c, 13, K.C.line); c.title:SetPoint("TOPLEFT", 0, -58)
+      top = -80
+    end
     local function nc() local n, cols = shape(); return n, cols end
     local show = K.toggle(c, L["Show this bar"], function() return AB.wanted(AB.byId[c.pick]) end,
       function(v) local n, cols = nc(); put(n, cols, v and true or false) end)
-    show:SetPoint("TOPLEFT", 0, -32); show:SetWidth(w)
+    show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
     tipOn(show, L["Show this bar"], L["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."])
     table.insert(c.parts, show)
     local sz = K.seg(c, {{"same", L["As all"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
       function() return own()[4] or "same" end, function(v) local n, cols = nc(); put(n, cols, nil, v) end,
       math.min(72, math.floor((w - 18) / 4)))
-    sz:SetPoint("TOPLEFT", 0, -60)
+    sz:SetPoint("TOPLEFT", 0, top - 28)
     tipOn(sz, L["Button size"], L["This bar's own button size, or the size every bar has."])
     table.insert(c.parts, sz)
     local rows = {
@@ -250,18 +264,45 @@ function O.control(parent, K, d, x, y, w)
       {"Rows", function() local _, _, r = shape(); return r end, function(v) local n = shape(); put(n, math.ceil(n / v)) end},
       {"Columns", function() local _, cols = shape(); return cols end, function(v) local n = shape(); put(n, v) end},
     }
+    -- (1.41.1) a slider being dragged changes the bar once the drag rests a moment or ends, never at every step, and
+    -- it isn't moved back under the mouse while you drag it (Rows can only take values that divide the buttons)
+    c.wait = {}
+    local function apply(i)
+      local v = c.wait[i]
+      if v == nil then return end
+      c.wait[i] = nil
+      if v ~= rows[i][2]() then rows[i][3](v) end
+    end
     for i, r in ipairs(rows) do
-      local t = K.text(c, 12, K.C.text); t:SetPoint("TOPLEFT", 0, -96 - (i - 1) * 28); t:SetText(L[r[1]])
-      local sl = K.slider(c, math.max(120, math.min(w, 300) - 80), 1, 12, 1, r[2], r[3])
-      sl:SetPoint("TOPLEFT", 80, -94 - (i - 1) * 28)
+      local t = K.text(c, 12, K.C.text); t:SetPoint("TOPLEFT", 0, top - 64 - (i - 1) * 28); t:SetText(L[r[1]])
+      local sl
+      sl = K.slider(c, math.max(120, math.min(w, 300) - 80), 1, 12, 1, r[2], function(v)
+        local first = c.wait[i] == nil
+        c.wait[i] = v
+        if first then NS.LK.later(0.25, function() if not sl.held then apply(i) end end) end
+      end)
+      sl:SetPoint("TOPLEFT", 80, top - 62 - (i - 1) * 28)
+      sl.held = false
+      local inner = sl.slider
+      if inner and inner.HookScript then
+        inner:HookScript("OnMouseDown", function() sl.held = true end)
+        inner:HookScript("OnMouseUp", function() sl.held = false; apply(i); sl:Sync() end)
+      end
+      local sync = sl.Sync
+      function sl:Sync() if self.held or c.wait[i] ~= nil then return end; sync(self) end
       tipOn(sl, L[r[1]], tip)
       table.insert(c.parts, sl)
     end
-    c:SetSize(w, 96 + #rows * 28)
-    function c:Sync() for _, p in ipairs(self.parts) do p:Sync() end end
+    c.top = top
+    c:SetSize(w, -top + 64 + #rows * 28)
+    function c:Sync()
+      if rawget(self, "title") then self.title:SetText(L[AB.byId[self.pick].label]) end
+      for _, p in ipairs(self.parts) do p:Sync() end
+    end
     c.rows, c.show, c.sizes = rows, show, sz
+    c:Sync()
     c:SetPoint("TOPLEFT", x, y)
-    return y - 96 - #rows * 28 - 4, c
+    return y + top - 64 - #rows * 28 - 4, c
   elseif d.kind == "slider" then
     c = K.slider(parent, math.min(w, 300), d.lo, d.hi, d.step, get, set, d.fmt)
     c:SetPoint("TOPLEFT", x, y - 2)
