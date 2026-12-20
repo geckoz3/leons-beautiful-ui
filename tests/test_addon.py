@@ -328,6 +328,12 @@ tt:SetWidth(120); NS.infobar.fitTip(tt); local w = tt:GetWidth(); tt:SetWidth(40
 GameTooltipTextLeft1 = old; GameTooltipTextRight1 = nil; tt.NumLines = n0; tt.SetMinimumWidth = mw0; rawset(tt, 'name', nm)
 return w, w2""", ns)
 check("a tooltip too narrow for its two columns is widened to fit them, a wide one is left alone", r == (180 + 16 + 18 + 24, 400), r)
+r = lua(L, """local IB, tt = NS.infobar, GameTooltip; local f = IB.frame
+f.GetCenter = function() return 1800, 1000 end; IB.anchorTip(tt, IB.cells.dura); local a = tt.points[1]
+f.GetCenter = function() return 200, 100 end; IB.anchorTip(tt, IB.cells.dura); local b = tt.points[1]
+f.GetCenter = nil
+return a[1], a[2] == f, a[3], b[1], b[3], tt._owner[2]""", ns)
+check("info bar tooltips line up with the strip's edge and open inward (top right: under it, growing left)", r == ("TOPRIGHT", True, "BOTTOMRIGHT", "BOTTOMLEFT", "TOPLEFT", "ANCHOR_NONE"), r)
 r = lua(L, "local IB = NS.infobar; local p = IB.frame.points[1]; return p[2] == NS.minimap.holder, p[1], #IB.icons, IB.icons[1].name", ns)
 check("it sits under the map with one launcher (the data source isn't a button)", r == (True, "TOP", 1, "Academy"), r)
 r = lua(L, "local b = NS.infobar.icons[1]; b.scripts.OnClick(b, 'LeftButton'); return __clicked", ns)

@@ -22,7 +22,7 @@ local function cell(key, onClick, tip)
   b:SetScript("OnClick", function(self, btn) if onClick then onClick(self, btn) end end)
   b:SetScript("OnEnter", function(self)
     if not (tip and GameTooltip) then return end
-    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    IB.anchorTip(GameTooltip, self)
     tip(GameTooltip)
     GameTooltip:Show()
     IB.fitTip(GameTooltip)
@@ -36,6 +36,20 @@ local function cell(key, onClick, tip)
   b.hl = NS.skin.shape(b, "HIGHLIGHT", {1, 1, 1}, 0.06, 4)
   IB.cells[key] = b
   return b
+end
+-- the tooltip hangs off the strip, lined up with its edge nearest the screen's middle side, so it grows inward and
+-- never runs off the screen (under the minimap: right edges together, growing left); above the strip in the lower half
+function IB.anchorTip(tt, owner)
+  local f = IB.frame or owner
+  tt:SetOwner(owner, "ANCHOR_NONE")
+  tt:ClearAllPoints()
+  local x, y = f:GetCenter()
+  local s = (f.GetEffectiveScale and f:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+  local right = x and x * s > (UIParent:GetWidth() or 0) / 2
+  local low = y and y * s < (UIParent:GetHeight() or 0) / 2
+  local side = right and "RIGHT" or "LEFT"
+  if low then tt:SetPoint("BOTTOM" .. side, f, "TOP" .. side, 0, 4)
+  else tt:SetPoint("TOP" .. side, f, "BOTTOM" .. side, 0, -4) end
 end
 -- widen a tooltip whose two columns don't fit (the game measures item links short, so the right column ran past the
 -- edge): the widest left text, a gap and the widest right text, plus the tooltip's own padding on both sides
