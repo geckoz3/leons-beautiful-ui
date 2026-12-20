@@ -1293,6 +1293,19 @@ r = lua(L43, "return __added[1] and __added[1][1], __added[1] and #__added[1], #
 check("(1.44) after Reload UI the kept lines come back into their window (older than a day dropped)", r == ("[Guild] [Mira]: hello", 1, 1), r)
 r = lua(L43, "NS.set('chat', 'history', false); return BeautifulUIDB.chatLog['Player-1-0000AAAA']", ns43)
 check("(1.44) Keep chat after reload off forgets what was kept", r is None, r)
+r = lua(L37, """local CH = NS.chat; ChatFrameChannelButton:Show(); ChatFrameChannelButton:SetPoint('TOPLEFT', ChatFrame1ButtonFrame, 'TOPLEFT', 1, 2)
+NS.set('chat', 'buttons', true); CH.update()
+local b = ChatFrameChannelButton; local p = b.points[1]
+local a = {b:GetAlpha(), p[1], p[2] == ChatFrame1, p[3], b:GetScale(), CH.cards[1].points[1][4]}
+NS.set('chat', 'buttons', false); CH.update()
+local q = b.points[1]
+return a[1], a[2], a[3], a[4], a[5], a[6], b:GetAlpha(), q[1], q[2] == ChatFrame1ButtonFrame, q[4], b:GetScale(), CH.cards[1].points[1][4]""", ns37)
+check("(1.44.2) Side buttons on: the game's buttons stand in a column inside the card's left edge (the card grows to hold it); off hides them and puts their places back",
+      r == (1, "TOP", True, "TOPLEFT", 0.8, -36, 0, "TOPLEFT", True, 1, 1, -6), r)
+r = lua(L37, """local CH = NS.chat; ChatFrame2.isDocked = nil; local a = CH.docked(2)
+function GetChatWindowInfo(i) return 'w', 12, 1, 1, 1, 1, true, false, i == 2 and 1 or nil end
+local b = CH.docked(2); GetChatWindowInfo = nil; ChatFrame2.isDocked = 1; return a, b, CH.err""", ns37)
+check("(1.44.2) a window the game lists as docked counts as docked even without the field; the chat's ticker had no error", r == (False, True, None), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
