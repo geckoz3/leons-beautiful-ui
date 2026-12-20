@@ -208,23 +208,29 @@ end
 function MM.looksLikeCoords(t)
   return type(t) == "string" and not NS.issecret(t) and t:match("^%s*%d+[%.,]?%d*%s*[,:/ ]%s*%d+[%.,]?%d*%s*$") ~= nil
 end
+-- (1.37.3) an unnamed frame inside one of the game's counts as the game's too (the coordinates under the map sat on
+-- one and showed through the info strip); a named frame of another addon and everything in it is left alone
 function MM.hideGameCoords()
   local seen = 0
-  local function scan(f, depth)
-    if type(f) ~= "table" or depth > 3 or f == MM.holder then return end
+  MM.otherCoords = nil
+  local function scan(f, depth, path, parentGame)
+    if type(f) ~= "table" or depth > 5 or f == MM.holder then return end
     local name = f.GetName and f:GetName()
-    local ours = type(name) == "string" and (name:find("^Minimap") or name:find("^MiniMap"))
-    if ours and f.GetRegions then
+    local game
+    if type(name) == "string" then game = (name:find("^Minimap") or name:find("^MiniMap")) and true or false; path = name
+    else game = parentGame end
+    if f.GetRegions then
       for i, r in ipairs({f:GetRegions()}) do
         if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "FontString" and MM.looksLikeCoords(NS.V(r.GetText, r)) then
-          NS.hideBit(r, "minimap:coords:" .. name .. i); seen = seen + 1
+          if game then if NS.hideBit(r, "minimap:coords:" .. path .. ":" .. depth .. ":" .. i) then seen = seen + 1 end
+          else MM.otherCoords = path end
         end
       end
     end
-    if f.GetChildren then for _, c in ipairs({f:GetChildren()}) do scan(c, depth + 1) end end
+    if f.GetChildren then for _, c in ipairs({f:GetChildren()}) do scan(c, depth + 1, path, game) end end
   end
-  scan(rawget(_G, "MinimapCluster"), 0)
-  scan(rawget(_G, "Minimap"), 0)
+  scan(rawget(_G, "MinimapCluster"), 0, "MinimapCluster", true)
+  scan(rawget(_G, "Minimap"), 0, "Minimap", true)
   MM.gameCoords = (MM.gameCoords or 0) + seen
 end
 -- the mouse wheel zooms the map
