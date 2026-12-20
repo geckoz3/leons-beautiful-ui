@@ -259,6 +259,15 @@ add("chat", "Chat", function()
   for _, k in ipairs(CH.SIDE) do if rawget(_G, k) then table.insert(parts, k) end end
   if rawget(_G, "ChatFrame1ButtonFrame") then table.insert(parts, "ChatFrame1ButtonFrame") end
   if rawget(_G, "ChatFrame1ResizeButton") then table.insert(parts, "ChatFrame1ResizeButton") end
+  -- (1.44.2) which windows count as docked, which is chosen, and where our tabs sit
+  local docked, sel = {}, CH.selected()
+  for i, f in pairs(CH.frames) do if CH.docked(i) then table.insert(docked, i .. (f == sel and "*" or "") .. (f:IsVisible() and "v" or "")) end end
+  table.sort(docked)
+  local st = CH.stripFrame
+  table.insert(parts, string.format("docked (*chosen, v visible): %s; tab strip alpha %s, ours %s/%s over chat %s/%s; side %s; error: %s",
+    table.concat(docked, " "), CH.gdm and tostring(CH.gdm:GetAlpha()) or "-", st and tostring(st:GetFrameStrata()) or "-",
+    st and tostring(st:GetFrameLevel()) or "-", cf and tostring(cf:GetFrameStrata()) or "-", cf and tostring(cf:GetFrameLevel()) or "-",
+    tostring(CH.seatSig), tostring(CH.err or "none")))
   return "pass", string.format("windows: %d; game art faded: %d, emptied: %d, buttons hidden: %d; our tabs over the game's: %s (%d shown); "
     .. "scroll range read: %s; lines kept for reload: %d; size kept: %s; message filter: %s; link clicks by: %s; lines readable for copying: %s; parts: %s",
     n, faded, blank, muted, CH.stripFrame and "yes" or "no (GeneralDockManager missing)", ghosts,
