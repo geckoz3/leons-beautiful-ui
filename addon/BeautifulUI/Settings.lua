@@ -14,7 +14,7 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 11, unitframes = 22, minimap = 14, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
-  chat = 10, bags = 9, skins = 30, auras = 7}
+  chat = 10, bags = 10, skins = 30, auras = 7}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -361,7 +361,7 @@ opt({mod = "reminders", key = "gcd", kind = "toggle", default = true, card = "Cu
 opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Buff reminders", label = "Size", choices = SIZES,
   tip = "Small, medium or large icons. Move-frames mode places the row."})
 
--- ---------------------------------------------------------------- (1.59) Buffs and debuffs
+-- ---------------------------------------------------------------- (1.60) Buffs and debuffs
 -- frames = the Move frames boxes whose card shows the setting (beside Scale and the pin)
 local AURA_FRAMES = {buffs = true, debuffs = true}
 opt({mod = "auras", key = "enabled", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Buffs and debuffs", reload = true,
@@ -401,6 +401,8 @@ opt({mod = "bags", key = "quality", kind = "toggle", default = true, card = "Slo
   tip = "Each slot edged in its item's quality colour, from green up."})
 opt({mod = "bags", key = "junk", kind = "toggle", default = true, card = "Slots", label = "Fade junk",
   tip = "Grey items show faded and colourless, so what's left to sell stands out."})
+opt({mod = "bags", key = "sets", kind = "toggle", default = true, card = "Slots", label = "Equipment sets",
+  tip = "Gear saved in one of your equipment sets gets a strip along its bottom in that set's colour, and the set's name in its tooltip."})
 
 -- ---------------------------------------------------------------- Profiles and move-frames mode
 -- (1.47.0) each frame's own scale, set on its box in move-frames mode: {[frame id] = 0.5 to 2}, on top of Quick > Scale

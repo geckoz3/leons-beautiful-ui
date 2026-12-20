@@ -276,7 +276,7 @@ NS.on("BUI_SET", function(mod, key)
   if mod == "reminders" and R.on then R.update(); if key == "cursor" or key == "gcd" then R.ringSync(); R.gcd() end end
 end)
 
--- ================================================================ (1.59) buffs and debuffs
+-- ================================================================ (1.60) buffs and debuffs
 -- Your buffs and debuffs in place of the game's icons by the minimap: two frames of their own (Buffs, with your
 -- weapon oils and poisons first, and Debuffs), each moved and sized in move-frames mode, in the Soft Slate look with
 -- the time left under each icon. They're the game's own secure aura header (SecureAuraHeaderTemplate), so the game

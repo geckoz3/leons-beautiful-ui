@@ -861,7 +861,7 @@ function MV.select(e)
       if d.mod == "actionbars" and d.kind == "shapes" then table.insert(defs, setmetatable({pick = e.id}, {__index = d})) end
     end
   end
-  -- (1.59) settings that belong to this frame (frames = {[id] = true}): the buffs' and debuffs' icon size, rows...
+  -- (1.60) settings that belong to this frame (frames = {[id] = true}): the buffs' and debuffs' icon size, rows...
   for _, d in ipairs(NS.SETTINGS) do
     if type(d.frames) == "table" and d.frames[e.id] then table.insert(defs, d) end
   end

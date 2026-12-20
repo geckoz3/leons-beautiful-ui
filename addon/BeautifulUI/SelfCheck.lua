@@ -401,6 +401,22 @@ add("bags", "Bags", function()
     NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total,
     tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", #(B.win.bags and B.win.bags.sideRows or {}), sorts)
 end)
+-- (1.60) equipment set strips: the Equipment Manager's sets read, and how many of your slots carry a strip
+add("bagsets", "Equipment set colours in bags", function()
+  local B = NS.bags
+  need(B and B.on and B.readSets, "not in this build")
+  local E = rawget(_G, "C_EquipmentSet")
+  need(E and E.GetEquipmentSetIDs, "no Equipment Manager in this client")
+  B.readSets()
+  local names, pieces, marked = {}, 0, 0
+  for _, set in ipairs(B.setList) do table.insert(names, set.name) end
+  for _ in pairs(B.setsOf) do pieces = pieces + 1 end
+  for _, row in pairs(B.btns or {}) do
+    for _, btn in pairs(row) do if type(btn) == "table" and btn.bui and (btn.bui.setCount or 0) > 0 then marked = marked + 1 end end
+  end
+  if #names == 0 then return "pass", "no sets saved" end
+  return "pass", string.format("%d sets (%s), %d distinct pieces; slots with a strip now: %d (open your bags first)", #names, table.concat(names, ", "), pieces, marked)
+end)
 add("bagsize", "Bag window size", function()
   local B = NS.bags
   need(B and B.on and B.grip and B.win and B.win.bags, "no resize grip in this build")
@@ -452,7 +468,7 @@ add("extras", "Cursor ring, raid tools and friends list", function()
     NS.api("PartyInfo", "LeaveParty") and "C_PartyInfo" or fn("LeaveParty"),
     NS.api("PartyInfo", "DoCountdown") and "the game's" or "chat", NS.taken and NS.taken.CompactRaidFrameManager and "yes" or "no", S and S.friendsHooked and "yes" or "no", NS.api("FriendList", "GetFriendInfoByIndex") and "yes" or "no")
 end)
--- (1.59) your buffs and debuffs: the game's secure header or our plain icons, what's showing, the game's frames hidden
+-- (1.60) your buffs and debuffs: the game's secure header or our plain icons, what's showing, the game's frames hidden
 add("playerauras", "Your buffs and debuffs", function()
   need(NS.auras and NS.auras.on, "buffs and debuffs are off")
   local A = NS.auras
