@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.39.1 (2026-12-20)
+
+One name per plate again. Reload UI is enough.
+
+- **Fixed:** in a dungeon or raid, your group's plates showed two names and two bars on top of each other (ours with
+  the short name, the game's with the full name and level). Inside a dungeon or raid, friendly plates are now left to
+  the game, as the guide already said; enemies keep ours. Elsewhere the game's own look can no longer come back under
+  ours when it resets its alpha (`NP.fadeGame` keeps it at 0, `NP.gameKeeps` skips friends in an instance).
+
 ## 1.39.0 (2026-12-20)
 
 Every action bar can have its own settings. Reload UI is enough.
