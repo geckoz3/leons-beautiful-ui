@@ -454,7 +454,7 @@ local T = {
   ["Damage or healer"] = "Damage or healer",
   ["Fade the others"] = "Fade the others",
   ["Friendly plates"] = "Friendly plates",
-  ["Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself."] = "Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself.",
+  ["Friendly players and creatures get their name in Beautiful UI's look (players in their class colour), no bar. Off: the game draws them. In dungeons the game keeps friendly plates to itself."] = "Friendly players and creatures get their name in Beautiful UI's look (players in their class colour), no bar. Off: the game draws them. In dungeons the game keeps friendly plates to itself.",
   ["In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you."] = "In a fight a creature's bar shows your threat on it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else. Damage or healer: orange when you're close to pulling it, red when it's on you.",
   ["Players' plates in their class colour. Off: friend-or-foe colours for everyone."] = "Players' plates in their class colour. Off: friend-or-foe colours for everyone.",
   ["Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks."] = "Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks.",
@@ -791,7 +791,7 @@ T.GUIDE = {
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
-    {"Friendly plates", "Get the look too, unless you turn them off. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
+    {"Friendly plates", "Just the name (players in their class colour), no bar, so cities stay clear; health numbers hide at full health on every plate. Off: the game draws them. In dungeons the game keeps friendly plates to itself, so they stay the game's."},
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},

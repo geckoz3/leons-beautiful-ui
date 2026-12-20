@@ -29,7 +29,7 @@ function NP.make(plate)
   local K = NS.kit
   local C = K.C
   local f = CreateFrame("Frame", nil, plate)
-  f.unit, f.plate, f.debuffs, f.isTarget, f.auraCount = false, plate, {}, false, 0
+  f.unit, f.plate, f.debuffs, f.isTarget, f.auraCount, f.nameOnly = false, plate, {}, false, 0, false
   f:SetPoint("CENTER", plate, "CENTER", 0, 0)
   f.body = CreateFrame("Frame", nil, f)
   K.dress(f.body, C.card, 0.9, C.edge, 4)
@@ -75,6 +75,11 @@ function NP.layout(f)
   f.body:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
   f.body:SetSize(s[1], s[2])
   f.name:SetWidth(s[1] - 2)
+  -- (1.36.1) friends get their name only, so a city isn't a wall of bars; enemies get the whole plate
+  f.body:SetShown(not f.nameOnly)
+  f.name:ClearAllPoints()
+  if f.nameOnly then f.name:SetPoint("BOTTOM", f, "BOTTOM", 0, 2); f.name:SetJustifyH("CENTER")
+  else f.name:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 1, 2); f.name:SetJustifyH("LEFT") end
   f.htext:SetShown(s[2] >= 10 and NS.get("nameplates", "healthText") ~= "none")
 end
 
@@ -132,7 +137,12 @@ function NP.health(f)
   local max, cur = NS.raw(UnitHealthMax, u), NS.raw(UnitHealth, u)
   if max ~= nil then pcall(f.health.SetMinMaxValues, f.health, 0, max) end
   if cur ~= nil then pcall(f.health.SetValue, f.health, cur) end
-  if f.htext:IsShown() then NS.uf.healthText(f.htext, u, NS.get("nameplates", "healthText")) end
+  if f.htext:IsShown() then
+    -- (1.36.1) no numbers at full health: they only matter once it drops
+    local vc, vm = NS.V(UnitHealth, u), NS.V(UnitHealthMax, u)
+    if type(vc) == "number" and type(vm) == "number" and vm > 0 and vc >= vm then f.htext:SetText("")
+    else NS.uf.healthText(f.htext, u, NS.get("nameplates", "healthText")) end
+  end
 end
 function NP.paint(f)
   local r, g, b = NP.colour(f.unit)
@@ -306,6 +316,8 @@ function NP.added(unit)
   if f.unit and NP.byUnit[f.unit] == f then NP.byUnit[f.unit] = nil end
   if not NP.wanted(unit) then f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
   f.unit, f.cast.unit = unit, unit
+  f.nameOnly = not NS.V(UnitCanAttack, "player", unit)
+  NP.layout(f)
   NP.byUnit[unit] = f
   NP.fadeGame(plate, true)
   f:Show()

@@ -3,6 +3,19 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.36.1 (2026-12-20)
+
+Fixes from the design critique of your screenshot (items 2 to 4). Reload UI is enough.
+
+- **Fixed:** in the bag window's sidebar, the picked rows (Sections, All items) showed as solid green bars with no
+  words. The pick is now a faint wash of your theme's colour with its words in the text colour. (`B.sideSync` set
+  the words in the theme's colour and relied on the fill's alpha, which a theme refresh could make solid.)
+- **Nameplates:** friendly players and creatures now get just their name (players in their class colour), no bar,
+  so a city isn't a wall of health bars. Enemies keep the whole plate. Health numbers hide at full health on every
+  plate and come back when it drops.
+- **Tooltips:** while the bag or bank window is open over the tooltip spot, tooltips sit just left of the window
+  instead of covering its search box.
+
 ## 1.36.0 (2026-12-19)
 
 The small things: board 12, the last of the redesign's round 2. Reload UI is enough.

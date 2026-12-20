@@ -156,8 +156,29 @@ function T.anchorTip(tt, parent)
     tt:SetOwner(parent or UIParent, "ANCHOR_CURSOR_RIGHT", 16, 4)
   else
     tt:ClearAllPoints()
-    tt:SetPoint("BOTTOMRIGHT", T.anchor, "BOTTOMRIGHT", 0, 0)
+    -- (1.36.1) while the bag window is open over the spot, the tooltip sits beside the bags instead of on them
+    local bag = T.bagsOver()
+    if bag then tt:SetPoint("BOTTOMRIGHT", bag, "BOTTOMLEFT", -8, 0)
+    else tt:SetPoint("BOTTOMRIGHT", T.anchor, "BOTTOMRIGHT", 0, 0) end
   end
+end
+-- the open bag (or bank) window that covers the tooltip spot, or nil
+function T.bagsOver()
+  local B = NS.bags
+  if not (B and B.win and T.anchor) then return nil end
+  local MV = NS.mover
+  local ax, ay = MV.centreOf(T.anchor)
+  local s = (T.anchor:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+  local aw, ah = (T.anchor:GetWidth() or 0) * s / 2, (T.anchor:GetHeight() or 0) * s / 2
+  for _, w in pairs(B.win) do
+    if type(w) == "table" and w.IsShown and w:IsShown() then
+      local wx, wy = MV.centreOf(w)
+      local ws = (w:GetEffectiveScale() or 1) / (UIParent:GetEffectiveScale() or 1)
+      local ww, wh = (w:GetWidth() or 0) * ws / 2, (w:GetHeight() or 0) * ws / 2
+      if math.abs(ax - wx) < aw + ww and math.abs(ay - wy) < ah + wh then return w end
+    end
+  end
+  return nil
 end
 
 -- how the client tells us about a tooltip's contents: the modern data processor, else the older script hooks

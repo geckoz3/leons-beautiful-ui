@@ -1014,10 +1014,13 @@ function B.sideSync(w)
     local on = (r.kind == "view" and view == r.key) or (r.kind == "show" and pick == r.key)
     local n = r.kind == "show" and (counts[r.key] or 0) or nil
     r.n:SetText(n and tostring(n) or "")
+    -- (1.36.1) the pick's fill is a faint wash of the theme's colour, set here every time (a theme refresh can paint it
+    -- solid, which hid the text), and its words stay in the text colour so they read on any theme
     r.bg:SetShown(on or rawget(r, "hover") == true)
-    r.bg:SetAlpha(on and 1 or 0.5)
+    r.bg:SetAlpha(1)
+    r.bg:SetColorTexture(C.line[1], C.line[2], C.line[3], on and 0.2 or 0.1)
     r.edge:SetShown(on)
-    local col = on and C.line or C.text
+    local col = C.text
     r.t:SetTextColor(col[1], col[2], col[3], 1)
     r:SetAlpha((n == 0 and not on) and 0.45 or 1)
   end
