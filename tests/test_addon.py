@@ -1253,6 +1253,9 @@ def qrows(Lr, nsr):
   table.insert(out, r.kind .. ':' .. t) end return table.concat(out, ' | ')""", nsr)
 r = lua(L45, """local Q = NS.quests; return Q.mode, Q.src, ObjectiveTrackerFrame:GetParent() == NS.hidden, Q.list.points[1][2] == Q.spot, Q.card:GetParent() == Q.list, NS.lastError""", ns45)
 check("(1.31) Group by zone: our own list from the quest log at the tracker's spot, on its card; the game's tracker hidden", r == ("ours", "GetQuestLogTitle", True, True, True, None), r)
+r = lua(L45, """ObjectiveTrackerFrame:SetParent(UIParent); local a = ObjectiveTrackerFrame:GetParent() == NS.hidden
+PlayerFrame:SetParent(UIParent); return a, PlayerFrame:GetParent() == NS.hidden, NS.rehid.ObjectiveTrackerFrame""", ns45)
+check("(1.37.1) the game putting its quest tracker (or any frame we hid) back on screen sends it straight back under the hidden frame", r == (True, True, 1), r)
 r = qrows(L45, ns45)
 check("(1.31) the zone you're in is open, the others folded; the quest ready to hand in first, marked Turn in; steps with their counts",
       r == "zone:-  ELWYNN FOREST [2] | quest:2 A Threat Within [Turn in] | quest:6 Wolves Across the Border | step:Diseased Young Wolf slain [3/8] | zone:+  WESTFALL [2] | zone:+  DUSKWOOD [1]", r)

@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.37.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** the game's own quest list ("All Objectives") could come back and sit under Beautiful UI's quest tracker,
+  for example after changing zone. The game was putting its tracker back on screen; now any game frame Beautiful UI
+  hides goes straight back out of sight when that happens. (A post-hook on `SetParent` in `NS.hideGame`, Core.lua.)
+
 ## 1.37.0 (2026-12-20)
 
 You can now choose how many buttons each action bar shows and in how many rows and columns. Reload UI is enough.
