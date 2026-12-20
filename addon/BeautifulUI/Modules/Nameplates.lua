@@ -46,6 +46,9 @@ function NP.make(plate)
   f.over:SetAllPoints(f.body)
   f.over:SetFrameLevel((f.body:GetFrameLevel() or 1) + 3)
   f.name = NS.unitText(f, 10, true)
+  f.guild = NS.unitText(f, 9)
+  f.guild:SetTextColor(.8, .88, .94)
+  f.guild:Hide()
   f.name:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 1, 2)
   f.htext = NS.unitText(f.over, 9)
   f.htext:SetPoint("RIGHT", f.body, "RIGHT", -3, 0)
@@ -87,12 +90,19 @@ function NP.layout(f)
   f.body:ClearAllPoints()
   f.body:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
   f.body:SetSize(s[1], s[2])
-  f.name:SetWidth(s[1] - 2)
+  local width = f.unit and NS.V(UnitIsPlayer, f.unit) and math.max(224, s[1]) or s[1] - 2
+  f.name:SetWidth(width)
+  f.guild:SetWidth(width)
+  f.guild:ClearAllPoints()
+  local align = f.nameOnly and "CENTER" or "LEFT"
+  f.guild:SetJustifyH(align)
+  f.guild:SetPoint("TOP", f.name, "BOTTOM", 0, -1)
+  local offset = f.guild:IsShown() and 14 or 2
   -- (1.36.1) friends get their name only, so a city isn't a wall of bars; enemies get the whole plate
   f.body:SetShown(not f.nameOnly)
   f.name:ClearAllPoints()
-  if f.nameOnly then f.name:SetPoint("BOTTOM", f, "BOTTOM", 0, 2); f.name:SetJustifyH("CENTER")
-  else f.name:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 1, 2); f.name:SetJustifyH("LEFT") end
+  if f.nameOnly then f.name:SetPoint("BOTTOM", f, "BOTTOM", 0, offset); f.name:SetJustifyH("CENTER")
+  else f.name:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 1, offset); f.name:SetJustifyH("LEFT") end
   -- (1.38.2) a name-only plate has no health text either (it sat on top of the name)
   f.htext:SetShown(not f.nameOnly and s[2] >= 10 and NS.get("nameplates", "healthText") ~= "none")
 end
@@ -247,7 +257,7 @@ function NP.auras(f)
     b:ClearAllPoints()
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
     elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -12)
-    else b:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 0, 16) end
+    else b:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4) end
     prev = b
   end
   f.auraCount = n
@@ -331,9 +341,25 @@ function NP.cast(f)
   end
   NP.scale(f)
 end
+-- Forever returns the surname separately. Plates are reused even for creatures.
+function NP.identity(f)
+  local u = f.unit
+  local name, surname = NS.V(UnitName, u)
+  local guild
+  if name and name ~= "" and NS.V(UnitIsPlayer, u) then
+    if type(surname) == "string" and surname ~= "" then name = name .. " " .. surname end
+    guild = NS.V(GetGuildInfo, u)
+  end
+  f.name:SetText(name or "")
+  local show = type(guild) == "string" and guild ~= ""
+  f.guild:SetText(show and ("<" .. guild .. ">") or "")
+  f.guild:SetShown(show)
+  NP.layout(f)
+end
+
 function NP.update(f)
   if not f.unit then return end
-  f.name:SetText(NS.V(UnitName, f.unit) or "")
+  NP.identity(f)
   NP.paint(f)
   NP.health(f)
   NP.marker(f)
@@ -405,7 +431,6 @@ function NP.added(unit)
   if not NP.wanted(unit) then f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
   f.unit, f.cast.unit = unit, unit
   f.nameOnly = NP.nameOnly(unit)
-  NP.layout(f)
   NP.byUnit[unit] = f
   NP.fadeGame(plate, true)
   f:SetShown(NP.allowed())
@@ -449,7 +474,7 @@ function NP.onUnit(e, unit)
   if e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then NP.health(f)
   elseif e == "UNIT_AURA" then NP.auras(f)
   elseif NP.PAINT[e] or e == "UNIT_TARGET" then NP.paint(f)
-  elseif e == "UNIT_NAME_UPDATE" then f.name:SetText(NS.V(UnitName, unit) or "")
+  elseif e == "UNIT_NAME_UPDATE" then NP.identity(f)
   elseif NP.CAST[e] then if NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e) end; NP.scale(f) end
 end
 function NP.each(fn) for _, f in pairs(NP.byUnit) do fn(f) end end
@@ -457,6 +482,7 @@ function NP.each(fn) for _, f in pairs(NP.byUnit) do fn(f) end end
 NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
   enable = function()
     NP.on = true
+    NS.on("PLAYER_GUILD_UPDATE", function() if NP.on then NP.each(NP.identity) end end)
     NS.on("NAME_PLATE_UNIT_ADDED", function(u) if NP.on then NP.added(u) end end)
     NS.on("NAME_PLATE_UNIT_REMOVED", function(u) if NP.on then NP.removed(u) end end)
     for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_NAME_UPDATE"}) do NS.on(e, function(u) NP.onUnit(e, u) end) end
