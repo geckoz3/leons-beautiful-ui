@@ -880,8 +880,17 @@ check("the bag window drags to a new place (saved) while unlocked; the padlock s
 r = lua(L20, """local B = NS.bags; local w = B.win.bags; B.draw(w); local bigW = w:GetWidth(); local b = B.btns[0][1]
 w.smallBtn.scripts.OnClick(w.smallBtn); local sw, side, size, label = w:GetWidth(), w.side:IsShown(), b:GetWidth(), w.smallBtn:GetText()
 w.smallBtn.scripts.OnClick(w.smallBtn); return sw < bigW, side, size, label, w.side:IsShown(), b:GetWidth(), NS.DB().bagSmall""", ns20)
-check("Small shrinks the window: smaller slots, no sidebar, the button says Full; Full brings it all back",
-      r == (True, False, 28, "Full", True, 37, None), r)
+check("Compact shrinks the window: smaller slots, no sidebar, the button says Full; Full brings it all back",
+      r == (True, False, 26, "Full", True, 37, None), r)
+r = lua(L20, """local B = NS.bags; local w = B.win.bags; OpenAllBags(); B.draw(w); local label = w.smallBtn:GetText(); local w12 = w:GetWidth()
+w.GetLeft = function() return 100 end; __combat = true; w.grip.scripts.OnMouseDown(w.grip); local fight = B.sizing == nil; __combat = false
+w.grip.scripts.OnMouseDown(w.grip); B.sizeTo(100 + 2 * B.PAD + B.SIDE + 16 * (B.SLOT + B.GAP)); local c16, w16 = NS.get('bags', 'columns'), w:GetWidth()
+B.sizeTo(100); local cmin = NS.get('bags', 'columns'); w.grip.scripts.OnMouseUp(w.grip)
+B.setSmall(true); w.grip.scripts.OnMouseDown(w.grip); B.sizeTo(100 + 2 * B.PAD + 10 * (B.SMALL_SLOT + B.SMALL_GAP)); w.grip.scripts.OnMouseUp(w.grip)
+local compact, full = NS.DB().bagCompactCols, NS.get('bags', 'columns'); B.setSmall(false); NS.set('bags', 'columns', 12); NS.DB().bagCompactCols = nil; B.draw(w)
+return label, fight, c16, w16 > w12, cmin, compact, full, B.sizing""", ns20)
+check("resize: the grip sets slots across (16 wider, down to 6), never in a fight; the compact view keeps its own count; the button says Compact",
+      r == ("Compact", True, 16, True, 6, 10, 6, None), r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}

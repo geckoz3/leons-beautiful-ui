@@ -23,8 +23,10 @@ B.NUM_BAGS = 4
 B.SLOT, B.GAP, B.PAD, B.TOP, B.FOOT = 37, 4, 10, 98, 34
 -- the sidebar: its width (with the gap to the slots) and one row's height
 B.SIDE, B.ROW = 132, 22
--- the small view: smaller slots, closer together, no sidebar (both windows)
-B.SMALL_SLOT, B.SMALL_GAP = 28, 2
+-- the compact view: smaller slots, closer together, tighter sections, no sidebar (both windows)
+B.SMALL_SLOT, B.SMALL_GAP, B.SMALL_TOP, B.SMALL_HEAD, B.SMALL_SEC = 26, 2, 94, 15, 1
+-- resizing: how many slots across a window can be (the grip at its bottom right)
+B.MIN_COLS, B.MAX_COLS = 6, 24
 -- what each window shows from the sidebar this session: "all" or a section key
 B.filter = {}
 B.TEMPLATE = "ContainerFrameItemButtonTemplate"
@@ -706,14 +708,16 @@ function B.draw(w)
   for b in pairs(w.used or {}) do b:Hide() end
   w.used = {}
   for _, h in ipairs(w.heads or {}) do h:Hide() end
-  local cols = math.floor(tonumber(NS.get("bags", "columns")) or 12)
   local small = B.small()
+  local cols = B.cols(w)
   local S, G = small and B.SMALL_SLOT or B.SLOT, small and B.SMALL_GAP or B.GAP
   local side = small and 0 or B.SIDE
+  local top = small and B.SMALL_TOP or B.TOP
+  local headH, sec = small and B.SMALL_HEAD or 20, small and B.SMALL_SEC or 4
   if w.side then w.side:SetShown(not small); w.sideLine:SetShown(not small) end
   w.content:ClearAllPoints()
-  w.content:SetPoint("TOPLEFT", B.PAD + side, -B.TOP)
-  if w.smallBtn then w.smallBtn:SetText(small and L["Full"] or L["Small"]) end
+  w.content:SetPoint("TOPLEFT", B.PAD + side, -top)
+  if w.smallBtn then w.smallBtn:SetText(small and L["Full"] or L["Compact"]) end
   local y, pics, nh = 0, 0, 0
   local q = (w.search and w.search:GetText() or ""):lower()
   w.shown = {}
@@ -740,8 +744,9 @@ function B.draw(w)
     h:ClearAllPoints()
     h:SetPoint("TOPLEFT", w.content, "TOPLEFT", 0, y)
     h:SetWidth(cols * (S + G) - G)
+    h:SetHeight(headH - 2)
     h:Show()
-    y = y - 20
+    y = y - headH
     return folded
   end
   local function rows(list)
@@ -766,7 +771,7 @@ function B.draw(w)
         for _, e in ipairs(list) do if e.it then used = used + 1 end end
         head(nil, string.format(L["%s  %d/%d"], B.bagName(bag, w), used, #list), nil)
         rows(list)
-        y = y - 4
+        y = y - sec
       end
     end
   else
@@ -786,7 +791,7 @@ function B.draw(w)
       if list and #list > 0 then
         local folded = head(s[1], L[s[2]], #list)
         if not folded then table.sort(list, B.sorter); rows(list) end
-        y = y - 4
+        y = y - sec
       end
     end
     -- every section but the keyring, then the free slots, then the keyring at the bottom
@@ -802,7 +807,7 @@ function B.draw(w)
     end
     -- the reagent bag's free slots, apart: only reagents go there
     if #reag > 0 then
-      if #empty > 0 then y = y - 4 end
+      if #empty > 0 then y = y - sec end
       head(nil, L["Free in the reagent bag"], #reag)
       put(reag[1], 0)
       w.reagTile = w.shown[#w.shown].btn
@@ -810,13 +815,13 @@ function B.draw(w)
       w.reagTile.bui.count:Show()
       y = y - (S + G)
     end
-    if (by.key and #by.key > 0) and (#empty > 0 or #reag > 0) then y = y - 4 end
+    if (by.key and #by.key > 0) and (#empty > 0 or #reag > 0) then y = y - sec end
     section({"key", "Keyring"})
   end
   w.none = none and true or false
   if w.emptyText then w.emptyText:SetShown(none and true or false) end
-  local width = math.max(cols * (S + G) - G + 2 * B.PAD + side, (w.kind == "bags" and (small and 360 or 426) or 360) + side)
-  local h = B.TOP + math.max(-y, none and 40 or S, small and 0 or (B.sideH or 0)) + 8 + B.FOOT
+  local width = math.max(cols * (S + G) - G + 2 * B.PAD + side, B.minWidth(w, small) + side)
+  local h = top + math.max(-y, none and 40 or S, small and 0 or (B.sideH or 0)) + (small and 4 or 8) + B.FOOT
   w.contentH = -y
   w:SetSize(width, h)
   w.content:SetSize(width - 2 * B.PAD - side, math.max(1, -y))
@@ -1042,8 +1047,66 @@ function B.sideSync(w)
     r:SetAlpha((n == 0 and not on) and 0.45 or 1)
   end
 end
--- the small view, for both windows (account-wide, like folded sections)
+-- the compact view, for both windows (account-wide, like folded sections)
 function B.small() return NS.DB().bagSmall == true end
+-- the narrowest a window can be, sidebar aside: room for its header
+function B.minWidth(w, small) return w.kind == "bags" and (small and 330 or 426) or (small and 300 or 360) end
+-- slots across: the Slots across setting in the full view; the compact view keeps its own (account-wide), from the grip
+function B.cols(w)
+  local c = B.small() and NS.DB().bagCompactCols or NS.get("bags", "columns")
+  c = math.floor(tonumber(c) or 12)
+  return math.max(B.MIN_COLS, math.min(B.MAX_COLS, c))
+end
+function B.setCols(c)
+  c = math.max(B.MIN_COLS, math.min(B.MAX_COLS, math.floor(c)))
+  if B.small() then NS.DB().bagCompactCols = c else NS.set("bags", "columns", c) end
+  for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
+end
+-- the grip at a window's bottom right: drag it wider or narrower and the slots across follow (the height follows
+-- what's in it); kept when you let go. Not in a fight (the slots are the game's item buttons).
+function B.grip(w)
+  local b = CreateFrame("Button", nil, w)
+  b:SetSize(16, 16)
+  b:SetPoint("BOTTOMRIGHT", w, "BOTTOMRIGHT", -2, 2)
+  b:SetFrameLevel((w:GetFrameLevel() or 1) + 8)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
+  b.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  b:SetAlpha(0.35)
+  b:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L["Drag to make the window wider or narrower"]); GameTooltip:Show() end
+  end)
+  b:SetScript("OnLeave", function(self) if not B.sizing then self:SetAlpha(0.35) end; if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnMouseDown", function(self) B.startSize(w, self) end)
+  b:SetScript("OnMouseUp", function(self) B.stopSize(self) end)
+  w.grip = b
+end
+function B.startSize(w, btn)
+  if NS.V(InCombatLockdown) or not w.GetLeft then return end
+  local l = w:GetLeft()
+  if not l then return end
+  local small = B.small()
+  B.sizing = {w = w, l = l, s = (w.GetEffectiveScale and w:GetEffectiveScale()) or 1, cols = B.cols(w),
+    step = (small and B.SMALL_SLOT or B.SLOT) + (small and B.SMALL_GAP or B.GAP), gap = small and B.SMALL_GAP or B.GAP, side = small and 0 or B.SIDE}
+  btn:SetScript("OnUpdate", function() B.sizeTo() end)
+end
+-- x: the mouse in the window's own scale (nil: read it)
+function B.sizeTo(x)
+  local z = B.sizing
+  if not z then return end
+  if not x then
+    local gx = GetCursorPosition()
+    if not gx then return end
+    x = gx / z.s
+  end
+  local c = math.floor((x - z.l - 2 * B.PAD - z.side + z.gap) / z.step + 0.5)
+  c = math.max(B.MIN_COLS, math.min(B.MAX_COLS, c))
+  if c ~= z.cols then z.cols = c; B.setCols(c) end
+end
+function B.stopSize(btn)
+  if btn then btn:SetScript("OnUpdate", nil); btn:SetAlpha(0.35) end
+  B.sizing = nil
+end
 function B.setSmall(on)
   NS.DB().bagSmall = on and true or nil
   for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
@@ -1132,8 +1195,8 @@ function B.build(kind)
   w.search.box:SetScript("OnEditFocusGained", function() w.hint:Hide() end)
   w.search.box:SetScript("OnEditFocusLost", function() w.hint:SetShown((w.search:GetText() or "") == "") end)
   local tools = {}
-  w.smallBtn = K.button(w, L["Small"], 50, 22)
-  w.smallBtn.tip = L["The small view: smaller slots, no sidebar. Click again for the full window."]
+  w.smallBtn = K.button(w, L["Compact"], 64, 22)
+  w.smallBtn.tip = L["The compact view: smaller slots packed closer, no sidebar. Click again for the full window."]
   w.smallBtn:SetScript("OnClick", function() B.setSmall(not B.small()) end)
   table.insert(tools, w.smallBtn)
   w.sort = K.button(w, L["Sort"], 50, 22)
@@ -1195,6 +1258,7 @@ function B.build(kind)
   w.forget.tip = L["Forget this character's bags and bank (for a character you deleted)."]
   w.forget:SetScript("OnClick", function() B.forget(rawget(w, "char")) end)
   w.forget:Hide()
+  B.grip(w)
   w:SetScript("OnHide", function() B.closed(w) end)
   table.insert(UISpecialFrames, w:GetName())
   B.win[kind] = w

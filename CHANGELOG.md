@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.48.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Bags:** drag the new grip at the bag or bank window's bottom right to make it wider or narrower. The slots across
+  follow as you drag and are kept; the height fits what's in the window. **Slots across** now goes from 6 to 24.
+- **Compact** (was **Small**): smaller slots packed closer, slimmer section titles and less space between sections.
+  The compact view keeps its own width, apart from the full view's.
+
 ## 1.47.0 (2026-12-20)
 
 Reload UI is enough.
