@@ -264,7 +264,7 @@ function CH.dress(i)
   CH.font(cf)
   if cf.SetFading then cf:SetFading(NS.get("chat", "fade") and true or false) end
   -- the lines kept across Reload UI are read as the game adds them (a post-hook: the game's own call stays as it is)
-  if cf.AddMessage then hooksecurefunc(cf, "AddMessage", function(self, text, r, g, b) CH.capture(i, text, r, g, b) end) end
+  if cf.AddMessage then hooksecurefunc(cf, "AddMessage", function(self, text, r, g, b) CH.capture(i, text, r, g, b); CH.noteLine(i) end) end
 end
 -- the card from the window's top (with the tab strip above it) to its bottom, or the typing box's while it shows;
 -- the typing box sits inside the card, under the lines
@@ -360,6 +360,97 @@ function CH.newTab(kind)
   end
   CH.update()
 end
+-- (1.58.0) One tab per chat type: Whispers, Group (party, raid, instance, battleground), Guild, and one for each channel
+-- you're in. General keeps say, yell, emotes, the game's own lines and (so none are missed) whispers. A tab you close is
+-- not made again; new channels get theirs next time (at login, or from the + menu).
+CH.SPLIT = {
+  {key = "whispers", name = "Whispers", groups = {"WHISPER", "BN_WHISPER"}, keep = true},
+  {key = "group", name = "Group", groups = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "INSTANCE_CHAT",
+    "INSTANCE_CHAT_LEADER", "BATTLEGROUND", "BATTLEGROUND_LEADER"}},
+  {key = "guild", name = "Guild", groups = {"GUILD", "OFFICER", "GUILD_ACHIEVEMENT"}},
+}
+-- a channel's tab name: General is the zone's channel, so its tab is Zone
+CH.CHANNEL_TAB = {General = "Zone", LocalDefense = "Defense", LookingForGroup = "LFG", WorldDefense = "World defense",
+  GuildRecruitment = "Recruiting"}
+function CH.channels()
+  local list = rawget(_G, "GetChannelList") or NS.api("ChatInfo", "GetChannelList")
+  local out = {}
+  if not list then return out end
+  local c = {NS.V(list)}
+  for i = 2, #c, 3 do
+    local name = c[i]
+    if type(name) == "string" and not NS.issecret(name) and name ~= "" then
+      local base = name:gsub("%s*%-.*$", "")
+      table.insert(out, {name = name, tab = CH.CHANNEL_TAB[base] or base})
+    end
+  end
+  return out
+end
+-- the docked window whose tab has this name
+function CH.tabNamed(label)
+  for i, frame in pairs(CH.frames) do
+    local tab = rawget(_G, "ChatFrame" .. i .. "Tab")
+    if i > 2 and tab and CH.docked(i) and CH.tabName(i, tab) == label then return frame end
+  end
+end
+local function call(method, frame, arg)
+  local f = rawget(_G, "ChatFrame_" .. method) or (frame and frame[method])
+  return f and pcall(f, frame, arg) and true or false
+end
+function CH.split(force)
+  if NS.LK.inCombat() then NS.say(L["Create chat tabs after combat."]); return end
+  local d = type(BeautifulUIDB) == "table" and BeautifulUIDB or {}
+  d.chatTabs = type(d.chatTabs) == "table" and d.chatTabs or {}
+  local made = d.chatTabs
+  local groups = rawget(_G, "ChatTypeGroup")
+  local open = rawget(_G, "FCF_OpenNewWindow")
+  local main = CH.frames[1]
+  local want = {}
+  for _, t in ipairs(CH.SPLIT) do
+    local loc = L[t.name]
+    table.insert(want, {id = t.key, label = loc, groups = t.groups, keep = t.keep})
+  end
+  for _, ch in ipairs(CH.channels()) do table.insert(want, {id = "ch:" .. ch.tab, label = L[ch.tab] or ch.tab, channel = ch.name}) end
+  local added, full = {}, false
+  for _, w in ipairs(want) do
+    local frame = CH.tabNamed(w.label)
+    if not frame and (force or not made[w.id]) and open and not full then
+      local ok, f = pcall(open, w.label, true)
+      if ok and type(f) == "table" and f ~= main and f ~= CH.frames[2] then
+        frame = f
+        table.insert(added, w.label)
+      else
+        full = true
+      end
+    end
+    if frame then
+      made[w.id] = true
+      if w.channel then
+        call("AddChannel", frame, w.channel)
+        call("RemoveChannel", main, w.channel)
+      else
+        for _, g in ipairs(w.groups) do
+          if not groups or groups[g] then
+            call("AddMessageGroup", frame, g)
+            if not w.keep then call("RemoveMessageGroup", main, g) end
+          end
+        end
+      end
+    end
+  end
+  d.chatSplit = true
+  if #added > 0 then NS.say(L["New chat tabs:"] .. " " .. table.concat(added, ", ")) end
+  if full then NS.say(L["No free chat window for every tab: close a tab you don't use, then choose One tab per type again."]) end
+  CH.update()
+  return added
+end
+-- unread lines on a docked tab you aren't looking at: its name in your theme's colour with a dot
+CH.unread, CH.dots = {}, {}
+function CH.noteLine(i)
+  if CH.replaying or not CH.on or i == 2 then return end
+  local cf = CH.frames[i]
+  if cf and CH.docked(i) and CH.selected() ~= cf then CH.unread[i] = true end
+end
 function CH.addTabButton(s)
   local K = NS.kit
   local plus = K.button(s, "+", 20, 20)
@@ -369,17 +460,17 @@ function CH.addTabButton(s)
   local menu = CreateFrame("Frame", nil, plus)
   menu:SetFrameStrata("DIALOG")
   menu:SetClampedToScreen(true)
-  menu:SetSize(144, 92)
+  menu:SetSize(164, 120)
   menu:SetPoint("TOPRIGHT", plus, "BOTTOMRIGHT", 0, -3)
   K.dress(menu, K.C.deep, 1, K.C.edge, 8)
   menu:EnableMouse(true)
   menu:Hide()
   plus.menu, menu.items = menu, {}
-  for i, option in ipairs({{"guild", L["Guild"]}, {"trade", L["Trade"]}, {"custom", L["Custom tab"]}}) do
+  for i, option in ipairs({{"split", L["One tab per type"]}, {"guild", L["Guild"]}, {"trade", L["Trade"]}, {"custom", L["Custom tab"]}}) do
     local kind = option[1]
-    local b = K.button(menu, option[2], 132, 24)
+    local b = K.button(menu, option[2], 152, 24)
     b:SetPoint("TOPLEFT", 6, -6-(i-1)*28)
-    b:SetScript("OnClick", function() menu:Hide(); CH.newTab(kind) end)
+    b:SetScript("OnClick", function() menu:Hide(); if kind == "split" then CH.split(true) else CH.newTab(kind) end end)
     menu.items[kind] = b
   end
   plus:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
@@ -451,8 +542,16 @@ function CH.tabs(over)
       if want then
         g.text:SetText(CH.tabName(i, tab) or "")
         local on = sel == cf
-        local c = on and K.C.text or CH.TAB_OFF
+        if on then CH.unread[i] = nil end
+        local c = on and K.C.text or (CH.unread[i] and K.C.line) or CH.TAB_OFF
         g.text:SetTextColor(c[1], c[2], c[3], 1)
+        local dot = CH.dots[i]
+        if not dot then
+          dot = g:CreateTexture(nil, "OVERLAY"); dot:SetSize(5, 5); dot:SetPoint("TOPRIGHT", -4, -6)
+          dot:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 1)
+          CH.dots[i] = dot
+        end
+        dot:SetShown(CH.unread[i] and not on and true or false)
         g.line:SetShown(on)
         g.hover:SetShown(not on and tab.IsMouseOver and tab:IsMouseOver() and true or false)
       end
@@ -852,6 +951,10 @@ NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
     -- the kept size once the game has placed the chat (and again, in case its layout comes late)
     NS.LK.later(1, CH.applySize)
     NS.LK.later(4, CH.applySize)
+    -- (1.58.0) the first time: one tab per chat type (later, the + menu's One tab per type adds new channels)
+    NS.LK.later(6, function()
+      if CH.on and type(BeautifulUIDB) == "table" and not BeautifulUIDB.chatSplit then CH.split() end
+    end)
   end,
   disable = function()
     CH.on = false

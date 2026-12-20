@@ -1490,6 +1490,27 @@ r = lua(L37, """local CH = NS.chat; ChatFrame2.isDocked = nil; local a = CH.dock
 function GetChatWindowInfo(i) return 'w', 12, 1, 1, 1, 1, true, false, i == 2 and 1 or nil end
 local b = CH.docked(2); GetChatWindowInfo = nil; ChatFrame2.isDocked = 1; return a, b, CH.err""", ns37)
 check("(1.44.2) a window the game lists as docked counts as docked even without the field; the chat's ticker had no error", r == (False, True, None), r)
+r = lua(L37, """local CH = NS.chat; __grp, __chn, __made = {}, {}, {}
+function GetChannelList() return 1, 'General', false, 2, 'Trade', false end
+function ChatFrame_AddMessageGroup(f, g) table.insert(__grp, '+' .. (f == ChatFrame1 and 1 or f._n) .. g) end
+function ChatFrame_RemoveMessageGroup(f, g) table.insert(__grp, '-' .. (f == ChatFrame1 and 1 or f._n) .. g) end
+function ChatFrame_AddChannel(f, c) table.insert(__chn, '+' .. (f == ChatFrame1 and 1 or f._n) .. c) end
+function ChatFrame_RemoveChannel(f, c) table.insert(__chn, '-' .. (f == ChatFrame1 and 1 or f._n) .. c) end
+__next = 3
+function FCF_OpenNewWindow(name)
+  local n = __next; __next = n + 1
+  local f = CreateFrame('ScrollingMessageFrame', 'ChatFrame' .. n, UIParent); f._n = n; f.isDocked = 1; f:Show()
+  local tab = CreateFrame('Button', 'ChatFrame' .. n .. 'Tab', GeneralDockManager); tab.Text = tab:CreateFontString(); tab.Text:SetText(name); tab:Show()
+  CH.dress(n); table.insert(__made, name); return f
+end
+CH.split()
+local a = table.concat(__made, ","); local g = table.concat(__grp, " "); local c = table.concat(__chn, " ")
+__made = {}; CH.split(); local again = #__made
+ChatFrame4:AddMessage('[Party] hi'); CH.update()
+return a, g:find('+4PARTY', 1, true) ~= nil, g:find('-1PARTY', 1, true) ~= nil, g:find('-1WHISPER', 1, true) ~= nil, c, again, BeautifulUIDB.chatSplit,
+  CH.unread[4], CH.dots[4].shown, CH.ghosts[4].text:GetText()""", ns37)
+check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channel (General's is Zone); General gives up groups and channels but keeps whispers; made once; a tab with new lines gets a dot",
+      r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+6General -1General +7Trade -1Trade", 0, True, True, True, "Group"), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
