@@ -91,7 +91,10 @@ opt({mod = "unitframes", key = "powerText", kind = "choice", default = "value", 
   choices = {{"both", "Both"}, {"value", "Power"}, {"percent", "Percent"}, {"none", "None"}}})
 opt({mod = "unitframes", key = "color", kind = "choice", default = "class", card = "Bars", label = "Health colour",
   tip = "Class colours for players and friend-or-foe colours for creatures, your theme's colour for everyone, or your own colours.",
-  choices = {{"class", "Class"}, {"theme", "Theme"}, {"own", "My own", "Your own two colours for health, mana and the cast bar (under More)."}}})
+  choices = {{"class", "Class"}, {"theme", "Theme"}, {"own", "My own", "Pick the two colours for each bar directly below."}}})
+opt({mod = "unitframes", key = "swatches", kind = "swatches", default = nil, card = "Bars", label = "My own colours",
+  tip = "With Health colour on My own: each bar's colour runs from the left swatch to the right one. Click a swatch for the game's colour picker.",
+  choices = {{"health", "Health"}, {"mana", "Mana"}, {"cast", "Cast bar"}}})
 opt({mod = "unitframes", key = "style", kind = "choice", default = "class", card = "Bars", label = "Bar style",
   tip = "Class: health in your class or the creature's colour, softened. Dark: slate bars, the colour on a strip and the name, lost health in deep red.",
   choices = {{"class", "Class"}, {"dark", "Dark"}}})
@@ -104,7 +107,7 @@ opt({mod = "unitframes", key = "cast", kind = "toggle", default = true, card = "
   tip = "Your casts on a bar of their own; move-frames mode places it."})
 opt({mod = "unitframes", key = "targetCast", kind = "toggle", default = true, card = "Bars", label = "Target and focus casts", more = true,
   tip = "A thin bar under the target and focus frames while they cast."})
-opt({mod = "unitframes", key = "heals", kind = "toggle", default = true, card = "Bars", label = "Incoming heals and shields",
+opt({mod = "unitframes", key = "heals", kind = "toggle", default = true, card = "Bars", label = "Incoming heals and shields", more = true,
   tip = "On every health bar (party and raid too): heals on their way in soft green after the health, then shields in a light band, so you can see who is already being looked after."})
 opt({mod = "unitframes", key = "bosses", kind = "toggle", default = true, card = "Boss frames", label = "Boss frames",
   tip = "Up to five boss frames, stacked in one block, with each boss's health and cast. They show only in an encounter; move them in move-frames mode."})
@@ -114,9 +117,6 @@ opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card
   tip = "When your player and pet frames show. The target and focus frames show with their unit."})
 opt({mod = "unitframes", key = "hide", kind = "flags", default = 0, card = "Frames", label = "Also hide", choices = HIDE, more = true,
   tip = "Hide your player and pet frames at these times too, whatever Show says. Mouse over still brings them back."})
-opt({mod = "unitframes", key = "swatches", kind = "swatches", default = nil, card = "Bars", label = "My own colours", more = true,
-  tip = "With Health colour on My own: each bar's colour runs from the left swatch to the right one. Click a swatch for the game's colour picker.",
-  choices = {{"health", "Health"}, {"mana", "Mana"}, {"cast", "Cast bar"}}})
 opt({mod = "unitframes", key = "alerts", kind = "toggle", default = true, card = "Bars", label = "Alerts on frames", more = true,
   tip = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,

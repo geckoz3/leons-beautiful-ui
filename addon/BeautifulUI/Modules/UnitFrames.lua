@@ -502,7 +502,8 @@ function UF.update(f)
   if NS.V(UnitIsConnected, unit) == false then r, g, b = 0.5, 0.5, 0.5 else r, g, b = UF.colour(unit) end
   local head = f.header()
   local dark = f.style() == "dark"
-  if dark then f.health:PaintDark() elseif UF.own() and NS.V(UnitIsConnected, unit) ~= false then f.health:PaintGrad(UF.swatch("health"))
+  if UF.own() and NS.V(UnitIsConnected, unit) ~= false then f.health:PaintGrad(UF.swatch("health"))
+  elseif dark then f.health:PaintDark()
   else f.health:PaintSoft(r, g, b) end
   f.strip:SetColorTexture(r, g, b, 1); f.strip:SetShown(dark)
   -- the name in the unit's colour wherever it isn't on that colour (on a header, or on Dark's slate)
