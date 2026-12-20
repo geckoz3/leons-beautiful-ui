@@ -24,7 +24,7 @@ B.SLOT, B.GAP, B.PAD, B.TOP, B.FOOT = 37, 4, 10, 98, 34
 -- the sidebar: its width (with the gap to the slots) and one row's height
 B.SIDE, B.ROW = 132, 22
 -- the compact view: smaller slots, closer together, tighter sections, no sidebar (both windows)
-B.SMALL_SLOT, B.SMALL_GAP, B.SMALL_TOP, B.SMALL_HEAD, B.SMALL_SEC = 26, 2, 94, 15, 1
+B.SMALL_SLOT, B.SMALL_GAP, B.SMALL_TOP, B.SMALL_HEAD, B.SMALL_SEC = 26, 1, 60, 14, 0
 -- resizing: how many slots across a window can be (the grip at its bottom right)
 B.MIN_COLS, B.MAX_COLS = 6, 24
 -- what each window shows from the sidebar this session: "all" or a section key
@@ -696,7 +696,16 @@ function B.draw(w)
   for _, e in ipairs(entries) do
     if e.it then local k = B.kind(e.it); counts[k] = (counts[k] or 0) + 1; counts.all = counts.all + 1 end
   end
-  local pick = B.filter[w.kind] or "all"
+  local small = B.small()
+  if small then
+    -- Both layouts use the same occupied slots. The hidden sidebar must not filter them.
+    local occupied = {}
+    for _, e in ipairs(entries) do
+      if e.it and e.bag ~= B.keyId() and B.kind(e.it) ~= "key" then occupied[#occupied+1] = e end
+    end
+    entries = occupied
+  end
+  local pick = small and "all" or B.filter[w.kind] or "all"
   if pick ~= "all" and (counts[pick] or 0) == 0 then pick = "all"; B.filter[w.kind] = nil end
   if pick ~= "all" then
     local keep = {}
@@ -708,7 +717,6 @@ function B.draw(w)
   for b in pairs(w.used or {}) do b:Hide() end
   w.used = {}
   for _, h in ipairs(w.heads or {}) do h:Hide() end
-  local small = B.small()
   local cols = B.cols(w)
   local S, G = small and B.SMALL_SLOT or B.SLOT, small and B.SMALL_GAP or B.GAP
   local side = small and 0 or B.SIDE
@@ -716,10 +724,17 @@ function B.draw(w)
   local headH, sec = small and B.SMALL_HEAD or 20, small and B.SMALL_SEC or 4
   if w.side then w.side:SetShown(not small); w.sideLine:SetShown(not small) end
   w.content:ClearAllPoints()
-  w.content:SetPoint("TOPLEFT", B.PAD + side, -top)
-  if w.smallBtn then w.smallBtn:SetText(small and L["Full"] or L["Compact"]) end
+  local gridW = cols * (S + G) - G
+  local inset = small and math.max(B.PAD, math.floor((B.minWidth(w, true) - gridW) / 2)) or B.PAD
+  w.content:SetPoint("TOPLEFT", inset + side, -top)
+  w.freeTile, w.reagTile = false, false
+  w.search:SetShown(not small)
+  if small then w.search.box:ClearFocus() end
+  w.smallBtn:SetLabel(small and L["Full"] or L["Compact"])
+  w.smallBtn.tip = small and L["Show search, the sidebar, empty slots and the keyring."] or L["Pack items closer and hide search, empty slots and the keyring."]
+  w.smallBtn.icon:SetTexture(small and "Interface\\Buttons\\UI-PlusButton-UP" or "Interface\\Buttons\\UI-MinusButton-UP")
   local y, pics, nh = 0, 0, 0
-  local q = (w.search and w.search:GetText() or ""):lower()
+  local q = not small and (w.search:GetText() or ""):lower() or ""
   w.shown = {}
   local function put(e, col)
     local btn
@@ -759,7 +774,7 @@ function B.draw(w)
   end
   if NS.get("bags", "view") == "grid" then
     -- one grid: each bag under its own title with how many slots it has used (all items only; a picked section is one grid)
-    if pick ~= "all" then rows(entries)
+    if small or pick ~= "all" then rows(entries)
     else
       local byBag, order = {}, {}
       for _, e in ipairs(entries) do
@@ -824,7 +839,7 @@ function B.draw(w)
   local h = top + math.max(-y, none and 40 or S, small and 0 or (B.sideH or 0)) + (small and 4 or 8) + B.FOOT
   w.contentH = -y
   w:SetSize(width, h)
-  w.content:SetSize(width - 2 * B.PAD - side, math.max(1, -y))
+  w.content:SetSize(width - 2 * inset - side, math.max(1, -y))
   -- the spot takes the bag window's size, so its box in move-frames mode matches it
   if w.kind == "bags" and B.spot then B.fit(w) end
   B.header(w)
@@ -934,9 +949,11 @@ function B.bagBar(w)
     b.icon:SetTexture(tex)
     b.icon:SetShown(tex ~= nil)
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", w, "TOPLEFT", B.PAD + x, -68)
+    local size = B.small() and 16 or 22
+    b:SetSize(size, size)
+    b:SetPoint("TOPLEFT", w, "TOPLEFT", B.PAD + x, B.small() and -36 or -68)
     b:SetShown(w.live and true or false)
-    x = x + 26
+    x = x + size + 2 + (B.small() and 0 or 2)
   end
 end
 function B.header(w)
@@ -949,11 +966,24 @@ function B.header(w)
   w.who:Sync()
   B.sideSync(w)
   local width = w:GetWidth() or 426
-  w.search:SetWidth(math.max(100, width - 2 * B.PAD - w.toolsW - 8))
+  local small = B.small()
+  w.title:SetShown(width >= 370)
+  w.who:SetWidth(math.min(160, width - (w.kind == "bags" and 148 or 96)))
+  w.search:SetWidth(width - 2 * B.PAD)
+  w.free:ClearAllPoints()
+  w.free:SetPoint("TOPRIGHT", -B.PAD - 2, small and -38 or -73)
+  w.junk:SetShown(width >= 414)
+  w.cur:SetShown(width >= 292)
   B.bagBar(w)
   -- free slots (live), or when this was seen (another character, or your bank away from it)
   if w.live then
-    w.free:SetText(B.freeText(w.kind == "bank" and B.bankList() or B.bagList()))
+    local list = w.kind == "bank" and B.bankList() or B.bagList()
+    if small then
+      local free, total, rf, rt = B.freeSlots(list)
+      local text = free .. "/" .. total
+      if rt > 0 then text = text .. "  |cff93d9ff" .. rf .. "/" .. rt .. "|r" end
+      w.free:SetText(text)
+    else w.free:SetText(B.freeText(list)) end
   elseif w.none then w.free:SetText("")
   else
     local t = w.kind == "bank" and e.bankT or e.t
@@ -1050,7 +1080,7 @@ end
 -- the compact view, for both windows (account-wide, like folded sections)
 function B.small() return NS.DB().bagSmall == true end
 -- the narrowest a window can be, sidebar aside: room for its header
-function B.minWidth(w, small) return w.kind == "bags" and (small and 330 or 426) or (small and 300 or 360) end
+function B.minWidth(w, small) return w.kind == "bags" and (small and 242 or 426) or (small and 242 or 360) end
 -- slots across: the Slots across setting in the full view; the compact view keeps its own (account-wide), from the grip
 function B.cols(w)
   local c = B.small() and NS.DB().bagCompactCols or NS.get("bags", "columns")
@@ -1179,7 +1209,7 @@ function B.build(kind)
     w:SetScript("OnDragStop", function() B.dragStop() end)
     B.lockSync(w)
   end
-  -- row two: search, the view switch, Sort (and Bank in the bags window)
+  -- Search occupies its own row in Full view.
   w.search = K.edit(w, 160)
   w.search:SetPoint("TOPLEFT", B.PAD, -38)
   w.search.box:SetMaxLetters(40)
@@ -1196,7 +1226,6 @@ function B.build(kind)
   w.search.box:SetScript("OnEditFocusLost", function() w.hint:SetShown((w.search:GetText() or "") == "") end)
   local tools = {}
   w.smallBtn = K.button(w, L["Compact"], 64, 22)
-  w.smallBtn.tip = L["The compact view: smaller slots packed closer, no sidebar. Click again for the full window."]
   w.smallBtn:SetScript("OnClick", function() B.setSmall(not B.small()) end)
   table.insert(tools, w.smallBtn)
   w.sort = K.button(w, L["Sort"], 50, 22)
@@ -1209,16 +1238,22 @@ function B.build(kind)
     w.bank:SetScript("OnClick", function() B.toggleBank(rawget(w, "char")) end)
     table.insert(tools, w.bank)
   end
-  local right, tw = -B.PAD, 0
+  -- Keep the label for the tooltip, but show only the icon in the header.
+  w.sort.art = "Interface\\Icons\\INV_Misc_Broom_01"
+  if kind == "bags" then w.bank.art = "Interface\\Icons\\INV_Misc_Coin_01" end
+  local anchor = kind == "bags" and w.lock or w.who
   for i = #tools, 1, -1 do
     local t = tools[i]
     t:ClearAllPoints()
-    t:SetPoint("TOPRIGHT", w, "TOPRIGHT", right, -39)
-    local tw1 = t:GetWidth() or 50
-    right = right - tw1 - 6
-    tw = tw + tw1 + 6
+    t:SetSize(22, 22)
+    t:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 0)
+    t.t:Hide()
+    t.icon = t:CreateTexture(nil, "ARTWORK")
+    t.icon:SetSize(18, 18)
+    t.icon:SetPoint("CENTER")
+    if t ~= w.smallBtn then t.icon:SetTexture(t.art) end
+    anchor = t
   end
-  w.toolsW = tw
   -- row three: the bag bar, and free slots
   w.free = K.text(w, 11, C.mute)
   w.free:SetPoint("TOPRIGHT", -B.PAD - 2, -73)

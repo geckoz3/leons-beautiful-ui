@@ -3,6 +3,10 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.51.0 (2026-12-20)
+- **Compact bags** hide search, empty slots and the keyring. The header shows free slots over capacity, with reagents in blue.
+- **Bag controls** now use icons in the top row. Hover for help or click the plus icon to restore Full view.
+
 ## 1.50.0 (2026-12-20)
 - **Chat** can dim after 15 quiet seconds and play a sound for incoming whispers. Both options are under More.
 - **Fixed:** General, Combat Log and the side buttons now draw above the chat background.
