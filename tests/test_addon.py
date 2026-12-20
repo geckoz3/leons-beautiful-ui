@@ -1845,6 +1845,20 @@ check("(1.36.1) the bag sidebar's pick: a faint wash of the theme's colour with 
 r = lua(L51, """local NP = NS.plates; local e, f = NP.byUnit.nameplate1, NP.byUnit.nameplate2
 return f.nameOnly, f.body.shown, f.name:GetText(), e.nameOnly, e.body.shown""", ns51)
 check("(1.36.1) a friendly player's plate is just the name, no bar; an enemy keeps its whole plate", r == (True, False, "Mira", False, True), r)
+r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2
+local oldName, oldGuild, oldPlayer = UnitName, GetGuildInfo, UnitIsPlayer
+UnitName = function() return "Baliwood", "Haomarush" end
+GetGuildInfo = function() return "Dragonforce" end
+UnitIsPlayer = function() return true end
+NP.onUnit("UNIT_NAME_UPDATE", "nameplate2")
+local name, guild, visible = f.name:GetText(), f.guild:GetText(), f.guild:IsShown()
+UnitIsPlayer = function() return false end
+NP.identity(f)
+local npc, hidden = f.name:GetText(), not f.guild:IsShown()
+UnitName, GetGuildInfo, UnitIsPlayer = oldName, oldGuild, oldPlayer
+NP.identity(f)
+return name, guild, visible, npc, hidden, f.name:GetText()""", ns51)
+check("Player plates show surnames and guilds and clear them on reuse", r == ("Baliwood Haomarush", "<Dragonforce>", True, "Baliwood", True, "Mira"), r)
 r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2; local h = f.htext:IsShown()
 __units.nameplate2.group = true; NP.added('nameplate2'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
 __units.nameplate2.group = nil; NP.added('nameplate2')
