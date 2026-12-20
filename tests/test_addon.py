@@ -564,7 +564,25 @@ r = lua(L5, """NS.set('unitframes', 'show', 'ooc'); __combat = true; for i = 1, 
 __combat = false; for i = 1, 6 do NS.fader.tick() end local b = NS.uf.frames.player:GetAlpha()
 NS.set('unitframes', 'show', 'combat'); for i = 1, 6 do NS.fader.tick() end local c = NS.uf.frames.player:GetAlpha()
 NS.set('unitframes', 'show', 'always'); return a, b, c""", ns5)
-check("Out of combat: the player frame fades in a fight; In combat: it shows with a target", r == (0, 1, 1), r)
+check("Out of combat: the player frame fades in a fight; In combat: a target alone leaves it hidden", r == (0, 1, 0), r)
+r = lua(L5, """local f, FD = NS.bars.bars.bar1.holder, NS.fader
+local old, cursor = MouseIsOver, __cursor
+MouseIsOver = nil
+f.GetRect = function() return 100, 50, 300, 40 end
+f.GetEffectiveScale = function() return 1.5 end
+local function check(mode, fight, x)
+  __cursor, __combat = {x,90}, fight
+  NS.set("actionbars","show",mode)
+  for i=1,6 do FD.tick() end
+  return f:GetAlpha()
+end
+local a,b = check("combat",false,0),check("combat",true,0)
+local c,d = check("ooc",true,0),check("ooc",false,0)
+local e,g,h = check("hover",false,0),check("hover",false,180),check("hover",false,0)
+MouseIsOver, __cursor, f.GetRect, f.GetEffectiveScale = old,cursor,nil,nil
+NS.set("actionbars","show","always")
+return a,b,c,d,e,g,h""",ns5)
+check("Buttons follow combat both ways and detect the cursor on a scaled transparent holder",r == (0,1,0,1,0,1,0),r)
 r = lua(L5, "NS.set('infobar', 'show', 'hover'); NS.set('party', 'show', 'hover'); NS.mover.unlock(); for i = 1, 6 do NS.fader.tick() end local a, b = NS.infobar.frame:GetAlpha(), NS.party.holder:GetAlpha(); NS.mover.lock(); NS.set('infobar', 'show', 'always'); NS.set('party', 'show', 'always'); return a, b", ns5)
 check("move-frames mode shows the info bar whatever Show says; the party fades behind its preview", r == (1, 0), r)
 r = lua(L5, "NS.set('actionbars', 'sideHover', true); NS.set('actionbars', 'sideHover', false); NS.set('actionbars', 'hide', 0); NS.set('infobar', 'hide', 0); local t = NS.LK.ticks['bui-fade']; NS.set('actionbars', 'hide', 1); NS.set('infobar', 'hide', 1); return t == nil", ns5)

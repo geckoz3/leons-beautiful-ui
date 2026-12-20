@@ -361,7 +361,7 @@ local T = {
   ["Setup"] = "Setup",
   ["Share"] = "Share",
   ["Show"] = "Show",
-  ["Shows in a fight, with a target, or under the mouse."] = "Shows in a fight, with a target, or under the mouse.",
+  ["Shows in combat or under the mouse. Selecting a target alone keeps it hidden."] = "Shows in combat or under the mouse. Selecting a target alone keeps it hidden.",
   ["Shows only while the mouse is over it."] = "Shows only while the mouse is over it.",
   ["Side bars"] = "Side bars",
   ["Extra bars"] = "Extra bars",
@@ -777,7 +777,7 @@ T.GUIDE = {
   }},
   {"Show", "Unit frames, party and raid frames, action bars, the minimap and the info bar have Show controls. Raid tools follow the party settings.", {
     {"Always", "The default."},
-    {"In combat", "Shows in a fight, with a target, or under the mouse."},
+    {"In combat", "Shows in combat or under the mouse. Selecting a target alone keeps it hidden."},
     {"Out of combat", "Fades out in a fight unless the mouse is over it."},
     {"Mouse over", "Shows only while the mouse is over it."},
     {"Also hide", "Open More to hide frames when mounted, resting, solo or outside instances. The quest tracker and buff reminders also have these choices. The action bars and the info bar hide when mounted, out of the box. Mouse over still brings it back."},
