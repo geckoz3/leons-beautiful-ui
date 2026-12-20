@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.40.4 (2026-12-20)
+
+V turns nameplates off and on again. Reload UI is enough.
+
+- **Fixed:** pressing V (the game's nameplate key) left Beautiful UI's plates on screen, most of all your group's.
+  Now V hides every Beautiful UI plate, friends' included, and brings them all back (`NP.allowed` reads the
+  `nameplateShowEnemies` setting the key flips, and `CVAR_UPDATE` shows or hides the plates on screen).
+
 ## 1.40.3 (2026-12-20)
 
 Reload UI is enough.
