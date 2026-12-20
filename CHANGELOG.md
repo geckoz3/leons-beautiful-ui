@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.56.1 (2026-12-20)
+- **Fixed:** Equipped trinkets keep a single green outline that follows the action button at any scale.
+
 ## 1.56.0 (2026-12-20)
 - **Chat tabs** now have a + button for Guild, Trade or a custom tab. Right-click a tab to adjust its channels.
 
