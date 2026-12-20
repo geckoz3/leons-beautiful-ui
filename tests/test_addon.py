@@ -147,7 +147,8 @@ over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) o
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
-check("settings ceiling including four visibility controls", total <= 147, total)
+# (1.60) buffs and debuffs: a part of their own, 7 more
+check("settings ceiling including four visibility controls and buffs and debuffs", total <= 154, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -2144,6 +2145,58 @@ local v = NS.ownScale('bar6'); NS.mover.scaleSet('bar6', 1); return v, NS.bars.b
 check("(1.47.0) the Each bar card's Scale slider sets the picked bar's scale", r == (0.8, 1), r)
 check("no errors from 1.47.0", ns58.lastError is None, ns58.lastError)
 
+# ---------------------------------------------------------------- (1.60) your buffs and debuffs
+AURAS = """BuffFrame = CreateFrame('Frame', 'BuffFrame', UIParent); DebuffFrame = CreateFrame('Frame', 'DebuffFrame', UIParent)
+__mainEnchant = true; GetInventoryItemTexture = function(u, slot) return 135225 end
+__auras.player = {HELPFUL = {{icon = 135987, applications = 0, duration = 3600, expirationTime = 4000, auraInstanceID = 31},
+  {icon = 135932, applications = 0, duration = 0, expirationTime = 0, auraInstanceID = 32}},
+  HARMFUL = {{icon = 136071, applications = 3, dispelName = 'Poison', duration = 10, expirationTime = 1005, auraInstanceID = 33}}}"""
+L60, ns60 = boot(saved="{schema = 2, setupDone = true}", before=AURAS)
+r = lua(L60, """local A = NS.auras; local b = A.frames.buffs.kids; local d = A.frames.debuffs.kids[1]
+return NS.modules.auras.state, A.secure, NS.taken.BuffFrame ~= nil, NS.taken.DebuffFrame ~= nil, #A.shownOf('buffs'), b[1].aSlot, b[1].icon.file,
+  b[2].time:GetText(), b[3].time:GetText(), d.count:GetText(), d.time:GetText(), NS.mover.byId.buffs ~= nil, NS.mover.byId.debuffs ~= nil""", ns60)
+check("(1.60) buffs and debuffs: the game's icons hidden; weapon buff first, then buffs with their time left (none for a lasting one); a debuff's stacks and time",
+      r == ("on", False, True, True, 3, 16, 135225, "50 m", "", "3", "5 s", True, True), r)
+r = lua(L60, """local A = NS.auras; local d = A.frames.debuffs.kids[1]; local e = d.edge
+return A.fmt(7200), A.fmt(3599), A.fmt(61), A.fmt(44.6), A.fmt(0)""", ns60)
+check("(1.60) time left as the game writes it", r == ("2 h", "60 m", "2 m", "45 s", ""), r)
+r = lua(L60, """local A = NS.auras; local h = A.frames.buffs
+NS.set('auras', 'perRow', 2); NS.set('auras', 'grow', 'right'); local b3 = h.kids[3]; local p = b3.points[1]
+local w = h:GetWidth(); local pt = h.point
+NS.set('auras', 'perRow', 12); NS.set('auras', 'grow', 'left')
+return pt, p[1], p[4], p[5], w, h.point, h:GetWidth()""", ns60)
+check("(1.60) two per row, growing rightward: the third buff starts the next row at the left; the frame fits its rows; back to leftward",
+      r == ("TOPLEFT", "TOPLEFT", 0, -48, 68, "TOPRIGHT", 428), r)
+r = lua(L60, """local A = NS.auras; NS.set('auras', 'weapons', false); local n = #A.shownOf('buffs'); NS.set('auras', 'weapons', true)
+NS.set('auras', 'timers', false); local t = A.frames.buffs.kids[2].time:GetText(); NS.set('auras', 'timers', true)
+return n, t, #A.shownOf('buffs')""", ns60)
+check("(1.60) Weapon buffs off leaves the weapon out; Time left off clears the times", r == (2, "", 3), r)
+r = lua(L60, """__auras.player.HARMFUL[1].duration = __secret(10); __auras.player.HARMFUL[1].applications = __secret(3); __auras.player.HARMFUL[1].dispelName = __secret('Poison')
+NS.auras.update(); local d = NS.auras.frames.debuffs.kids[1]
+return d:IsShown(), d.time:GetText(), NS.lastError""", ns60)
+check("(1.60) a hidden debuff timer and stacks: the icon still shows, no maths on hidden values", r == (True, "", None), r)
+r = lua(L60, """__auras.player.HARMFUL = {}; NS.auras.update(); NS.mover.unlock(); local MV = NS.mover; local e = MV.byId.debuffs; local real = MV.hasReal(e)
+MV.select(e); local n = 0; for _, x in ipairs(NS.options.live) do if x.GetParent and x:GetParent() == MV.card.body then n = n + 1 end end
+local hasPv = e.box and e.box.pv and true or false
+MV.lock(); return real, n, hasPv, MV.card.all ~= nil""", ns60)
+check("(1.60) move-frames mode: no debuffs on you shows samples; the frame's card has its icon size, per row, grow and time left with All settings",
+      r == (False, 4, True, True), r)
+r = lua(L60, "NS.ui.open('reminders'); local run = NS.selfCheck.run(); local st = {}; for _, c in ipairs(run.checks) do st[c.id] = c.status end; return NS.ui.pages.reminders.failed, st.playerauras", ns60)
+check("(1.60) the Buffs and reminders page builds and the self-check passes", r == (None, "pass"), r)
+check("no errors from 1.60 (plain icons)", ns60.lastError is None, ns60.lastError)
+L61, ns61 = boot(saved="{schema = 2, setupDone = true}", before=AURAS + "\nSecureAuraHeader_Update = function() end")
+r = lua(L61, """local A = NS.auras; local h = A.frames.buffs; local b = h.kids[2]
+b.scripts.OnAttributeChanged(b, 'index', 1); b.scripts.OnAttributeChanged(b, 'filter', 'HELPFUL'); b:Show()
+local w = h.kids[33]; w.scripts.OnAttributeChanged(w, 'target-slot', 16); w:Show()
+A.tick(); local dk = A.frames.debuffs.kids[1]
+return A.secure, h._template, #h.kids, b.icon.file, b.time:GetText(), w.icon.file, #A.shownOf('buffs'), b:GetAttribute('type2'), dk:GetAttribute('type2'),
+  h:GetAttribute('child1') == h.kids[1], h:GetAttribute('wrapAfter'), h:GetAttribute('point'), h:GetAttribute('includeWeapons')""", ns61)
+check("(1.60) with the game's secure header: our children (buffs right-click to cancel, debuffs don't), dressed and filled from the aura it gives them (and a weapon slot); its rows from the settings",
+      r == (True, "SecureAuraHeaderTemplate", 34, 135987, "50 m", 135225, 2, "cancelaura", None, True, 12, "TOPRIGHT", 1), r)
+check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastError)
+L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
+r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)
+check("(1.60) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)
 # ---------------------------------------------------------------- 1.58.0: the Social windows (friends list, Chat Channels)
 L59, ns59 = boot(saved="{schema = 2, setupDone = true}", before="""
 local function kids(f, ...) rawset(f, '_kids', {...}) end
@@ -2169,7 +2222,7 @@ local a = {FriendsFrame.NineSlice:GetAlpha(), FriendsFrame.NineSlice.TopEdge:Get
   FriendsFrameAddFriendButton.Left:GetAlpha(), rawget(FriendsFrameAddFriendButton, 'buiCard') ~= nil, FriendsFrameAddFriendButton.fs.color[1] == NS.kit.C.text[1],
   __thumb:GetAlpha(), rawget(FriendsFrameTab1, 'buiCard') ~= nil, rawget(FriendsFrameTab1, 'buiCard').sel.shown, rawget(FriendsFrame.CloseButton, 'buiCard') ~= nil}
 return d ~= nil, unpack(a)""", ns59)
-check("(1.58) the friends list: its border, portrait and inset fade; red buttons, the scroll bar, the tabs and the close button are dressed",
+check("(1.60.1) the friends list: its border, portrait and inset fade; red buttons, the scroll bar, the tabs and the close button are dressed",
       r == (True, 0, 0, 0, 0, 0, True, True, 0, True, True, True), r)
 r = lua(L59, """local d = NS.skins.done.FriendsFrame
 FriendsFrame.NineSlice.TopEdge:SetAlpha(1); rawset(__list, '_kids', {__sb, __late}); FriendsFrame:GetScript('OnShow')
@@ -2179,7 +2232,7 @@ local a = FriendsFrame.NineSlice.TopEdge:GetAlpha(); local late = rawget(__late,
 NS.set('skins', 'friends', false); local off = {FriendsFrame.NineSlice:GetAlpha(), __ring:GetAlpha(), rawget(FriendsFrameAddFriendButton, 'buiCard').shown}
 NS.set('skins', 'friends', true)
 return a, late, off[1], off[2], off[3], FriendsFrame.NineSlice:GetAlpha(), NS.skins.err""", ns59)
-check("(1.58) opening the friends list again fades the border the game drew back and dresses buttons made since; off gives the art back",
+check("(1.60.1) opening the friends list again fades the border the game drew back and dresses buttons made since; off gives the art back",
       r == (0, True, 1, 1, False, 0, None), r)
 r = lua(L59, """ChannelFrame = CreateFrame('Frame', 'ChannelFrame', UIParent); ChannelFrame.NineSlice = CreateFrame('Frame', nil, ChannelFrame)
 ChannelFrame.LeftInset = CreateFrame('Frame', nil, ChannelFrame); ChannelFrame.LeftInset.Bg = ChannelFrame.LeftInset:CreateTexture(nil, 'BACKGROUND')
@@ -2191,10 +2244,10 @@ __fire('ADDON_LOADED', 'Blizzard_Channels')
 local d = NS.skins.done.ChannelFrame
 return d ~= nil, ChannelFrame.NineSlice:GetAlpha(), ChannelFrame.LeftInset.Bg:GetAlpha(), ChannelFrame.NewButton.Left:GetAlpha(), rawget(ChannelFrame.NewButton, 'buiCard') ~= nil,
   __head.Left:GetAlpha(), rawget(__head, 'buiRow'), NS.skins.err""", ns59)
-check("(1.58) Chat Channels dresses when the game loads it: border and insets fade, New and Settings buttons and the channel headers get slate",
+check("(1.60.1) Chat Channels dresses when the game loads it: border and insets fade, New and Settings buttons and the channel headers get slate",
       r == (True, 0, 0, 0, True, 0, True, None), r)
 r = lua(L59, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, c.detail end end", ns59)
-check("(1.58) the self-check lists the Social windows' parts", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1], r)
+check("(1.60.1) the self-check lists the Social windows' parts", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1], r)
 check("no errors from 1.58.0", ns59.lastError is None, ns59.lastError)
 
 print()

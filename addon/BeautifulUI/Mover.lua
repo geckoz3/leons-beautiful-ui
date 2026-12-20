@@ -861,6 +861,10 @@ function MV.select(e)
       if d.mod == "actionbars" and d.kind == "shapes" then table.insert(defs, setmetatable({pick = e.id}, {__index = d})) end
     end
   end
+  -- (1.60) settings that belong to this frame (frames = {[id] = true}): the buffs' and debuffs' icon size, rows...
+  for _, d in ipairs(NS.SETTINGS) do
+    if type(d.frames) == "table" and d.frames[e.id] then table.insert(defs, d) end
+  end
   y = NS.options and NS.options.controls(body, K, defs, 14, y, 272) or y
   y = MV.pinControls(body, K, e, y)
   local rp = K.button(body, L["Reset position"], 130, 24); rp:SetPoint("TOPLEFT", 14, y - 6)
@@ -883,7 +887,7 @@ end
 -- (1.47.0) the settings page of each part, for All settings on a frame's card
 MV.PAGE = {unitframes = "unitframes", party = "party", raid = "party", actionbars = "actionbars", minimap = "minimap",
   infobar = "minimap", tooltips = "tooltips", chat = "tooltips", nameplates = "nameplates", questtracker = "skins",
-  skins = "skins", bags = "bags", reminders = "reminders"}
+  skins = "skins", bags = "bags", reminders = "reminders", auras = "reminders"}
 -- (1.47.0) a frame's own scale: a slider from 50% to 200%, on top of Quick > Scale. It applies when you let go (or after
 -- a short pause), so the frame doesn't jump under the mouse; the box follows.
 function MV.scaleSet(id, v)

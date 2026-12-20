@@ -21,7 +21,7 @@ S.WINDOWS = {
   {key = "menu", names = {"GameMenuFrame"}},
   -- (1.36) the friends list: the window, and each friend's name in their class colour with a status dot
   {key = "friends", names = {"FriendsFrame"}},
-  -- (1.58) the Chat Channels window rides with the friends list (both are the game's Social windows)
+  -- (1.60.1) the Chat Channels window rides with the friends list (both are the game's Social windows)
   {key = "friends", names = {"ChannelFrame"}, addons = {"Blizzard_Channels"}},
 }
 -- the art a window draws its frame with: fields on the window (modern frames) and on its inset panels
@@ -621,7 +621,7 @@ function S.apply(wkey)
         local c = NS.kit.C.text
         if on then t:SetVertexColor(c[1], c[2], c[3], 1) else t:SetVertexColor(1, 1, 1, 1) end
       end
-      -- (1.58) the Social windows' button words: white while dressed, the game's colour back when not
+      -- (1.60.1) the Social windows' button words: white while dressed, the game's colour back when not
       for _, t in ipairs(d.tint or {}) do
         local c = on and NS.kit.C.text or t[2]
         if t[1].SetTextColor and c then t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
@@ -636,7 +636,7 @@ function S.apply(wkey)
 end
 function S.windowOf(key) for _, w in ipairs(S.WINDOWS) do if w.key == key then return w end end end
 
--- (1.58) The Social windows: the friends list (with its Who, Guild and Raid tabs and the ignore list) and Chat
+-- (1.60.1) The Social windows: the friends list (with its Who, Guild and Raid tabs and the ignore list) and Chat
 -- Channels. On Forever both are the modern kind: a NineSlice border, a round portrait, a title bar, insets with their own
 -- borders, red three-piece buttons, slim scroll bars and tabs. Every part is looked up and dressed only if it exists
 -- (a missing name skips, it never stops the module), and nothing is moved, resized or reparented. The border pieces
@@ -652,7 +652,7 @@ S.SOCIAL_INSETS = {"FriendsFrameInset", "WhoFrameListInset", "WhoFrameEditBoxIns
 S.SOCIAL_PANES = {"FriendsListFrame", "WhoFrame", "GuildFrame", "RaidFrame", "IgnoreListFrame", "RecruitAFriendFrame"}
 S.BTN_ART = {"Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparator"}
 -- a frame's border: its NineSlice holder and each piece, and the frame's own Bg
--- (1.58) run one dressing step; an error is kept for the self-check and never stops the module (1.43 crashed on one)
+-- (1.60.1) run one dressing step; an error is kept for the self-check and never stops the module (1.43 crashed on one)
 function S.try(fn, ...)
   local ok, err = pcall(fn, ...)
   if not ok then S.err = tostring(err) end
@@ -1051,7 +1051,7 @@ function S.classToken(name)
 end
 function S.friendRow(button)
   if not (S.on and NS.get("skins", "friends")) or type(button) ~= "table" then return end
-  -- (1.58) every row (Battle.net friends too): a slate background in place of the game's blue, set after the game's own
+  -- (1.60.1) every row (Battle.net friends too): a slate background in place of the game's blue, set after the game's own
   local bg = rawget(button, "background")
   if type(bg) == "table" and bg.SetColorTexture then
     local c = NS.kit.C.card2

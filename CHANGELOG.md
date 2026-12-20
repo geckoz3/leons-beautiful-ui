@@ -3,10 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.59.1 (2026-12-20)
+## 1.60.1 (2026-12-20)
 - **Friends list and Chat Channels** now match the rest of the UI: the bronze frame, round portrait and red buttons are
   gone for a slate card, slate buttons with white words, slate tabs with the open one underlined, slim scroll bars and
   dark text boxes. Who, Guild, Raid, the ignore list and the channel headers get the same look.
+
+## 1.60.0 (2026-12-20)
+- **Buffs and debuffs** are now part of Beautiful UI: your buffs and debuffs sit in two slate frames of their own in place
+  of the game's icons by the minimap, with the time left under each icon (2 h, 60 m, 45 s) and debuffs edged in their kind's colour.
+- **Right-click a buff** to cancel it, in a fight too. Weapon oils and poisons come first among your buffs.
+- **Move frames** has a Buffs and a Debuffs box: drag each, and click it for its Scale, icon size, icons per row and
+  which way rows fill. The rest is on the settings page, now called **Buffs and reminders** (/bui auras).
 
 ## 1.59.0 (2026-12-20)
 - **Equipment sets in bags:** gear saved in one of your equipment sets has a coloured strip along the bottom of its

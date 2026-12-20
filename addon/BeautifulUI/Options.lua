@@ -68,6 +68,7 @@ O.NOTES = {
   ["Nameplates"] = "Slim plates over the game's nameplates, in your look.",
   ["Game windows"] = "Each window turns on or off at once. Nothing in them moves: only the look changes.",
   ["Quest tracker"] = "The list of quests you follow, on a card at a spot of its own.",
+  ["Buffs and debuffs"] = "Your buffs and debuffs in two frames of their own. Move and size each in move-frames mode; right-click a buff to cancel it.",
   ["Buff reminders"] = "Icons for what's missing from you, out of a fight. Move the row in move-frames mode.",
   ["Bags"] = "Beautiful UI's own bag window: sections or one grid, search, Sort, gold, Sell junk, the bank and every character's bags. The item buttons are the game's own.",
   ["Slots"] = "What each slot shows: item level, upgrade arrows, quality edges and faded junk.",
@@ -683,8 +684,9 @@ UI.addPage("bags", L["Bags"], function(pf, K)
   })
 end, function() drawStates() end)
 
-UI.addPage("reminders", L["Reminders"], function(pf, K)
+UI.addPage("reminders", L["Buffs and reminders"], function(pf, K)
   O.cardsPage(pf, K, {
+    {"Buffs and debuffs", defsOf("auras"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"auras"}) end},
     {"Buff reminders", defsOf("reminders"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"reminders"}) end},
   })
 end, function() drawStates() end)
