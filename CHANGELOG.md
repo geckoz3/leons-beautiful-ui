@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.38.2 (2026-12-20)
+
+Nameplates for your group are back. Reload UI is enough.
+
+- **Friendly plates:** your party and raid members get their whole plate again (bar, health and debuffs). Only friends
+  outside your group, like a busy city, show just their name.
+- **Fixed:** a name-only plate also showed its health numbers squeezed against the name ("Theone3,887 100%"). The
+  health text now hides with the bar (`NP.layout`), and a plate whose hostility the game hides keeps its bar
+  (`NP.nameOnly` asks `UnitIsFriend` instead of "can't attack").
+
 ## 1.38.1 (2026-12-20)
 
 Reload UI is enough.
