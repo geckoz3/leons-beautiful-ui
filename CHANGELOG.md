@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.38.4 (2026-12-20)
+
+Two action bar fixes from your screenshots. Reload UI is enough.
+
+- **Fixed:** changing a bar's Buttons, Rows or Columns on the Bar shape card resized the bar's outline but left the
+  buttons in one long row. The game put each button back in its old spot inside our bar, and that wasn't caught: now
+  any button that isn't where its shape puts it goes back on the next frame, and the bars are checked again just
+  after every change. (`AB.offSpot`, `AB.fixSoon` and `AB.drifted` in ActionBars.lua; the self-check's Action bars
+  line now counts buttons out of place.)
+- **Fixed:** the green border on an equipped item (a trinket) glowed off to one side of the button. The game's border
+  is drawn for its own button art; it's faded now, and a crisp green outline goes round our square instead.
+
 ## 1.38.3 (2026-12-20)
 
 Reload UI is enough.

@@ -1605,6 +1605,17 @@ local a, b = v[1], v[2]; c.rows[3][3](10); local r2 = c.rows[2][2](); NS.set('ac
 return fail, a, b, r2, c.rows[1][2]()""", ns53)
 check("(1.37) the Bar shape card: Buttons 10, then Rows 2 makes 5 columns; Columns 10 makes 1 row", r == (None, 10, 5, 1, 12), r)
 check("no errors from the 1.37 bar shapes", ns53.lastError is None, ns53.lastError)
+L54, ns54 = boot(saved="{schema = 2, setupDone = true}", before="""function IsEquippedAction(a) return a == 3 end""")
+r = lua(L54, """local B = NS.bars.bars; NS.set('actionbars', 'shapes', {bar2 = {12, 3}}); __runTimers()
+local b = MultiBarBottomLeftButton5; local h = B.bar2.holder
+b:ClearAllPoints(); b:SetPoint('TOPLEFT', h, 'TOPLEFT', 160, 0); local moved = b.points[1][4]; __runTimers()
+local p = b.points[1]; NS.set('actionbars', 'shapes', nil); __runTimers()
+return moved, p[2] == h, p[4], p[5], NS.bars.drifted(B.bar2), NS.LK.lastError""", ns54)
+check("(1.37.1) a button the game puts back in its old row inside our bar goes to its place in the new shape", r == (160, True, 40, -40, 0, None), r)
+r = lua(L54, """local AB = NS.bars; ActionButton3.action, ActionButton4.action = 3, 4; AB.tintAll()
+return ActionButton3.buiEquip:IsShown(), ActionButton4.buiEquip:IsShown(), rawget(ActionButton3, 'Border') and rawget(ActionButton3, 'Border'):GetAlpha()""", ns54)
+check("(1.37.1) an equipped item gets our green outline round the square; the game's own border is faded", r[0] is True and r[1] is False and r[2] in (0, None), r)
+check("no errors from the 1.37.1 fixes", ns54.lastError is None, ns54.lastError)
 
 print()
 if FAILS:
