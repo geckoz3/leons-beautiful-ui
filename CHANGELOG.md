@@ -3,6 +3,11 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.58.0 (2026-12-20)
+- **Equipment sets in bags:** gear saved in one of your equipment sets has a coloured strip along the bottom of its
+  slot, each set its own colour (an item in two sets shows both). Its tooltip names the set in that colour. Bags >
+  Slots > Equipment sets turns it off.
+
 ## 1.57.0 (2026-12-20)
 - **Player nameplates** now show first and last names with the guild underneath when available.
 

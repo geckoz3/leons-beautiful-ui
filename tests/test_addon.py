@@ -147,7 +147,7 @@ over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) o
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
-check("settings ceiling including four visibility controls", total <= 146, total)
+check("settings ceiling including four visibility controls", total <= 147, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -902,6 +902,20 @@ local old = C_Container.GetContainerItemQuestInfo; C_Container.GetContainerItemQ
 B.draw(B.win.bags); local s2 = qb.bui.bang:IsShown(); C_Container.GetContainerItemQuestInfo = old; B.draw(B.win.bags)
 return e1, s1, s2, qb.bui.bang:IsShown(), B.btns[0][1].bui.edge.rgba[1] == 1""", ns20)
 check("quest items: a yellow edge like the game's; the game's '!' only on an item that starts a quest you haven't taken", r == (True, False, True, False, False), r)
+r = lua(L20, """local B = NS.bags
+C_EquipmentSet = {GetEquipmentSetIDs = function() return {7, 9} end,
+  GetEquipmentSetInfo = function(id) return id == 7 and "Tank" or "Heal" end,
+  GetItemIDs = function(id) if id == 7 then return {[5] = 1001, [16] = 1005, [1] = -1} end return {[5] = 1001} end}
+local n = B.readSets(); B.draw(B.win.bags)
+local chest, robe, fang = B.btns[0][1].bui, B.btns[0][6].bui, B.btns[0][2].bui
+local c1, a, b, rn, fn = chest.setCount, chest.sets[1].rgba[1], chest.sets[2].rgba[1], robe.setCount, fang.setCount
+local lines = {}; local tt = {AddLine = function(_, t) lines[#lines+1] = t end}
+B.setTip(tt, 1001)
+NS.set('bags', 'sets', false); B.draw(B.win.bags); local off = chest.sets[1]:IsShown(); NS.set('bags', 'sets', true)
+C_EquipmentSet = nil; B.readSets(); B.draw(B.win.bags)
+return n, c1, a, b, rn, fn, lines[1]:find("Tank") ~= nil and lines[1]:find("Heal") ~= nil, off, chest.setCount""", ns20)
+check("(1.58.0) equipment sets: each set its own colour strip on its pieces (the chest in two sets, the robe in one), the names in the tooltip; off hides them; no sets API, no strips",
+      r == (2, 2, 0.25, 1, 1, 0, True, False, 0), r)
 r = lua(L20, """local B = NS.bags; local chest = B.btns[0][1]; chest.leonsMark = chest:CreateTexture(); chest.leonsMark:Show(); B.draw(B.win.bags)
 local a = chest.bui.up:IsShown(); chest.leonsMark:Hide(); B.draw(B.win.bags); return a, chest.bui.up:IsShown()""", ns20)
 check("where Leon's Academy has put its mark, our arrow stands aside", r == (False, True), r)

@@ -365,6 +365,59 @@ function B.tipLines(tt, id)
   if #rows > 1 then tt:AddDoubleLine(L["Total"], tostring(total), 0.7, 0.7, 0.7, 1, 1, 1) end
   return #rows
 end
+-- ---------------------------------------------------------------- equipment sets (1.58.0)
+-- the Equipment Manager's sets (C_EquipmentSet), each in its own colour: a strip along the bottom of every slot that
+-- holds one of its pieces, and the set's name in the item's tooltip. Pieces are matched by item id, so two copies of
+-- one ring both carry the mark. Colours go by the sets' order in the game and steer clear of the quest yellow.
+B.SET_COLOURS = {{0.25, 0.72, 1}, {1, 0.42, 0.62}, {0.3, 0.9, 0.78}, {1, 0.52, 0.22}, {0.72, 0.56, 1},
+  {0.62, 0.88, 0.28}, {1, 0.3, 0.3}, {0.92, 0.92, 0.92}}
+B.SET_MAX = 3
+B.setsOf = {}
+B.setList = {}
+function B.readSets()
+  local of, list = {}, {}
+  local E = rawget(_G, "C_EquipmentSet")
+  local ids = E and E.GetEquipmentSetIDs and NS.V(E.GetEquipmentSetIDs)
+  if type(ids) == "table" and E.GetEquipmentSetInfo and E.GetItemIDs then
+    for i, sid in ipairs(ids) do
+      local name = NS.V(E.GetEquipmentSetInfo, sid)
+      if type(name) == "string" then
+        local c = B.SET_COLOURS[(#list % #B.SET_COLOURS) + 1]
+        local set = {name = name, id = sid, colour = c}
+        table.insert(list, set)
+        local items = NS.V(E.GetItemIDs, sid)
+        if type(items) == "table" then
+          local seen = {}
+          for _, iid in pairs(items) do
+            if type(iid) == "number" and iid > 1 and not seen[iid] then
+              seen[iid] = true
+              of[iid] = of[iid] or {}
+              table.insert(of[iid], set)
+            end
+          end
+        end
+      end
+    end
+  end
+  B.setsOf, B.setList = of, list
+  return #list
+end
+function B.setsFor(it)
+  if not (it and type(it.id) == "number") then return nil end
+  return B.setsOf[it.id]
+end
+function B.setTip(tt, id)
+  if not (B.on and NS.get("bags", "sets") and type(id) == "number" and tt and tt.AddLine) then return 0 end
+  local sets = B.setsOf[id]
+  if not sets then return 0 end
+  local names = {}
+  for _, set in ipairs(sets) do
+    local c = set.colour
+    table.insert(names, string.format("|cff%02x%02x%02x%s|r", c[1] * 255, c[2] * 255, c[3] * 255, set.name))
+  end
+  tt:AddLine(string.format(L["Equipment set: %s"], table.concat(names, ", ")), 0.7, 0.7, 0.7)
+  return #sets
+end
 function B.onTip(tt, data)
   if B.inTip then return end
   local id = type(data) == "table" and data.id or nil
@@ -374,6 +427,7 @@ function B.onTip(tt, data)
     if ok then id = B.itemID(link) end
   end
   B.inTip = true
+  pcall(B.setTip, tt, id)
   pcall(B.tipLines, tt, id)
   B.inTip = false
 end
@@ -513,6 +567,15 @@ function B.decorate(btn, name)
   d.bang:SetAllPoints()
   d.bang:SetTexture(B.BANG)
   d.bang:Hide()
+  -- equipment set strips along the bottom, one part per set (above the icon, under the count)
+  d.sets = {}
+  for i = 1, B.SET_MAX do
+    local t = btn:CreateTexture(nil, "ARTWORK", nil, 7)
+    t:SetTexture(WHITE)
+    t:SetHeight(3)
+    t:Hide()
+    d.sets[i] = t
+  end
   d.up = btn:CreateTexture(nil, "OVERLAY", nil, 6)
   d.up:SetSize(14, 14)
   d.up:SetPoint("TOPLEFT", 1, -1)
@@ -547,6 +610,7 @@ function B.fill(btn, it, live, w)
   d.isQuest = quest
   if d.bang then d.bang:SetShown(it and it.starter and true or false) end
   if d.glow then d.glow:SetShown(it and it.new and true or false) end
+  B.fillSets(btn, d, it, w)
   local junk = NS.get("bags", "junk") and q == 0 and it ~= nil
   local grey = (it and it.locked) or junk
   if live and rawget(_G, "SetItemButtonDesaturated") then SetItemButtonDesaturated(btn, grey and true or false)
@@ -571,6 +635,24 @@ function B.fill(btn, it, live, w)
     local start, dur, en = NS.V(fn("Container", "GetContainerItemCooldown"), btn.buiBag, btn.buiSlot)
     if start then pcall(CooldownFrame_Set, d.cd, start, dur, en) end
   end
+end
+-- the equipment set strip: your own items only (the sets are this character's)
+function B.fillSets(btn, d, it, w)
+  if not d.sets then return end
+  local sets = NS.get("bags", "sets") and (w == nil or w.mine) and B.setsFor(it) or nil
+  local n = sets and math.min(#sets, B.SET_MAX) or 0
+  local width = (btn:GetWidth() or B.SLOT) - 2
+  for i, t in ipairs(d.sets) do
+    if i <= n then
+      local c = sets[i].colour
+      t:ClearAllPoints()
+      t:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 1 + (i - 1) * width / n, 1)
+      t:SetWidth(width / n)
+      t:SetColorTexture(c[1], c[2], c[3], 1)
+      t:Show()
+    else t:Hide() end
+  end
+  d.setCount = n
 end
 -- a picture of another character's item: hover for its tooltip, shift-click to link it
 function B.picture(w, i)
@@ -1675,6 +1757,8 @@ NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
     NS.on("GET_ITEM_INFO_RECEIVED", B.dirty)
     NS.on("PLAYER_EQUIPMENT_CHANGED", B.dirty)
     NS.on("PLAYER_MONEY", B.dirty)
+    NS.on("EQUIPMENT_SETS_CHANGED", function() B.readSets(); B.dirty() end)
+    NS.on("PLAYER_ENTERING_WORLD", function() B.readSets(); B.dirty() end)
     NS.on("BANKFRAME_OPENED", B.bankOpened)
     NS.on("BANKFRAME_CLOSED", B.bankClosed)
     NS.on("PLAYERBANKSLOTS_CHANGED", function() if B.mode == "restyle" then B.bankRestyle() else B.dirty() end end)
@@ -1683,6 +1767,7 @@ NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
     NS.on("PLAYER_LOGOUT", function() pcall(B.snap, "bags") end)
     -- what's in your bags at login isn't new (the game's own new-item flags stay until you close your bags)
     B.learn(false)
+    B.readSets()
     B.snap("bags")
     B.refresh()
   end,
