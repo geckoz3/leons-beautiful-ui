@@ -3,6 +3,10 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.49.0 (2026-12-20)
+- **Target frame** shows debuffs and buffs in separate rows. Hover over an icon for details.
+- **Party and raid frames** show a compact selection of effects. Hover over a member to see all effects the game provides.
+
 ## 1.48.2 (2026-12-20)
 - **Fixed:** The durability highlight now stays inside the info bar under the minimap, even with a long gold amount.
 

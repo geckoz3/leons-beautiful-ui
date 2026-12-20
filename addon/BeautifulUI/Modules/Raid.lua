@@ -4,7 +4,7 @@
 -- group's column (or row) by the raid roster. Places change only out of combat (LeonKit's combat queue): a member who
 -- swaps groups in a fight keeps their old spot until it ends, but every button always shows its own member.
 -- Health text, power bars, range fading, debuffs and Show follow the party frames' choices, so the two look alike;
--- debuffs sit inside each frame (two at most), and buffs are left off to keep a full raid readable.
+-- Two icons fit inside each frame. Hovering shows every effect.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
@@ -50,8 +50,8 @@ function R.member(i)
   -- no power numbers: they made the power bar tall and left the health bar too short for its text
   f.pmode = function() return "none" end
   f.nameMax = function() return R.NAMES[NS.get("raid", "size")] or R.NAMES.M end
-  NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return "none" end,
-    max = 2, side = function() return "inside" end})
+  NS.uf.auras(f, {debuffs = function() return NS.get("party", "debuffs") end, buffs = function() return NS.get("party", "buffs") end,
+    max = 2, insideLimit = 2, side = function() return "inside" end})
   R.frames[i] = f
   return f
 end
@@ -360,5 +360,5 @@ NS.on("BUI_SET", function(mod, key)
   if mod ~= "party" then return end
   if key == "power" or key == "style" then R.layout(); R.updateAll()
   elseif key == "range" then R.setRange()
-  elseif key == "healthText" or key == "debuffs" then R.updateAll() end
+  elseif key == "healthText" or key == "debuffs" or key == "buffs" then R.updateAll() end
 end)

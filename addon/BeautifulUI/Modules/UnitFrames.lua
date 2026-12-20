@@ -292,13 +292,15 @@ function UF.button(unit, id, parent)
   f.roles, f.alerts, f.alertKind, f.happy = false, true, false, false
   f.portrait = function() return "off" end
   f.style = function() return NS.get("unitframes", "style") end
+  f:SetScript("OnHide", function(self) UF.closeInspect(self) end)
   f:SetScript("OnEnter", function(self)
+    UF.inspect(self)
     if not GameTooltip then return end
     if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT") end
     if GameTooltip.SetUnit then GameTooltip:SetUnit(self.unit) end
     GameTooltip:Show()
   end)
-  f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  f:SetScript("OnLeave", function(self) UF.closeInspect(self); if GameTooltip then GameTooltip:Hide() end end)
   f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
   for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
       "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
@@ -329,6 +331,10 @@ function UF.make(unit, id, label, o)
   if o.noPower then f.showPower = function() return false end end
   if o.small then f.hmode = function() return NS.get("unitframes", "healthText") == "none" and "none" or "percent" end end
   NS.scaleFrame(f)
+  if unit == "target" then
+    UF.auras(f, {max = 0})
+    f.auraRow.pool = f.auraIcons
+  end
   UF.frames[id] = f
   UF.layout(f)
   if unit ~= "player" and RegisterUnitWatch then RegisterUnitWatch(f) end
@@ -683,7 +689,7 @@ function UF.readAura(unit, i, filter)
       r.duration, r.expires, r.aid = a.duration, a.expirationTime, a.auraInstanceID
       r.steal = a.isStealable
     end)
-    if r.icon == nil then return nil end
+    if not NS.issecret(r.icon) and r.icon == nil then return nil end
     r.index = i
     return r
   end
@@ -691,11 +697,11 @@ function UF.readAura(unit, i, filter)
   if name == nil then return nil end
   return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
 end
-local function plain(v) return v ~= nil and not NS.issecret(v) end
+local function plain(v) return not NS.issecret(v) and v ~= nil end
 function UF.showAura(b, a, harm, filter, size)
   b:SetSize(size, size)
   pcall(b.icon.SetTexture, b.icon, a.icon)
-  b.aid, b.index, b.filter, b.harm = a.aid or false, a.index, filter, harm
+  b.aid, b.index, b.filter, b.harm = plain(a.aid) and a.aid or false, a.index, filter, harm
   local c = harm and {0.8, 0.1, 0.1} or {0, 0, 0}
   if harm and plain(a.kind) and UF.DEBUFF_COLOUR[a.kind] then c = UF.DEBUFF_COLOUR[a.kind] end
   b.edge:SetColorTexture(c[1], c[2], c[3], 1)
@@ -712,10 +718,70 @@ function UF.showAura(b, a, harm, filter, size)
   if not cdShown and b.cd.Clear then b.cd:Clear() end
   b:Show()
 end
+-- Target and shared group inspection grid. Pool only as many icons as actually seen.
+function UF.grid(f, row, inspect)
+  local icons, n, lines = row.pool, 0, 0
+  local width = inspect and 260 or f.dims()
+  local cols = math.max(1, math.floor(width / 24))
+  if NS.V(UnitExists, f.unit) then
+    for _, filter in ipairs({"HARMFUL", "HELPFUL"}) do
+      local i = 1
+      while true do
+        local a = UF.readAura(f.unit, i, filter)
+        if not a then break end
+        n = n + 1
+        local b = icons[n]
+        if not b then
+          b = UF.auraIcon(row, f)
+          if inspect then b:EnableMouse(false) end
+          icons[n] = b
+        end
+        b.f = f
+        UF.showAura(b, a, filter == "HARMFUL", filter, 22)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", row, "TOPLEFT", ((i-1) % cols)*24, -(lines + math.floor((i-1)/cols))*24)
+        i = i + 1
+      end
+      lines = lines + math.ceil((i-1)/cols)
+    end
+  end
+  for j = n+1, #icons do icons[j]:Hide() end
+  row.total = n
+  row:SetSize(cols*24, math.max(1, lines*24))
+  row:ClearAllPoints()
+  local top = f.GetTop and NS.V(f.GetTop, f)
+  if top and top + lines*24 + 6 > (UIParent:GetHeight() or 1080) then
+    row:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, inspect and -4 or -28)
+  else
+    row:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 4)
+  end
+  row:SetShown(n > 0)
+end
+function UF.inspect(f)
+  if not f.auraRow or f.unit == "target" then return end
+  if not UF.detail then
+    local row = CreateFrame("Frame", nil, UIParent)
+    row.pool = {}
+    row:SetFrameStrata("TOOLTIP")
+    row:SetClampedToScreen(true)
+    UF.detail = row
+  end
+  UF.inspecting = f
+  UF.grid(f, UF.detail, true)
+end
+function UF.closeInspect(f)
+  if UF.inspecting == f then UF.inspecting = nil; UF.detail:Hide() end
+end
 -- fill the row from the unit's auras (the frame's own settings say which)
 function UF.auraUpdate(f)
   local o, icons = f.auraOpts, f.auraIcons
   if not (o and icons) then return end
+  if f.unit == "target" then
+    UF.grid(f, f.auraRow, false)
+    f.auraCount = f.auraRow.total
+    return
+  end
+  if UF.inspecting == f then UF.grid(f, UF.detail, true) end
   local max = o.max or UF.MAX_AURAS
   local _, h = f.dims()
   local big, small = math.max(14, h - 10), math.max(12, math.floor((h - 10) * 0.7))
@@ -725,7 +791,7 @@ function UF.auraUpdate(f)
   local function fill(filter, harm, size)
     local got = 0
     for i = 1, 40 do
-      if got >= max then break end
+      if got >= max or (o.insideLimit and n >= o.insideLimit) then break end
       local a = UF.readAura(f.unit, i, filter)
       if not a then break end
       n, got = n + 1, got + 1

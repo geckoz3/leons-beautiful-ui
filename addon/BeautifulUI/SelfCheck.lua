@@ -183,17 +183,18 @@ add("party", "Party frames", function()
     #found > 0 and table.concat(found, ", ") or "none", #hid > 0 and table.concat(hid, ", ") or "none",
     RegisterStateDriver and "yes" or "no", range, tostring(P.driver))
 end)
-add("auras", "Buffs and debuffs on party frames", function()
-  need(NS.party and NS.party.on, "party frames are off")
+add("auras", "Target, party and raid buffs and debuffs", function()
+  need(NS.uf and (NS.uf.on or NS.party.on or NS.raid.on), "unit frames are off")
+  if NS.uf.on and not (NS.uf.frames.target and NS.uf.frames.target.auraRow) then return "fail", "missing target aura grid" end
   local modern = NS.api("UnitAuras", "GetAuraDataByIndex") and "yes" or "no"
   local old = NS.LK.fn("UnitAura") and "yes" or "no"
-  if modern == "no" and old == "no" then return "fail", "no aura call in this client: party frames show no buffs or debuffs" end
+  if modern == "no" and old == "no" then return "fail", "no aura call in this client: frames show no buffs or debuffs" end
   local p = NS.party.frames.party1
   local n = p and p.auraCount or 0
   local dur = NS.api("UnitAuras", "GetAuraDuration") and "yes" or "no"
   local swipe = p and p.auraIcons and p.auraIcons[1] and p.auraIcons[1].cd and p.auraIcons[1].cd.SetCooldownFromDurationObject and "yes" or "no"
-  return "pass", string.format("C_UnitAuras.GetAuraDataByIndex: %s; UnitAura: %s; GetAuraDuration: %s; duration swipe: %s; party1 shows %d",
-    modern, old, dur, swipe, n)
+  return "pass", string.format("C_UnitAuras.GetAuraDataByIndex: %s; UnitAura: %s; GetAuraDuration: %s; duration swipe: %s; party1 shows %d; target shows %d",
+    modern, old, dur, swipe, n, NS.uf.frames.target and NS.uf.frames.target.auraCount or 0)
 end)
 add("raid", "Raid frames", function()
   need(NS.raid and NS.raid.on, "raid frames are off")

@@ -472,9 +472,27 @@ check("square edges and another theme build every page", r == (True, "warlock", 
 # ---------------------------------------------------------------- 15. 1.2: party buffs and debuffs
 L5, ns5 = boot(saved="{schema = 1}")
 lua(L5, "NS.party.frames.party1:Show(); NS.party.frames.party2:Show()", ns5)  # the game's unit watch shows them in a group
+r = lua(L5, """local t = NS.uf.frames.target
+__units.target = __units.party1
+local a = {HARMFUL = {}, HELPFUL = {}}
+for i = 1, 43 do a.HELPFUL[i] = {icon = i} end
+a.HARMFUL[1] = {icon = 999}
+__auras.target = a
+NS.uf.auraUpdate(t)
+local n = t.auraCount
+local wrap = t.auraIcons[2].points[1][5] < t.auraIcons[1].points[1][5]
+__auras.target = nil
+NS.uf.auraUpdate(t)
+local p = NS.party.frames.party1
+NS.uf.inspect(p)
+local total = NS.uf.detail.total
+NS.uf.closeInspect(p)
+return n, wrap, t.auraIcons[44]:IsShown(), total, NS.uf.detail:IsShown()""", ns5)
+check("All target effects wrap, clear on swap, and group inspection includes other casters", r == (44, True, False, 3, False), r)
+
 r = lua(L5, """local f = NS.party.frames.party1; local d, b = f.auraIcons[1], f.auraIcons[2]
 return f.auraCount, d:IsShown(), d.edge.rgba[3], d.count:GetText(), d.cd._cd[1], d.cd._cd[2], b:IsShown(), b:GetWidth() < d:GetWidth(), f.auraIcons[3]:IsShown()""", ns5)
-check("party: Mira's magic debuff (blue edge, 2 stacks, its timer) and your buff, smaller; nothing more", r == (2, True, 1, "2", 995, 10, True, True, False), r)
+check("party: Mira's magic debuff (blue edge, 2 stacks, its timer) and both buffs, smaller", r == (3, True, 1, "2", 995, 10, True, True, True), r)
 r = lua(L5, "local f = NS.party.frames.party1; local p = f.auraIcons[1].points[1]; return p[1], p[2] == f, p[3]", ns5)
 check("the icons sit to the right of the member", r == ("TOPLEFT", True, "TOPRIGHT"), r)
 r = lua(L5, "NS.set('party', 'buffs', 'all'); local a = NS.party.frames.party1.auraCount; NS.set('party', 'debuffs', 'none'); local b = NS.party.frames.party1.auraCount; NS.set('party', 'buffs', 'none'); return a, b, NS.party.frames.party1.auraCount", ns5)
@@ -603,8 +621,11 @@ return F[1].points[1][4], F[1].points[1][5], F[2].points[1][4], F[2].points[1][5
 check("each member sits in their raid group's column, in roster order (Leon and Tobin in group 1, Mira in group 2)", r == (0, 0, 108, 0, 0, -50), r)
 r = lua(L8, "local F = NS.raid.frames; for i = 1, 3 do F[i]:Show() end; return F[1].name:GetText(), F[2].htext:GetText(), F[2].level.shown, F[1].name.points[1][1]", ns8)
 check("names at the top, health text from the party's choice (percent), no level", r == ("Leon", "75%", False, "TOPLEFT"), r)
+r = lua(L8, """local f = NS.raid.frames[2]; NS.uf.inspect(f)
+local n = NS.uf.detail.total; NS.uf.closeInspect(f); return n""", ns8)
+check("Raid hover shows all three effects even when only two fit", r == 3, r)
 r = lua(L8, "local f = NS.raid.frames[2]; NS.uf.auraUpdate(f); local d = f.auraIcons[1]; local p = d.points[1]; return f.auraCount, p[1], p[2] == f.health, d:GetWidth()", ns8)
-check("debuffs inside the frame at the bottom left, small; no buffs on raid frames", r == (1, "BOTTOMLEFT", True, 16), r)
+check("debuffs inside the frame at the bottom left, small; one buff fits beside it", r == (2, "BOTTOMLEFT", True, 16), r)
 r = lua(L8, "NS.raid.rangeTick(); local F = NS.raid.frames; return F[1]:GetAlpha(), F[3]:GetAlpha()", ns8)
 check("a raid member out of range fades (the party's Fade out of range)", r == (1, 0.45), r)
 r = lua(L8, "NS.set('party', 'healthText', 'none'); local a = NS.raid.frames[2].htext:GetText(); NS.set('party', 'healthText', 'percent'); return a", ns8)
