@@ -186,6 +186,17 @@ function AB.dress(b, d)
     NS.skin.lift(bg, 4, true)
     rawset(b, "buiBack", bg)
   end
+  -- (1.37.1) the game's green border for an equipped item (a trinket) is drawn for its own button art, so it glowed
+  -- off to one side of our square: it's faded, and a crisp green outline round our square shows instead
+  local bd = AB.part(b, "Border")
+  if type(bd) == "table" then NS.hideBit(bd, "ab:" .. n .. ":border") end
+  if not rawget(b, "buiEquip") then
+    local o = CreateFrame("Frame", nil, b); o:SetAllPoints()
+    o:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
+    NS.skin.lines(o, "OVERLAY", AB.EQUIP, 1); NS.skin.lines(o, "OVERLAY", AB.EQUIP, 0.55, {1, -1, -1, 1})
+    o:Hide()
+    rawset(b, "buiEquip", o)
+  end
   local font = NS.font()
   local hk, ct, nm = AB.part(b, "HotKey"), AB.part(b, "Count"), AB.part(b, "Name")
   -- (1.18) the keybind smaller and muted, so the icon leads; the count stays white
@@ -217,6 +228,8 @@ function AB.tintAll()
     if k then local c = AB.TINT[k]; icon:SetVertexColor(c[1], c[2], c[3]) end
     -- (1.36.2) an empty slot is only a faint outline, so it doesn't look like a broken button; it comes back to full
     -- while you drag a spell or an item, so you can see where to drop it
+    local eq = rawget(b, "buiEquip")
+    if eq then local on = AB.equipped(b, a); if eq:IsShown() ~= on then eq:SetShown(on) end end
     local back = rawget(b, "buiBack")
     if back and type(a) == "number" then
       local has = HasAction and NS.V(HasAction, a)
@@ -226,6 +239,13 @@ function AB.tintAll()
   end
 end
 AB.EMPTY = 0.25
+AB.EQUIP = {0.35, 0.9, 0.45}
+-- (1.37.1) is the button's action an item you have equipped (the game's own answer, else its border's)
+function AB.equipped(b, a)
+  if type(a) == "number" and IsEquippedAction then return NS.V(IsEquippedAction, a) and true or false end
+  local bd = AB.part(b, "Border")
+  return type(bd) == "table" and bd.IsShown and bd:IsShown() and true or false
+end
 function AB.dragging()
   local ci = rawget(_G, "GetCursorInfo")
   return ci and NS.V(ci) ~= nil or false
@@ -285,11 +305,12 @@ function AB.take(b, holder)
       end
     end)
     -- or anchors it to its own bar again (it may skip the layout function we hook): back into place in ours
-    hooksecurefunc(b, "SetPoint", function(self, _, rel)
+    -- (1.37.1) or puts it back in its old spot inside our bar: any point that isn't the one we gave it counts
+    hooksecurefunc(b, "SetPoint", function(self, pt, rel, _, x, y)
       local d = not AB.placing and AB.on and AB.mine[self]
-      if d and d.holder and rel ~= d.holder and self:GetParent() ~= d.spare then
+      if d and d.holder and self:GetParent() ~= d.spare and AB.offSpot(self, d, pt, rel, x, y) then
         AB.movedBack = (AB.movedBack or 0) + 1
-        AB.layout(d)
+        AB.fixSoon(d)
       end
     end)
   end
@@ -314,6 +335,38 @@ function AB.build(d)
   return h
 end
 -- every button's place in its bar and the bar's size (waits for the end of combat)
+-- (1.37.1) is this point not the one our layout gave the button
+function AB.offSpot(b, d, pt, rel, x, y)
+  if type(rel) == "string" then rel = rawget(_G, rel) end
+  if rel ~= d.holder then return true end
+  local spot = rawget(b, "buiSpot")
+  if not spot then return false end
+  return pt ~= "TOPLEFT" or math.abs((tonumber(x) or 0) - spot[1]) > 0.5 or math.abs((tonumber(y) or 0) - spot[2]) > 0.5
+end
+-- lay the bar out again on the next frame, after whatever moved its buttons has finished (at most 5 times a second)
+function AB.fixSoon(d)
+  if d.fixing then return end
+  d.fixing = true
+  NS.LK.later(0, function()
+    d.fixing = false
+    local now = GetTime and GetTime() or 0
+    if d.fixedAt and now - d.fixedAt < 0.2 then return end
+    d.fixedAt = now
+    AB.layout(d)
+  end)
+end
+-- (1.37.1) the buttons of a bar that aren't where our layout put them (for the check after a change and the self-check)
+function AB.drifted(d)
+  local n = 0
+  for i, b in ipairs(d.buttons or {}) do
+    local spot = rawget(b, "buiSpot")
+    if spot and b:GetParent() == d.holder and b.GetPoint then
+      local pt, rel, _, x, y = b:GetPoint(1)
+      if (b.GetNumPoints and b:GetNumPoints() or 1) ~= 1 or AB.offSpot(b, d, pt, rel, x, y) then n = n + 1 end
+    end
+  end
+  return n
+end
 function AB.layout(d)
   if not d.holder then return end
   NS.LK.safe("ab layout " .. d.id, function()
@@ -325,7 +378,9 @@ function AB.layout(d)
         AB.take(b, d.holder)
         b:SetSize(s, s)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP))
+        local x, y = ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP)
+        rawset(b, "buiSpot", {x, y})
+        b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", x, y)
       else
         AB.take(b, d.spare)
       end
@@ -354,6 +409,13 @@ function AB.setShown(d)
 end
 function AB.layoutAll()
   for _, d in ipairs(AB.DEF) do AB.layout(d); AB.setShown(d) end
+  -- (1.37.1) and a moment later, any bar whose buttons the game moved again is laid out once more
+  NS.LK.later(0.1, function()
+    for _, d in ipairs(AB.DEF) do
+      local n = AB.drifted(d)
+      if n > 0 then AB.drift = (AB.drift or 0) + n; AB.layout(d) end
+    end
+  end)
   if NS.mover then NS.mover.placeAll() end
 end
 function AB.restyleAll(what)
