@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.42.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** an action button's lit look (mouse over), checked look (an active seal or aura), pressed look and flash
+  were drawn at the game's bigger button size from the top left corner, so on our buttons they stuck out past the
+  bottom and right edges, next to the green outline of an equipped trinket. They now sit exactly on the button's edges
+  and shrink or grow with it (`ActionBars.lua`, `AB.fit`). The cooldown sweep sits on the icon too.
+
 ## 1.42.0 (2026-12-20)
 
 Reload UI is enough.
