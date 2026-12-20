@@ -363,6 +363,10 @@ add("bags", "Bags", function()
   local hidden = {}
   for _, f in ipairs(B.windows()) do local name = f.GetName and f:GetName(); if name and NS.taken[name] then table.insert(hidden, name) end end
   if #hidden == 0 then return "fail", "no game bag window was found to take over (ContainerFrameCombinedBags, ContainerFrame1...)" end
+  local bags = B.win.bags
+  if bags and bags:IsShown() and B.small() and (bags.search:IsShown() or bags.freeTile or bags.reagTile) then
+    return "fail", "compact bags still show search or empty slots"
+  end
   local made = B.made or {}
   local btn = B.btns[0] and B.btns[0][1]
   local bagOf = btn and NS.V(function() return btn.GetBagID and btn:GetBagID() end)

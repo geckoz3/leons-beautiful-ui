@@ -917,19 +917,40 @@ __combat = true; w.scripts.OnDragStart(w); local fight = not B.dragging; __comba
 return moving, saved, locked, blocked, B.locked(), fight""", ns20)
 check("the bag window drags to a new place (saved) while unlocked; the padlock stops it; never in a fight", r == (True, True, True, True, False, True), r)
 r = lua(L20, """local B = NS.bags; local w = B.win.bags; B.draw(w); local bigW = w:GetWidth(); local b = B.btns[0][1]
-w.smallBtn.scripts.OnClick(w.smallBtn); local sw, side, size, label = w:GetWidth(), w.side:IsShown(), b:GetWidth(), w.smallBtn:GetText()
+w.smallBtn.scripts.OnClick(w.smallBtn); local sw, side, size, label = w:GetWidth(), w.side:IsShown(), b:GetWidth(), w.smallBtn.t:GetText()
 w.smallBtn.scripts.OnClick(w.smallBtn); return sw < bigW, side, size, label, w.side:IsShown(), b:GetWidth(), NS.DB().bagSmall""", ns20)
-check("Compact shrinks the window: smaller slots, no sidebar, the button says Full; Full brings it all back",
+check("Compact shrinks the window: smaller slots, no sidebar, the tooltip says Full; Full brings it all back",
       r == (True, False, 26, "Full", True, 37, None), r)
-r = lua(L20, """local B = NS.bags; local w = B.win.bags; OpenAllBags(); B.draw(w); local label = w.smallBtn:GetText(); local w12 = w:GetWidth()
+r = lua(L20, """local B = NS.bags; local w = B.win.bags; OpenAllBags(); B.draw(w); local label = w.smallBtn.t:GetText(); local w12 = w:GetWidth()
 w.GetLeft = function() return 100 end; __combat = true; w.grip.scripts.OnMouseDown(w.grip); local fight = B.sizing == nil; __combat = false
 w.grip.scripts.OnMouseDown(w.grip); B.sizeTo(100 + 2 * B.PAD + B.SIDE + 16 * (B.SLOT + B.GAP)); local c16, w16 = NS.get('bags', 'columns'), w:GetWidth()
 B.sizeTo(100); local cmin = NS.get('bags', 'columns'); w.grip.scripts.OnMouseUp(w.grip)
 B.setSmall(true); w.grip.scripts.OnMouseDown(w.grip); B.sizeTo(100 + 2 * B.PAD + 10 * (B.SMALL_SLOT + B.SMALL_GAP)); w.grip.scripts.OnMouseUp(w.grip)
 local compact, full = NS.DB().bagCompactCols, NS.get('bags', 'columns'); B.setSmall(false); NS.set('bags', 'columns', 12); NS.DB().bagCompactCols = nil; B.draw(w)
 return label, fight, c16, w16 > w12, cmin, compact, full, B.sizing""", ns20)
-check("resize: the grip sets slots across (16 wider, down to 6), never in a fight; the compact view keeps its own count; the button says Compact",
+check("resize: the grip sets slots across (16 wider, down to 6), never in a fight; the compact view keeps its own count; the tooltip says Compact",
       r == ("Compact", True, 16, True, 6, 10, 6, None), r)
+r = lua(L20, """local B, w = NS.bags, NS.bags.win.bags
+__bagSlots[-2] = 4; __bagItems[-2] = {[1] = __bagItems[0][1]}
+B.filter.bags = "gear"
+B.setSmall(true)
+B.setCols(6)
+local ok = not w.search:IsShown() and not w.freeTile and not w.reagTile and w.pick == "all"
+local labels = w.free:GetText()
+local width = w:GetWidth()
+for _, button in ipairs({w.smallBtn,w.sort,w.bank}) do
+  ok = ok and not button.t:IsShown() and button.icon:GetTexture() ~= nil and button.tip ~= nil and button.points[1][1] == "TOPRIGHT"
+end
+for _, mode in ipairs({"grid","sections"}) do
+  NS.set("bags","view",mode); B.draw(w)
+  for _, slot in ipairs(w.shown) do
+    if not slot.e.it or slot.e.bag == -2 then ok = false end
+  end
+end
+B.filter.bags = nil; __bagSlots[-2] = nil; __bagItems[-2] = nil
+B.setSmall(false); NS.DB().bagCompactCols = nil
+return ok, labels, width, w.search:IsShown(), w.freeTile ~= false""", ns20)
+check("Compact hides keys and empty slots in both layouts, uses icon tools, and restores Full", r == (True,"5/16",242,True,True),r)
 r = lua(L20, """local B = NS.bags; local rb = B.reagentBag(); NUM_BAG_SLOTS, NUM_TOTAL_EQUIPPED_BAG_SLOTS = 4, 5; __bagSlots[5] = 14
 local nf = C_Container.GetContainerNumFreeSlots; C_Container.GetContainerNumFreeSlots = function(bag) if bag == 5 then return 14 end return nf(bag) end
 B.draw(B.win.bags); B.header(B.win.bags); local t = B.win.bags.free:GetText(); local o = {}
