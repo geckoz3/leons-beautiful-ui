@@ -14,7 +14,14 @@ NS.plates = NP
 -- the health bar's width and height for each size
 NP.SIZE = {S = {110, 8}, M = {140, 11}, L = {170, 14}}
 NP.MAX_DEBUFFS = 4
-NP.THREAT = {red = {0.9, 0.2, 0.2}, orange = {1, 0.55, 0.1}, green = {0.25, 0.8, 0.35}}
+NP.THREAT = {red = {0.9, 0.2, 0.2}, orange = {1, 0.55, 0.1}, green = {0.25, 0.8, 0.35}, yellow = {1, 0.85, 0.2},
+  blue = {0.35, 0.6, 1}}
+-- (1.40) each threat state's colour, and the states that flash the plate when it turns to them
+NP.STATE = {secure = "green", losing = "orange", gaining = "yellow", cotank = "blue", lost = "red", close = "orange", aggro = "red"}
+NP.ALARM = {tank = {losing = true, lost = true}, dps = {aggro = true}}
+NP.FLASH = 1.5
+-- a tank's stance or form: the role when the game gives no spec role
+NP.TANK_AURAS = {25780, 71, 5487, 9634}
 -- (1.33) picking out the pack: a casting plate grows by CAST_GROW; casters' names, elites' edges, the purge glow
 NP.CAST_GROW = 1.15
 NP.CASTER = {0.72, 0.55, 1}
@@ -64,6 +71,12 @@ function NP.make(plate)
   f.glow:SetPoint("TOPLEFT", f.body, "TOPLEFT", -3, 3); f.glow:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 3, -3)
   f.glow:SetColorTexture(NP.PURGE[1], NP.PURGE[2], NP.PURGE[3], 0.45)
   f.glow:Hide()
+  -- (1.40) the threat alarm: a red glow that pulses round the plate for a moment when you lose a creature (or pull one)
+  f.alarm = f:CreateTexture(nil, "BACKGROUND")
+  f.alarm:SetPoint("TOPLEFT", f.body, "TOPLEFT", -4, 4); f.alarm:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", 4, -4)
+  f.alarm:SetColorTexture(NP.THREAT.red[1], NP.THREAT.red[2], NP.THREAT.red[3], 0.7)
+  f.alarm:Hide()
+  f.threat, f.flashUntil = false, false
   f.purgeable, f.elite, f.caster, f.level = false, false, false, f:GetFrameLevel() or 1
   NP.layout(f)
   return f
@@ -105,26 +118,63 @@ function NP.role()
   if mode ~= "auto" then return mode end
   local spec = NS.V(rawget(_G, "GetSpecialization"))
   local role = spec and NS.V(rawget(_G, "GetSpecializationRole"), spec)
-  return role == "TANK" and "tank" or "dps"
+  if role == "TANK" then return "tank" end
+  if role == nil and NP.tankAura() then return "tank" end
+  return "dps"
 end
--- a creature in a fight, by your threat on it. Damage or healer: red when it's on you, orange when you're about to
--- pull it. Tank: green while you hold it, orange when you're losing it, red when it's on someone else.
--- nil: no threat colour (out of a fight, a player, or the game hides it)
-function NP.threatColour(unit)
+-- (1.40) Righteous Fury, Defensive Stance, Bear or Dire Bear Form on you
+function NP.tankAura()
+  local get = NS.api("UnitAuras", "GetPlayerAuraBySpellID")
+  if not get then return false end
+  for _, id in ipairs(NP.TANK_AURAS) do if NS.V(get, id) then return true end end
+  return false
+end
+-- (1.40) who the creature is hitting is another tank (their group role, or the raid's main tank)
+function NP.onOtherTank(unit)
+  local t = unit .. "target"
+  if not NS.V(UnitExists, t) or NS.V(UnitIsUnit, t, "player") then return false end
+  if NS.V(rawget(_G, "UnitGroupRolesAssigned"), t) == "TANK" then return true end
+  return NS.V(rawget(_G, "GetPartyAssignment"), "MAINTANK", t) and true or false
+end
+-- a creature in a fight, by your threat on it (1.40: a state, then its colour). Tank: secure (green) while you hold it,
+-- losing (orange) when someone is about to take it, gaining (yellow) when it's coming back to you, cotank (blue) when
+-- another tank has it, lost (red) when it's on anyone else. Damage or healer: close (orange) when you're about to pull
+-- it, aggro (red) when it's on you. nil: no threat colour (out of a fight, a player, or the game hides it)
+function NP.threatState(unit)
   local role = NP.role()
   if role == "off" or NS.V(UnitIsPlayer, unit) then return nil end
   local s = NS.V(rawget(_G, "UnitThreatSituation"), "player", unit)
-  local T = NP.THREAT
   if role == "tank" then
-    if s == 3 then return T.green end
-    if s == 2 then return T.orange end
-    if NS.V(UnitAffectingCombat, unit) and NS.V(UnitCanAttack, "player", unit) then return T.red end
+    if s == 3 then return "secure" end
+    if s == 2 then return "losing" end
+    if s == 1 then return "gaining" end
+    if NS.V(UnitAffectingCombat, unit) and NS.V(UnitCanAttack, "player", unit) then
+      return NP.onOtherTank(unit) and "cotank" or "lost"
+    end
     return nil
   end
   if type(s) ~= "number" then return nil end
-  if s >= 2 then return T.red end
-  if s == 1 then return T.orange end
+  if s >= 2 then return "aggro" end
+  if s == 1 then return "close" end
   return nil
+end
+function NP.threatColour(unit)
+  local st = NP.threatState(unit)
+  return st and NP.THREAT[NP.STATE[st]] or nil
+end
+-- (1.40) a plate that turns to an alarm state (from any other in the fight) flashes for NP.FLASH seconds
+function NP.threatChange(f)
+  local st = NP.threatState(f.unit) or false
+  if st ~= f.threat then
+    local alarm = NP.ALARM[NP.role()]
+    if st and f.threat and alarm and alarm[st] then f.flashUntil = ((GetTime and GetTime()) or 0) + NP.FLASH end
+    f.threat = st
+  end
+end
+function NP.flash(f, now)
+  local on = f.flashUntil and now < f.flashUntil
+  if on then f.alarm:SetAlpha(0.35 + 0.65 * math.abs(math.sin(now * 8))); f.alarm:Show()
+  elseif f.flashUntil then f.flashUntil = false; f.alarm:Hide() end
 end
 function NP.colour(unit)
   local t = NP.threatColour(unit)
@@ -146,6 +196,7 @@ function NP.health(f)
   end
 end
 function NP.paint(f)
+  NP.threatChange(f)
   local r, g, b = NP.colour(f.unit)
   f.health:Paint(r, g, b)
   NP.kind(f)
@@ -247,7 +298,11 @@ function NP.refresh(f)
   end
   return any
 end
-function NP.refreshTick() NP.each(NP.refresh) end
+function NP.refreshTick()
+  NP.each(NP.refresh)
+  local now = (GetTime and GetTime()) or 0
+  NP.each(function(f) NP.flash(f, now) end)
+end
 -- your target's plate is edged in your theme's colour; the others fade a little while you have one (Fade the others)
 function NP.target(f)
   local K = NS.kit
@@ -351,6 +406,8 @@ function NP.removed(unit)
   f.cast.casting = false
   f.cast:Hide()
   f:SetScale(1)
+  f.threat, f.flashUntil = false, false
+  f.alarm:Hide()
   f:Hide()
 end
 -- after a setting changes, and at the start: every plate on screen again (one may join or leave with Friendly plates)
@@ -378,7 +435,7 @@ function NP.onUnit(e, unit)
   if not f then return end
   if e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then NP.health(f)
   elseif e == "UNIT_AURA" then NP.auras(f)
-  elseif NP.PAINT[e] then NP.paint(f)
+  elseif NP.PAINT[e] or e == "UNIT_TARGET" then NP.paint(f)
   elseif e == "UNIT_NAME_UPDATE" then f.name:SetText(NS.V(UnitName, unit) or "")
   elseif NP.CAST[e] then if NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e) end; NP.scale(f) end
 end
@@ -391,6 +448,9 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NS.on("NAME_PLATE_UNIT_REMOVED", function(u) if NP.on then NP.removed(u) end end)
     for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_AURA", "UNIT_NAME_UPDATE"}) do NS.on(e, function(u) NP.onUnit(e, u) end) end
     for e in pairs(NP.PAINT) do NS.on(e, function(u) NP.onUnit(e, u) end) end
+    -- (1.40) your threat changes come as the player's own event, and a creature turning to someone else as UNIT_TARGET
+    NS.on("UNIT_THREAT_SITUATION_UPDATE", function(u) if NP.on and not NP.byUnit[u] then NP.each(NP.paint) end end)
+    NS.on("UNIT_TARGET", function(u) NP.onUnit("UNIT_TARGET", u) end)
     for e in pairs(NP.CAST) do NS.on(e, function(u) NP.onUnit(e, u) end) end
     NS.on("PLAYER_TARGET_CHANGED", function() NP.each(NP.target) end)
     NS.on("RAID_TARGET_UPDATE", function() NP.each(NP.marker) end)

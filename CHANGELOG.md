@@ -3,7 +3,7 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.39.2 (2026-12-20)
+## 1.40.1 (2026-12-20)
 
 Reload UI is enough.
 
@@ -11,6 +11,20 @@ Reload UI is enough.
   combat, and we threw those away; now a hidden name goes straight to the frame's text, so it shows (the target
   frame's name too). The target of target and pet frames also show the health percent on the right.
   (`UF.update` and `UF.layout` in UnitFrames.lua.)
+
+## 1.40.0 (2026-12-20)
+
+Threat you can read at a glance on enemy plates. Reload UI is enough.
+
+- **Threat colours** (Nameplates, Threat and casts card): as a tank, two new colours join green (you hold it), orange
+  (you're losing it) and red (it's on someone else): **yellow** when it's coming back to you and **blue** when another
+  tank has it, so a co-tank's pack no longer looks like a loose one.
+- **Threat flash:** a plate flashes red for a moment when you lose a creature as a tank, or pull one as damage or a
+  healer, so you see which one to grab.
+- **By your spec** now also picks tank colours from your tank stance, Righteous Fury or bear form when the game gives
+  no spec role.
+- **Fixed:** plates could keep an old threat colour until something else changed, because the game tells you about
+  your threat on your own unit, not the creature's. Plates now repaint on it and when a creature changes target.
 
 ## 1.39.1 (2026-12-20)
 

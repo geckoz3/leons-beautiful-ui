@@ -386,7 +386,7 @@ function UF.layout(f)
     f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
     -- (1.24) with the name on the header line, the health text has the whole bar (it was cut off at "5,721 10...")
     f.htext:SetWidth(head and (bw - 12) or (big and (bw * 0.45) or (bw * 0.36)))
-    -- (1.39.2) small frames (target of target, pet) show the health percent too
+    -- (1.40.1) small frames (target of target, pet) show the health percent too
     f.htext:SetShown(true)
     if not big then f.htext:SetFont(NS.font(), 10, "OUTLINE") end
     if f.name.SetWordWrap then f.name:SetWordWrap(false) end
@@ -486,7 +486,7 @@ function UF.update(f)
   local name = NS.V(UnitName, unit)
   if f.nameMax and name then name = UF.cut(name, f.nameMax()) end
   if name == nil then
-    -- (1.39.2) a name the game hides in a fight: straight to the text, never looked at (it went blank before)
+    -- (1.40.1) a name the game hides in a fight: straight to the text, never looked at (it went blank before)
     local raw = NS.raw(UnitName, unit)
     if raw == nil or not pcall(f.name.SetText, f.name, raw) then f.name:SetText("") end
   else f.name:SetText(name) end

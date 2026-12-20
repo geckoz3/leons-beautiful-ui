@@ -249,7 +249,7 @@ check("pet frame: small (health percent only), with its power bar, 140 wide", r 
 r = lua(L, """local f = NS.uf.frames.tot; local u = __units.targettarget; local old = u.name; u.name = __secret(1)
 NS.uf.update(f); local t = f.name:GetText(); u.name = old; NS.uf.update(f)
 return issecretvalue(t), f.name:GetText(), f.htext.shown, f.htext:GetText()""", ns)
-check("(1.39.2) target of target: a name the game hides in a fight still shows (straight to the text); its health percent shows", r == (True, "Leon", True, "84%"), r)
+check("(1.40.1) target of target: a name the game hides in a fight still shows (straight to the text); its health percent shows", r == (True, "Leon", True, "84%"), r)
 r = lua(L, "return FocusFrame:GetParent() == NS.hidden, PetFrame:GetParent() == NS.hidden", ns)
 check("the game's focus and pet frames are hidden", r == (True, True), r)
 r = lua(L, "NS.set('unitframes', 'focus', false); local f = NS.uf.frames.focus; return FocusFrame:GetParent() == UIParent, __watched[f] == nil, f.shown, NS.uf.fcast.off", ns)
@@ -704,6 +704,22 @@ NS.set('nameplates', 'threat', 'auto'); __role = 'DAMAGER'; __threat.nameplate1 
 return table.concat(out, ' | ')""", ns14)
 check("threat colours: friend or foe out of a fight; damage red on you, orange close; a tank (by spec) green, orange losing it, red when it's on someone else; Off ignores threat",
       r == "0.85 0.20 0.20 | 0.90 0.20 0.20 | 1.00 0.55 0.10 | 0.25 0.80 0.35 | 1.00 0.55 0.10 | 0.90 0.20 0.20 | 0.85 0.20 0.20", r)
+r = lua(L14, """local NP = NS.plates; local f = NP.byUnit.nameplate1; local out = {}
+local function col() local r = {NP.colour('nameplate1')}; return string.format('%.2f %.2f %.2f', r[1], r[2], r[3]) end
+__role = 'TANK'; __threat.nameplate1 = 1; out[1] = col()
+__threat.nameplate1 = 0; __combat = true; __units.nameplate1target = {name = 'Bob', level = 60, hp = 1, hpMax = 1, pp = 0, ppMax = 0, player = true}
+UnitGroupRolesAssigned = function(u) return u == 'nameplate1target' and 'TANK' or 'NONE' end; out[2] = col()
+UnitGroupRolesAssigned = nil; out[3] = col()
+__threat.nameplate1 = 3; NP.paint(f); local quiet = f.flashUntil
+__threat.nameplate1 = 0; __fire('UNIT_THREAT_SITUATION_UPDATE', 'player'); local fl = f.flashUntil
+NP.refreshTick(); local shown = f.alarm.shown
+local gt = GetTime; GetTime = function() return 1002 end; NP.refreshTick(); local gone = f.alarm.shown; GetTime = gt
+__combat = false; __units.nameplate1target = nil; __threat.nameplate1 = nil
+__role = nil; C_UnitAuras.GetPlayerAuraBySpellID = function(id) return id == 25780 and {} or nil end; local r1 = NP.role()
+C_UnitAuras.GetPlayerAuraBySpellID = nil; local r2 = NP.role(); __role = 'DAMAGER'
+return table.concat(out, ' | '), quiet, fl, shown, gone, r1, r2""", ns14)
+check("(1.40) tank threat: yellow coming back, blue on another tank, red on anyone else; losing it flashes the plate for a moment (from your own threat event); Righteous Fury means tank colours",
+      r == ("1.00 0.85 0.20 | 0.35 0.60 1.00 | 0.90 0.20 0.20", False, 1001.5, True, False, "tank", "dps"), r)
 r = lua(L14, """local old = __units.target; __units.target = __units.nameplate1; __fire('PLAYER_TARGET_CHANGED')
 local f1, f2 = NS.plates.byUnit.nameplate1, NS.plates.byUnit.nameplate2; local L = NS.kit.C.line; local e = f1.body.edge.rgba
 local a = {f1:GetAlpha(), f2:GetAlpha(), e[1] == L[1] and e[2] == L[2]}
