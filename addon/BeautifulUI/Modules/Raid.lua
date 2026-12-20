@@ -355,7 +355,7 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
 })
 NS.on("BUI_SET", function(mod, key)
   if not R.on then return end
-  if mod == "unitframes" and (key == "color" or key == "alerts") then R.updateAll(); return end
+  if mod == "unitframes" and (key == "color" or key == "swatches" or key == "alerts") then R.updateAll(); return end
   if mod == "raid" then R.layout(); R.updateAll(); return end
   if mod ~= "party" then return end
   if key == "power" or key == "style" then R.layout(); R.updateAll()

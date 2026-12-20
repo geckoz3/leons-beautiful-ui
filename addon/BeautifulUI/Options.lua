@@ -173,6 +173,7 @@ function O.control(parent, K, d, x, y, w)
             local cur = {unpack(NS.uf.swatch(self.key))}
             cur[self.at + 1], cur[self.at + 2], cur[self.at + 3] = r, g, b
             all[self.key] = cur
+            if not NS.uf.own() then NS.set("unitframes", "color", "own") end
             set(all)
           end)
         end)

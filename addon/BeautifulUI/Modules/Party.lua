@@ -138,7 +138,7 @@ NS.module("party", {name = "Party frames", order = 4, other = {"Raid", "Party"},
 })
 NS.on("BUI_SET", function(mod, key)
   if not P.on then return end
-  if mod == "unitframes" and (key == "color" or key == "alerts") then P.updateAll(); return end
+  if mod == "unitframes" and (key == "color" or key == "swatches" or key == "alerts") then P.updateAll(); return end
   if mod ~= "party" then return end
   if key == "size" or key == "grow" or key == "power" or key == "style" then P.layout(); P.updateAll()
   elseif key == "show" then return

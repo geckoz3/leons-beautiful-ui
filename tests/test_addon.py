@@ -1641,13 +1641,43 @@ local picked; ColorPickerFrame = {SetupColorPickerAndShow = function(self, info)
 NS.options.pickColour(1, 1, 1, function(r, g, b) picked.got = {r, g, b} end); picked.swatchFunc()
 return fail, picked.r, picked.got[2]""", ns49)
 check("(1.35) the Unit frames page builds with the swatches; a swatch opens the game's colour picker and follows it", r == (None, 1, 0.4), r)
+r = lua(L49, """local d = NS.SETTING["unitframes.swatches"]
+local _, c = NS.options.control(UIParent, NS.kit, d, 0, 0, 300)
+local old = ColorPickerFrame
+ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) info.swatchFunc() end,
+ GetColorRGB = function() return 0.25, 0.5, 0.75 end}
+NS.set("unitframes","color","class")
+c.parts[2].scripts.OnClick(c.parts[2])
+ColorPickerFrame = old
+return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
+check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
 r = lua(L49, """local X = NS.bars.xp; local f, rp = X.frames.xp, X.frames.rep; X.update()
 f:GetScript('OnEnter')(f); local t = f.text:GetText() .. ' | ' .. f.right:GetText(); local tipShown = f.tip.shown; f:GetScript('OnLeave')(f)
 return f.shown, f.kind, rawget(f.bar, '_val'), rawget(f.rested, '_val'), t, tipShown, f.tip.shown, f:GetWidth() == NS.bars.width(NS.bars.byId.bar1)""", ns49)
 check("(1.35) the experience strip: 62% with 18% rested past it, its words only under the mouse, the main bar's width", r == (True, "xp", 6200, 8000, "Level 42 | 62% · 18% rested · 3800 to go", True, False, True), r)
+r = lua(L49, """local d = NS.SETTING["unitframes.swatches"]
+local _, c = NS.options.control(UIParent, NS.kit, d, 0, 0, 300)
+local old = ColorPickerFrame
+ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) info.swatchFunc() end,
+ GetColorRGB = function() return 0.25, 0.5, 0.75 end}
+NS.set("unitframes","color","class")
+c.parts[2].scripts.OnClick(c.parts[2])
+ColorPickerFrame = old
+return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
+check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
 r = lua(L49, """local X = NS.bars.xp; local rp = X.frames.rep; X.update(); local t = rp.text:GetText(); local v = rawget(rp.bar, '_val'); local mx = rawget(rp.bar, '_max')
 local c = rp.bar:GetStatusBarTexture(); return rp.shown, rp.kind, t, v, mx""", ns49)
 check("(1.35) the reputation strip: the faction you watch, its standing, how far through it", r == (True, "rep", "Cenarion Circle, Friendly", 2640, 6000), r)
+r = lua(L49, """local d = NS.SETTING["unitframes.swatches"]
+local _, c = NS.options.control(UIParent, NS.kit, d, 0, 0, 300)
+local old = ColorPickerFrame
+ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) info.swatchFunc() end,
+ GetColorRGB = function() return 0.25, 0.5, 0.75 end}
+NS.set("unitframes","color","class")
+c.parts[2].scripts.OnClick(c.parts[2])
+ColorPickerFrame = old
+return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
+check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
 r = lua(L49, """local X = NS.bars.xp; local x, rp = X.frames.xp, X.frames.rep
 local y1 = NS.presetPos('rep')[4]; local top1 = NS.bars.top()
 GetMaxPlayerLevel = function() return 60 end; __units.player.level = 60; X.update(); local a, b = x.kind, rp.shown
