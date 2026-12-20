@@ -277,7 +277,9 @@ function S.forever(d, f)
         if c then c.selTex = rawget(tab, "SelectedTexture"); S.hover(tab, c) end
       end
     end
-    table.insert(parts, "side tabs " .. #tabs)
+    d.modeTabs = tabs
+    table.insert(parts, "bottom tabs " .. #tabs)
+    S.hook(f, "OnSizeChanged", function() S.bottomTabs(d, f) end)
     for _, m in ipairs({"UpdateTabLayout", "UpdateTabs", "SetTab"}) do
       if type(rawget(f, m) or f[m]) == "function" and hooksecurefunc and not (S.modeHooks or {})[m] then
         S.modeHooks = S.modeHooks or {}
@@ -413,7 +415,7 @@ function S.charTab(d, tab, tn, i)
     K.dress(c, square and K.C.deep or K.C.card, 0.96, K.C.edge, square and 8 or 4)
     NS.skin.lift(c, square and 8 or 4, true)
     c.sel = c:CreateTexture(nil, "OVERLAY")
-    if square then c.sel:SetPoint("TOPLEFT", 0, -4); c.sel:SetPoint("BOTTOMLEFT", 0, 4); c.sel:SetWidth(2)
+    if square and not tn:match("^ModeTab") then c.sel:SetPoint("TOPLEFT", 0, -4); c.sel:SetPoint("BOTTOMLEFT", 0, 4); c.sel:SetWidth(2)
     else c.sel:SetPoint("BOTTOMLEFT", 6, 0); c.sel:SetPoint("BOTTOMRIGHT", -6, 0); c.sel:SetHeight(2) end
     local lc = K.C.line
     c.sel:SetColorTexture(lc[1], lc[2], lc[3], 1)
@@ -428,9 +430,48 @@ function S.charTab(d, tab, tn, i)
   if not d.tabSeen[tab] then d.tabSeen[tab] = true; table.insert(d.tabs, tab) end
 end
 -- the chosen tab gets its bar, and every tab sits over the side panes so it can be clicked
+-- Keep the native mode controls and their scripts. Leave the lower right
+-- corner free for the Academy launcher, including with the stats pane closed.
+function S.bottomTabs(d, f)
+  if not (d and d.modeTabs and f) then return end
+  NS.LK.safe("character bottom tabs", function()
+    if not NS.get("skins", "character") or not S.on then
+      for tab, old in pairs(d.modeHome or {}) do
+        tab:ClearAllPoints()
+        tab:SetScale(old.scale)
+        for _, point in ipairs(old.points) do tab:SetPoint(unpack(point, 1, 5)) end
+      end
+      d.modeHome = nil
+      return
+    end
+    local tabs = d.modeTabs
+    local count = 0
+    for _, tab in ipairs(tabs) do if tab:IsShown() ~= false then count = count + 1 end end
+    if count == 0 then return end
+    local width = f:GetWidth() or 380
+    local size = math.min(32, math.max(20, math.floor((width - 150) / count) - 3))
+    d.modeHome = d.modeHome or {}
+    local x = 6
+    for _, tab in ipairs(tabs) do
+      if tab:IsShown() ~= false then
+        if not d.modeHome[tab] then
+          local old = {points = {}, scale = tab:GetScale()}
+          for i = 1, (tab:GetNumPoints() or 1) do old.points[i] = {tab:GetPoint(i)} end
+          d.modeHome[tab] = old
+        end
+        local scale = size / math.max(1, tab:GetWidth() or 40, tab:GetHeight() or 40)
+        tab:ClearAllPoints()
+        tab:SetScale(scale)
+        tab:SetPoint("TOPLEFT", f, "BOTTOMLEFT", x / scale, -2 / scale)
+        x = x + size + 3
+      end
+    end
+  end)
+end
 function S.tabState(d)
   local f = rawget(_G, "CharacterFrame")
   if not (f and d.tabs) then return end
+  S.bottomTabs(d, f)
   local sel = rawget(f, "selectedTab")
   local top = (f.GetFrameLevel and f:GetFrameLevel() or 1)
   for _, n in ipairs(S.CHAR_SIDE) do
@@ -575,6 +616,7 @@ function S.apply(wkey)
         local c = NS.kit.C.text
         if on then t:SetVertexColor(c[1], c[2], c[3], 1) else t:SetVertexColor(1, 1, 1, 1) end
       end
+      if d.modeTabs then S.bottomTabs(d, CharacterFrame) end
       if on then S.sideTabsLayout(d); S.sideTabsPaint(d)
       elseif d.side and rawget(_G, "PaperDollFrame_UpdateSidebarTabLayout") then pcall(PaperDollFrame_UpdateSidebarTabLayout) end
     end
@@ -637,7 +679,7 @@ NS.module("skins", {name = "Game windows", order = 10, other = {"Skin", "Blizzar
       end
     end)
   end,
-  disable = function() NS.showBits("skin:") end,
+  disable = function() S.on = false; S.bottomTabs(S.done.CharacterFrame, CharacterFrame); NS.showBits("skin:") end,
 })
 NS.on("BUI_SET", function(mod, key)
   if mod == "skins" and S.on and S.windowOf(key) then S.apply(key) end

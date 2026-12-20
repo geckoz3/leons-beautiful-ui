@@ -1914,6 +1914,13 @@ CharacterFrame.ModeTabs = CreateFrame('Frame', nil, CharacterFrame); local mt = 
 mt.Background = mt:CreateTexture(nil, 'BACKGROUND'); mt.SelectedTexture = mt:CreateTexture(nil, 'OVERLAY'); mt.SelectedTexture:Show()
 mt.Icon = mt:CreateTexture(nil, 'ARTWORK'); mt.Mask = {}; CharacterFrame.ModeTabs.Tabs = {mt}
 mt.HasScript = function(self, e) return e ~= 'OnClick' end
+mt:SetPoint("LEFT", CharacterFrame, "RIGHT", 0, 0)
+CharacterFrame:SetWidth(380)
+for i=2,6 do
+  local b = CreateFrame("Frame", nil, CharacterFrame.ModeTabs)
+  b:SetSize(48,48); b:SetPoint("LEFT",CharacterFrame,"RIGHT",0,-i*50); b:Show()
+  CharacterFrame.ModeTabs.Tabs[i] = b
+end
 local hk = mt.HookScript; mt.HookScript = function(self, e, fn) if e == 'OnClick' then error("Cannot assign script handler for 'onclick'") end; return hk(self, e, fn) end
 PaperDollSidebarTabs = CreateFrame('Frame', 'PaperDollSidebarTabs', CharacterFrame)
 PaperDollSidebarTab1 = CreateFrame('Button', 'PaperDollSidebarTab1', PaperDollSidebarTabs); __sideArt = PaperDollSidebarTab1:CreateTexture(nil, 'BACKGROUND'); PaperDollSidebarTab1:Show()
@@ -1927,6 +1934,18 @@ return __left:GetAlpha(), CharacterFrame.RightPaneHost.StoneBg:GetAlpha(), __chr
   __closeArt:GetAlpha(), d.well ~= nil, NS.lastError""", ns90)
 check("(1.42, 1.44.2: round tabs without OnClick) Forever's character window: pane art, model backdrop, slot bronze, round tabs' art and close art go; stats lists keep theirs; slate tabs with words and a well",
       r == (0, 0, 0, 0, False, 0, 1, 0, False, 0, True, 0, "Character", True, 0, True, None), r)
+r = lua(L90, """local tabs = CharacterFrame.ModeTabs.Tabs
+local right = 0
+for _, t in ipairs(tabs) do
+  local p,f,edge,x,y = t:GetPoint()
+  if p ~= "TOPLEFT" or f ~= CharacterFrame or edge ~= "BOTTOMLEFT" or y >= 0 or x*t:GetScale() <= right then return false end
+  right = (x + t:GetWidth()) * t:GetScale()
+end
+NS.set("skins","character",false)
+local orig = tabs[1]:GetPoint()
+NS.set("skins","character",true)
+return right <= 230, orig, tabs[1]:GetPoint() == "TOPLEFT", NS.LK.lastError""",ns90)
+check("Six character tabs fit beside Academy and restore on skin toggle",r == (True,"LEFT",True,None),r)
 r = lua(L90, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame
 local a = {__left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, CharacterHeadSlotNormalTexture.shown, d.well.shown, rawget(PaperDollSidebarTab1, 'buiLabel').shown}
 NS.set('skins', 'character', true)

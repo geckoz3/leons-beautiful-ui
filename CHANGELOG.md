@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.55.0 (2026-12-20)
+- **Character window** now has icon tabs along the bottom. An underline marks the open tab.
+
 ## 1.54.0 (2026-12-20)
 - **Action bars** now use Scale on each bar. The old Button size control is gone and existing layouts keep their sizes.
 
