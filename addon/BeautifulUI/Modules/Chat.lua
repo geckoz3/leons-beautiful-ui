@@ -23,7 +23,7 @@ CH.EVENTS = {"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_WHIS
   "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_GUILD",
   "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_INSTANCE_CHAT",
   "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE"}
-CH.TOP = 30 -- the tab strip at the card's top
+CH.TOP = 38 -- the tab strip at the card's top (1.60.4: 8 more for room above the tabs)
 -- the game's buttons beside the chat (menu, channels, voice, speech): hidden unless Side buttons is on
 -- (1.44.2) with Side buttons on they stand in a column inside the card's left edge, top to bottom in this order
 CH.SIDE = {"QuickJoinToastButton", "FriendsMicroButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
@@ -463,7 +463,7 @@ end
 function CH.addTabButton(s)
   local K = NS.kit
   local plus = K.button(s, "+", 20, 20)
-  plus:SetPoint("TOPRIGHT", CH.frames[1], "TOPRIGHT", -22, CH.TOP - 4)
+  plus:SetPoint("TOPRIGHT", CH.frames[1], "TOPRIGHT", -22, 26)
   plus.tip = L["New chat tab"]
   CH.plus = plus
   local menu = CreateFrame("Frame", nil, plus)
@@ -506,6 +506,10 @@ function CH.ghost(i, tab)
   g = CreateFrame("Frame", nil, CH.stripFrame)
   if g.EnableMouse then g:EnableMouse(false) end
   g:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0); g:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
+  -- (1.60.4) each tab an outlined tile, a pixel in from its neighbours; the chosen one edged in your theme's colour
+  g.tile = CreateFrame("Frame", nil, g)
+  g.tile:SetPoint("TOPLEFT", 1, -2); g.tile:SetPoint("BOTTOMRIGHT", -1, 1)
+  K.dress(g.tile, K.C.card, 0.55, K.C.edge, 4)
   g.hover = g:CreateTexture(nil, "BACKGROUND")
   g.hover:SetPoint("BOTTOMLEFT", 8, 3); g.hover:SetPoint("BOTTOMRIGHT", -8, 3); g.hover:SetHeight(2)
   g.hover:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 0.5); g.hover:Hide()
@@ -561,6 +565,10 @@ function CH.tabs(over)
           CH.dots[i] = dot
         end
         dot:SetShown(CH.unread[i] and not on and true or false)
+        local hot = tab.IsMouseOver and tab:IsMouseOver()
+        local e = on and K.C.line or (hot and K.C.mute) or K.C.edge
+        if g.tile.edge and g.tile.edge.SetVertexColor then g.tile.edge:SetVertexColor(e[1], e[2], e[3], 1) end
+        if g.tile.bg and g.tile.bg.SetAlpha then g.tile.bg:SetAlpha(on and 1 or 0.55) end
         g.line:SetShown(on)
         g.hover:SetShown(not on and tab.IsMouseOver and tab:IsMouseOver() and true or false)
       end

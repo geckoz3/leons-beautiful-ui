@@ -3,6 +3,10 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.60.4 (2026-12-20)
+- **Chat tabs** are outlined tiles now, the chosen one edged in your theme's colour and a hovered one a little lighter,
+  and the chat card has a bit more room above them.
+
 ## 1.60.3 (2026-12-20)
 - **Guild & Communities** now matches the friends list: no bronze frame or portrait, slate side tabs with the open one
   marked, a slate Invite Member button and dark drop-downs. Game windows > Friends covers it.
