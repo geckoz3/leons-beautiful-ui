@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.48.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Info bar:** its tooltips now hang from the strip's edge, lined up with it, and grow toward the middle of the screen.
+  Under the minimap that means the Durability tooltip's right edge lines up with the strip's and it no longer runs off
+  the right side of the screen.
+
 ## 1.48.0 (2026-12-20)
 
 Reload UI is enough.
