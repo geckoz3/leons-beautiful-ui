@@ -2250,6 +2250,14 @@ r = lua(L59, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in i
 check("(1.60.1) the self-check lists the Social windows' parts", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1], r)
 check("no errors from 1.58.0", ns59.lastError is None, ns59.lastError)
 
+# ---------------------------------------------------------------- 1.60.2: a darker well behind the chat lines
+L60, ns60 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L60, """local card = NS.chat.cards[1]; local w = card and card.well
+if not w then return false end
+local p = w.points or {}; return p[1] and p[1][1], p[1] and p[1][2] == NS.chat.base(1), p[2] and p[2][1], w:GetParent() == card, w:GetFrameLevel() == card:GetFrameLevel()""", ns60)
+check("(1.60.2) the chat card has a darker well behind its lines, the size of the chat window, under the text", r == ("TOPLEFT", True, "BOTTOMRIGHT", True, True), r)
+check("no errors from 1.60.2", ns60.lastError is None, ns60.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
