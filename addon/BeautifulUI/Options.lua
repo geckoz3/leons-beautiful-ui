@@ -83,7 +83,7 @@ O.NOTES = {
   ["Buffs and debuffs"] = "Beside each party member, or under them when the block runs across; raid frames show debuffs inside.",
   ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
   ["Buttons"] = "What each button shows, and when the bars show.",
-  ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8, for its own settings. The Action bars card's choices go for every bar you leave as it is. A bar's box in move-frames mode has its own settings too.",
+  ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8: whether it shows, its button size and its shape. A bar's box in move-frames mode has the same settings.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
 }
 
@@ -251,7 +251,7 @@ function O.control(parent, K, d, x, y, w)
     local show = K.toggle(c, L["Show this bar"], function() return AB.wanted(AB.byId[c.pick]) end,
       function(v) local n, cols = nc(); put(n, cols, v and true or false) end)
     show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
-    tipOn(show, L["Show this bar"], L["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."])
+    tipOn(show, L["Show this bar"], L["On or off for this bar. Out of the box bars 1 and 2 show, the side bars 4 and 5, bars 6 to 8 when the game had them on, and the stance and pet bars."])
     table.insert(c.parts, show)
     local sz = K.seg(c, {{"same", L["Match"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
       function() return own()[4] or "same" end, function(v) local n, cols = nc(); put(n, cols, nil, v) end,
@@ -625,8 +625,8 @@ end, function() drawStates() end)
 UI.addPage("actionbars", L["Action bars"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Action bars", defsOf("actionbars", "Action bars"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"actionbars"}) end},
-    {"Buttons", defsOf("actionbars", "Buttons")},
     {"Each bar", defsOf("actionbars", "Each bar")},
+    {"Buttons", defsOf("actionbars", "Buttons")},
   })
 end, function() drawStates() end)
 UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)
