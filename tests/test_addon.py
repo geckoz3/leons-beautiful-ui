@@ -1549,7 +1549,7 @@ r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2; local h = 
 __units.nameplate2.group = true; NP.added('nameplate2'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
 __units.nameplate2.group = nil; NP.added('nameplate2')
 return h, g[1], g[2], g[3], f.nameOnly""", ns51)
-check("(1.38.1) a name-only plate has no health text over the name; your party or raid keeps the whole plate", r == (False, False, True, True, True), r)
+check("(1.38.2) a name-only plate has no health text over the name; your party or raid keeps the whole plate", r == (False, False, True, True, True), r)
 r = lua(L51, """local f = NS.plates.byUnit.nameplate1; __units.nameplate1.hp = 1000; __fire('UNIT_HEALTH', 'nameplate1'); local a = f.htext:GetText()
 __units.nameplate1.hp = 700; __fire('UNIT_HEALTH', 'nameplate1'); return a, f.htext:GetText()""", ns51)
 check("(1.36.1) no health numbers on a plate at full health; they come back when it drops", r == ("", "70%"), r)

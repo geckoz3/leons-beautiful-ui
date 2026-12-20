@@ -3,7 +3,7 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.38.1 (2026-12-20)
+## 1.38.2 (2026-12-20)
 
 Nameplates for your group are back. Reload UI is enough.
 
@@ -12,6 +12,15 @@ Nameplates for your group are back. Reload UI is enough.
 - **Fixed:** a name-only plate also showed its health numbers squeezed against the name ("Theone3,887 100%"). The
   health text now hides with the bar (`NP.layout`), and a plate whose hostility the game hides keeps its bar
   (`NP.nameOnly` asks `UnitIsFriend` instead of "can't attack").
+
+## 1.38.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** a second copy of your map coordinates showed through the info strip under the minimap, behind the time,
+  gold and durability. Beautiful UI already shows your coordinates under the zone name at the top of the map; the
+  game's own copy now stays hidden even when it sits on an unnamed frame inside the minimap. (`MM.hideGameCoords` in
+  Minimap.lua looked only at frames whose name starts with Minimap.)
 
 ## 1.38.0 (2026-12-20)
 

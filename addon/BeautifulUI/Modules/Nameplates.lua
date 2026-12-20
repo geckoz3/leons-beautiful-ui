@@ -80,7 +80,7 @@ function NP.layout(f)
   f.name:ClearAllPoints()
   if f.nameOnly then f.name:SetPoint("BOTTOM", f, "BOTTOM", 0, 2); f.name:SetJustifyH("CENTER")
   else f.name:SetPoint("BOTTOMLEFT", f.body, "TOPLEFT", 1, 2); f.name:SetJustifyH("LEFT") end
-  -- (1.38.1) a name-only plate has no health text either (it sat on top of the name)
+  -- (1.38.2) a name-only plate has no health text either (it sat on top of the name)
   f.htext:SetShown(not f.nameOnly and s[2] >= 10 and NS.get("nameplates", "healthText") ~= "none")
 end
 
@@ -299,7 +299,7 @@ function NP.wanted(unit)
   if NS.get("nameplates", "friendly") then return true end
   return NS.V(UnitCanAttack, "player", unit) and true or false
 end
--- (1.38.1) name only: a friend outside your group. Your party and raid keep the whole plate (health matters there),
+-- (1.38.2) name only: a friend outside your group. Your party and raid keep the whole plate (health matters there),
 -- and so does anyone the game won't call a friend (a hidden answer must never take an enemy's bar away)
 function NP.nameOnly(unit)
   if NS.V(rawget(_G, "UnitIsFriend"), "player", unit) ~= true then return false end
