@@ -361,7 +361,7 @@ opt({mod = "reminders", key = "gcd", kind = "toggle", default = true, card = "Cu
 opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Buff reminders", label = "Size", choices = SIZES,
   tip = "Small, medium or large icons. Move-frames mode places the row."})
 
--- ---------------------------------------------------------------- (1.58) Buffs and debuffs
+-- ---------------------------------------------------------------- (1.59) Buffs and debuffs
 -- frames = the Move frames boxes whose card shows the setting (beside Scale and the pin)
 local AURA_FRAMES = {buffs = true, debuffs = true}
 opt({mod = "auras", key = "enabled", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Buffs and debuffs", reload = true,

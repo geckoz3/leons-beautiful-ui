@@ -452,7 +452,7 @@ add("extras", "Cursor ring, raid tools and friends list", function()
     NS.api("PartyInfo", "LeaveParty") and "C_PartyInfo" or fn("LeaveParty"),
     NS.api("PartyInfo", "DoCountdown") and "the game's" or "chat", NS.taken and NS.taken.CompactRaidFrameManager and "yes" or "no", S and S.friendsHooked and "yes" or "no", NS.api("FriendList", "GetFriendInfoByIndex") and "yes" or "no")
 end)
--- (1.58) your buffs and debuffs: the game's secure header or our plain icons, what's showing, the game's frames hidden
+-- (1.59) your buffs and debuffs: the game's secure header or our plain icons, what's showing, the game's frames hidden
 add("playerauras", "Your buffs and debuffs", function()
   need(NS.auras and NS.auras.on, "buffs and debuffs are off")
   local A = NS.auras

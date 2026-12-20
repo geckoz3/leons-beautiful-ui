@@ -147,7 +147,7 @@ over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) o
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
-# (1.58) buffs and debuffs: a part of their own, 7 more
+# (1.59) buffs and debuffs: a part of their own, 7 more
 check("settings ceiling including four visibility controls and buffs and debuffs", total <= 153, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
@@ -1491,6 +1491,27 @@ r = lua(L37, """local CH = NS.chat; ChatFrame2.isDocked = nil; local a = CH.dock
 function GetChatWindowInfo(i) return 'w', 12, 1, 1, 1, 1, true, false, i == 2 and 1 or nil end
 local b = CH.docked(2); GetChatWindowInfo = nil; ChatFrame2.isDocked = 1; return a, b, CH.err""", ns37)
 check("(1.44.2) a window the game lists as docked counts as docked even without the field; the chat's ticker had no error", r == (False, True, None), r)
+r = lua(L37, """local CH = NS.chat; __grp, __chn, __made = {}, {}, {}
+function GetChannelList() return 1, 'General', false, 2, 'Trade', false end
+function ChatFrame_AddMessageGroup(f, g) table.insert(__grp, '+' .. (f == ChatFrame1 and 1 or f._n) .. g) end
+function ChatFrame_RemoveMessageGroup(f, g) table.insert(__grp, '-' .. (f == ChatFrame1 and 1 or f._n) .. g) end
+function ChatFrame_AddChannel(f, c) table.insert(__chn, '+' .. (f == ChatFrame1 and 1 or f._n) .. c) end
+function ChatFrame_RemoveChannel(f, c) table.insert(__chn, '-' .. (f == ChatFrame1 and 1 or f._n) .. c) end
+__next = 3
+function FCF_OpenNewWindow(name)
+  local n = __next; __next = n + 1
+  local f = CreateFrame('ScrollingMessageFrame', 'ChatFrame' .. n, UIParent); f._n = n; f.isDocked = 1; f:Show()
+  local tab = CreateFrame('Button', 'ChatFrame' .. n .. 'Tab', GeneralDockManager); tab.Text = tab:CreateFontString(); tab.Text:SetText(name); tab:Show()
+  CH.dress(n); table.insert(__made, name); return f
+end
+CH.split()
+local a = table.concat(__made, ","); local g = table.concat(__grp, " "); local c = table.concat(__chn, " ")
+__made = {}; CH.split(); local again = #__made
+ChatFrame4:AddMessage('[Party] hi'); CH.update()
+return a, g:find('+4PARTY', 1, true) ~= nil, g:find('-1PARTY', 1, true) ~= nil, g:find('-1WHISPER', 1, true) ~= nil, c, again, BeautifulUIDB.chatSplit,
+  CH.unread[4], CH.dots[4].shown, CH.ghosts[4].text:GetText()""", ns37)
+check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channel (General's is Zone); General gives up groups and channels but keeps whispers; made once; a tab with new lines gets a dot",
+      r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+6General -1General +7Trade -1Trade", 0, True, True, True, "Group"), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
@@ -2110,7 +2131,7 @@ local v = NS.ownScale('bar6'); NS.mover.scaleSet('bar6', 1); return v, NS.bars.b
 check("(1.47.0) the Each bar card's Scale slider sets the picked bar's scale", r == (0.8, 1), r)
 check("no errors from 1.47.0", ns58.lastError is None, ns58.lastError)
 
-# ---------------------------------------------------------------- (1.58) your buffs and debuffs
+# ---------------------------------------------------------------- (1.59) your buffs and debuffs
 AURAS = """BuffFrame = CreateFrame('Frame', 'BuffFrame', UIParent); DebuffFrame = CreateFrame('Frame', 'DebuffFrame', UIParent)
 __mainEnchant = true; GetInventoryItemTexture = function(u, slot) return 135225 end
 __auras.player = {HELPFUL = {{icon = 135987, applications = 0, duration = 3600, expirationTime = 4000, auraInstanceID = 31},
@@ -2120,35 +2141,35 @@ L60, ns60 = boot(saved="{schema = 2, setupDone = true}", before=AURAS)
 r = lua(L60, """local A = NS.auras; local b = A.frames.buffs.kids; local d = A.frames.debuffs.kids[1]
 return NS.modules.auras.state, A.secure, NS.taken.BuffFrame ~= nil, NS.taken.DebuffFrame ~= nil, #A.shownOf('buffs'), b[1].aSlot, b[1].icon.file,
   b[2].time:GetText(), b[3].time:GetText(), d.count:GetText(), d.time:GetText(), NS.mover.byId.buffs ~= nil, NS.mover.byId.debuffs ~= nil""", ns60)
-check("(1.58) buffs and debuffs: the game's icons hidden; weapon buff first, then buffs with their time left (none for a lasting one); a debuff's stacks and time",
+check("(1.59) buffs and debuffs: the game's icons hidden; weapon buff first, then buffs with their time left (none for a lasting one); a debuff's stacks and time",
       r == ("on", False, True, True, 3, 16, 135225, "50 m", "", "3", "5 s", True, True), r)
 r = lua(L60, """local A = NS.auras; local d = A.frames.debuffs.kids[1]; local e = d.edge
 return A.fmt(7200), A.fmt(3599), A.fmt(61), A.fmt(44.6), A.fmt(0)""", ns60)
-check("(1.58) time left as the game writes it", r == ("2 h", "60 m", "2 m", "45 s", ""), r)
+check("(1.59) time left as the game writes it", r == ("2 h", "60 m", "2 m", "45 s", ""), r)
 r = lua(L60, """local A = NS.auras; local h = A.frames.buffs
 NS.set('auras', 'perRow', 2); NS.set('auras', 'grow', 'right'); local b3 = h.kids[3]; local p = b3.points[1]
 local w = h:GetWidth(); local pt = h.point
 NS.set('auras', 'perRow', 12); NS.set('auras', 'grow', 'left')
 return pt, p[1], p[4], p[5], w, h.point, h:GetWidth()""", ns60)
-check("(1.58) two per row, growing rightward: the third buff starts the next row at the left; the frame fits its rows; back to leftward",
+check("(1.59) two per row, growing rightward: the third buff starts the next row at the left; the frame fits its rows; back to leftward",
       r == ("TOPLEFT", "TOPLEFT", 0, -48, 68, "TOPRIGHT", 428), r)
 r = lua(L60, """local A = NS.auras; NS.set('auras', 'weapons', false); local n = #A.shownOf('buffs'); NS.set('auras', 'weapons', true)
 NS.set('auras', 'timers', false); local t = A.frames.buffs.kids[2].time:GetText(); NS.set('auras', 'timers', true)
 return n, t, #A.shownOf('buffs')""", ns60)
-check("(1.58) Weapon buffs off leaves the weapon out; Time left off clears the times", r == (2, "", 3), r)
+check("(1.59) Weapon buffs off leaves the weapon out; Time left off clears the times", r == (2, "", 3), r)
 r = lua(L60, """__auras.player.HARMFUL[1].duration = __secret(10); __auras.player.HARMFUL[1].applications = __secret(3); __auras.player.HARMFUL[1].dispelName = __secret('Poison')
 NS.auras.update(); local d = NS.auras.frames.debuffs.kids[1]
 return d:IsShown(), d.time:GetText(), NS.lastError""", ns60)
-check("(1.58) a hidden debuff timer and stacks: the icon still shows, no maths on hidden values", r == (True, "", None), r)
+check("(1.59) a hidden debuff timer and stacks: the icon still shows, no maths on hidden values", r == (True, "", None), r)
 r = lua(L60, """__auras.player.HARMFUL = {}; NS.auras.update(); NS.mover.unlock(); local MV = NS.mover; local e = MV.byId.debuffs; local real = MV.hasReal(e)
 MV.select(e); local n = 0; for _, x in ipairs(NS.options.live) do if x.GetParent and x:GetParent() == MV.card.body then n = n + 1 end end
 local hasPv = e.box and e.box.pv and true or false
 MV.lock(); return real, n, hasPv, MV.card.all ~= nil""", ns60)
-check("(1.58) move-frames mode: no debuffs on you shows samples; the frame's card has its icon size, per row, grow and time left with All settings",
+check("(1.59) move-frames mode: no debuffs on you shows samples; the frame's card has its icon size, per row, grow and time left with All settings",
       r == (False, 4, True, True), r)
 r = lua(L60, "NS.ui.open('reminders'); local run = NS.selfCheck.run(); local st = {}; for _, c in ipairs(run.checks) do st[c.id] = c.status end; return NS.ui.pages.reminders.failed, st.playerauras", ns60)
-check("(1.58) the Buffs and reminders page builds and the self-check passes", r == (None, "pass"), r)
-check("no errors from 1.58 (plain icons)", ns60.lastError is None, ns60.lastError)
+check("(1.59) the Buffs and reminders page builds and the self-check passes", r == (None, "pass"), r)
+check("no errors from 1.59 (plain icons)", ns60.lastError is None, ns60.lastError)
 L61, ns61 = boot(saved="{schema = 2, setupDone = true}", before=AURAS + "\nSecureAuraHeader_Update = function() end")
 r = lua(L61, """local A = NS.auras; local h = A.frames.buffs; local b = h.kids[2]
 b.scripts.OnAttributeChanged(b, 'index', 1); b.scripts.OnAttributeChanged(b, 'filter', 'HELPFUL'); b:Show()
@@ -2156,12 +2177,12 @@ local w = h.kids[33]; w.scripts.OnAttributeChanged(w, 'target-slot', 16); w:Show
 A.tick(); local dk = A.frames.debuffs.kids[1]
 return A.secure, h._template, #h.kids, b.icon.file, b.time:GetText(), w.icon.file, #A.shownOf('buffs'), b:GetAttribute('type2'), dk:GetAttribute('type2'),
   h:GetAttribute('child1') == h.kids[1], h:GetAttribute('wrapAfter'), h:GetAttribute('point'), h:GetAttribute('includeWeapons')""", ns61)
-check("(1.58) with the game's secure header: our children (buffs right-click to cancel, debuffs don't), dressed and filled from the aura it gives them (and a weapon slot); its rows from the settings",
+check("(1.59) with the game's secure header: our children (buffs right-click to cancel, debuffs don't), dressed and filled from the aura it gives them (and a weapon slot); its rows from the settings",
       r == (True, "SecureAuraHeaderTemplate", 34, 135987, "50 m", 135225, 2, "cancelaura", None, True, 12, "TOPRIGHT", 1), r)
-check("no errors from 1.58 (secure header)", ns61.lastError is None, ns61.lastError)
+check("no errors from 1.59 (secure header)", ns61.lastError is None, ns61.lastError)
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)
-check("(1.58) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)
+check("(1.59) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)
 
 print()
 if FAILS:

@@ -3,12 +3,20 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.58.0 (2026-12-20)
+## 1.59.0 (2026-12-20)
 - **Buffs and debuffs** are now part of Beautiful UI: your buffs and debuffs sit in two slate frames of their own in place
   of the game's icons by the minimap, with the time left under each icon (2 h, 60 m, 45 s) and debuffs edged in their kind's colour.
 - **Right-click a buff** to cancel it, in a fight too. Weapon oils and poisons come first among your buffs.
 - **Move frames** has a Buffs and a Debuffs box: drag each, and click it for its Scale, icon size, icons per row and
   which way rows fill. The rest is on the settings page, now called **Buffs and reminders** (/bui auras).
+
+## 1.58.0 (2026-12-20)
+- **Chat tabs, one per type:** on your next login the chat splits into tabs: Whispers, Group (party, raid, instance and
+  battleground together), Guild, and one for each channel you're in (Trade, Zone for the zone's General channel,
+  Defense, Services and so on). General keeps say, yell, emotes, the game's own lines and whispers. A tab you close
+  isn't made again; the + menu's **One tab per type** adds tabs for channels you join later.
+- **Unread tabs:** a tab you aren't looking at shows its name in your theme's colour with a small dot when new lines
+  arrive.
 
 ## 1.57.0 (2026-12-20)
 - **Player nameplates** now show first and last names with the guild underneath when available.
