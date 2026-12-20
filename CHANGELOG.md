@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.40.6 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** in Move frames, the Preview "40" button and the Grid "Off" button touched, so they read as one. Grid now
+  sits a clear gap after Preview, and the bar is a little wider so Undo keeps its room (`Mover.lua`, the Grid label
+  and buttons follow the Preview buttons instead of a fixed spot).
+
 ## 1.40.5 (2026-12-20)
 
 Reload UI is enough.

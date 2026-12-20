@@ -195,7 +195,7 @@ function MV.build(K)
   f.dim:SetAllPoints()
   f.lines = {}
   MV.frame = f
-  local bar = K.card(f, 900, 76, C.card)
+  local bar = K.card(f, 950, 76, C.card)
   bar.solid = true
   bar:SetPoint("TOP", 0, -60)
   bar:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -213,10 +213,11 @@ function MV.build(K)
   MV.groupSeg = K.seg(bar, {{"party", L["Party"]}, {"raid10", L["Raid 10"]}, {"raid25", "25"}, {"raid40", "40"}},
     function() return MV.group end, function(v) MV.group = v; MV.syncBoxes() end, 52)
   MV.groupSeg:SetPoint("TOPLEFT", 330, -30)
-  local gl = K.label(bar, L["Grid"]); gl:SetPoint("TOPLEFT", 556, -14)
+  -- (1.40.6) Grid follows Preview with a gap: at a fixed x it touched Preview's last button
+  local gl = K.label(bar, L["Grid"]); gl:SetPoint("TOPLEFT", MV.groupSeg, "TOPRIGHT", 24, 16)
   MV.gridSeg = K.seg(bar, {{0, L["Off"]}, {8, "8"}, {16, "16"}, {32, "32"}}, function() return NS.get("mover", "grid") end,
     function(v) NS.set("mover", "grid", v) end, 36)
-  MV.gridSeg:SetPoint("TOPLEFT", 556, -30)
+  MV.gridSeg:SetPoint("TOPLEFT", MV.groupSeg, "TOPRIGHT", 24, 0)
   MV.bar = bar
 end
 -- the bar's Undo: usable while there's something to undo, its tip names the step
