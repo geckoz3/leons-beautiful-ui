@@ -307,6 +307,9 @@ add("skins", "Game windows", function()
         tostring(t.GetFrameLevel and t:GetFrameLevel()), table.concat(ls, " ")))
     end
   end
+  -- (1.42) Forever's character window: which of its parts were found and dressed
+  local cd = S.done.CharacterFrame
+  if cd and cd.parts then table.insert(parts, "character parts: " .. (#cd.parts > 0 and table.concat(cd.parts, ", ") or "none")) end
   -- (1.41) the theme's picture behind the windows: how many have one, and how many show it now
   local SK, nb, shown = NS.skin, 0, 0
   for _, f in ipairs(SK.backs or {}) do nb = nb + 1; if f.backArt.art:IsShown() then shown = shown + 1 end end

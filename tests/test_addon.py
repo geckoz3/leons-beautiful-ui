@@ -1683,6 +1683,42 @@ r = lua(L55, "return NS.profiles.fits(NS.SETTING['actionbars.shapes'], {bar1 = {
 check("(1.39) a bar's own settings go with a shared profile; a wrong one is left out", r == (True, False), r)
 check("no errors from the 1.39 bar settings", ns55.lastError is None, ns55.lastError)
 
+# ---------------------------------------------------------------- 1.42: Forever's own character window
+L56, ns56 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterFrame.LeftPaneHost = CreateFrame('Frame', nil, CharacterFrame); __left = CharacterFrame.LeftPaneHost:CreateTexture(nil, 'BACKGROUND')
+CharacterFrame.RightPaneHost = CreateFrame('Frame', nil, CharacterFrame); CharacterFrame.RightPaneHost.StoneBg = CharacterFrame.RightPaneHost:CreateTexture(nil, 'BACKGROUND')
+CharacterStatsPaneScrollBox = CreateFrame('Frame', 'CharacterStatsPaneScrollBox', CharacterFrame.RightPaneHost); __rowArt = CharacterStatsPaneScrollBox:CreateTexture(nil, 'BACKGROUND')
+__chrome = CreateFrame('Frame', nil, CharacterFrame.RightPaneHost); __chromeArt = __chrome:CreateTexture(nil, 'BORDER')
+rawset(CharacterFrame.RightPaneHost, '_kids', {CharacterStatsPaneScrollBox, __chrome})
+PaperDollFrame = CreateFrame('Frame', 'PaperDollFrame', CharacterFrame)
+CharacterModelScene = CreateFrame('Frame', 'CharacterModelScene', CharacterFrame); CharacterModelScene.BackgroundTopLeft = CharacterModelScene:CreateTexture(nil, 'BACKGROUND')
+CharacterModelScene.ControlFrame = CreateFrame('Frame', nil, CharacterModelScene); local zb = CreateFrame('Button', nil, CharacterModelScene.ControlFrame)
+CharacterModelScene.ControlFrame.zoomInButton = zb; __zRing = zb:CreateTexture(nil, 'BACKGROUND'); zb.Icon = zb:CreateTexture(nil, 'ARTWORK')
+CharacterHeadSlot = CreateFrame('Button', 'CharacterHeadSlot', CharacterFrame); CharacterHeadSlot.icon = CharacterHeadSlot:CreateTexture(nil, 'ARTWORK')
+CharacterHeadSlot.BorderFrame = CreateFrame('Frame', nil, CharacterHeadSlot); __bronze = CharacterHeadSlot.BorderFrame:CreateTexture(nil, 'OVERLAY')
+CharacterHeadSlotNormalTexture = CharacterHeadSlot:CreateTexture(nil, 'BORDER'); CharacterHeadSlotNormalTexture:Show()
+CharacterFrame.ModeTabs = CreateFrame('Frame', nil, CharacterFrame); local mt = CreateFrame('Button', nil, CharacterFrame.ModeTabs); mt:SetSize(40, 40)
+mt.Background = mt:CreateTexture(nil, 'BACKGROUND'); mt.SelectedTexture = mt:CreateTexture(nil, 'OVERLAY'); mt.SelectedTexture:Show()
+mt.Icon = mt:CreateTexture(nil, 'ARTWORK'); mt.Mask = {}; CharacterFrame.ModeTabs.Tabs = {mt}
+PaperDollSidebarTabs = CreateFrame('Frame', 'PaperDollSidebarTabs', CharacterFrame)
+PaperDollSidebarTab1 = CreateFrame('Button', 'PaperDollSidebarTab1', PaperDollSidebarTabs); __sideArt = PaperDollSidebarTab1:CreateTexture(nil, 'BACKGROUND'); PaperDollSidebarTab1:Show()
+PaperDollSidebarTab1.Hider = PaperDollSidebarTab1:CreateTexture(nil, 'OVERLAY'); PaperDollSidebarTab1.Hider:Hide()
+CharacterFrame.CloseButton = CreateFrame('Button', nil, CharacterFrame); __closeArt = CharacterFrame.CloseButton:CreateTexture(nil, 'ARTWORK')""")
+r = lua(L56, """local d = NS.skins.done.CharacterFrame; local mt = CharacterFrame.ModeTabs.Tabs[1]; local c = rawget(mt, 'buiCard')
+local lab = rawget(PaperDollSidebarTab1, 'buiLabel')
+return __left:GetAlpha(), CharacterFrame.RightPaneHost.StoneBg:GetAlpha(), __chromeArt:GetAlpha(), __rowArt:GetAlpha(),
+  CharacterModelScene.BackgroundTopLeft.shown, __zRing:GetAlpha(), zb and 1 or 1, __bronze:GetAlpha(), CharacterHeadSlotNormalTexture.shown,
+  mt.Background:GetAlpha(), c ~= nil and c.sel.shown, __sideArt:GetAlpha(), lab and lab:GetText(), PaperDollSidebarTab1.buiLine.shown,
+  __closeArt:GetAlpha(), d.well ~= nil, NS.lastError""", ns56)
+check("(1.42) Forever's character window: pane art, model backdrop, slot bronze, round tabs' art and close art go; stats lists keep theirs; slate tabs with words and a well",
+      r == (0, 0, 0, 0, False, 0, 1, 0, False, 0, True, 0, "Character", True, 0, True, None), r)
+r = lua(L56, """NS.set('skins', 'character', false); local d = NS.skins.done.CharacterFrame
+local a = {__left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, CharacterHeadSlotNormalTexture.shown, d.well.shown, rawget(PaperDollSidebarTab1, 'buiLabel').shown}
+NS.set('skins', 'character', true)
+return a[1], a[2], a[3], a[4], a[5], __left:GetAlpha(), CharacterModelScene.BackgroundTopLeft.shown, NS.lastError""", ns56)
+check("(1.42) off gives Forever's character window back (art, backdrop, slot art; our well and words hide); on again dresses it", r == (1, True, True, False, False, 0, False, None), r)
+r = lua(L56, "local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, (c.detail:find('character parts: pane art') ~= nil) end end", ns56)
+check("(1.42) the self-check lists the character window's parts", r == ("pass", True), r)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
