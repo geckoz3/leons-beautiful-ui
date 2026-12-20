@@ -23,6 +23,8 @@ S.WINDOWS = {
   {key = "friends", names = {"FriendsFrame"}},
   -- (1.60.1) the Chat Channels window rides with the friends list (both are the game's Social windows)
   {key = "friends", names = {"ChannelFrame"}, addons = {"Blizzard_Channels"}},
+  -- (1.60.3) Guild & Communities (the guild window on Forever) rides with them too
+  {key = "friends", names = {"CommunitiesFrame"}, addons = {"Blizzard_Communities"}},
 }
 -- the art a window draws its frame with: fields on the window (modern frames) and on its inset panels
 S.ART = {"NineSlice", "Bg", "Background", "TopTileStreaks", "Border", "BorderFrame", "Header"}
@@ -650,6 +652,8 @@ S.SOCIAL_BUTTONS = {"FriendsFrameAddFriendButton", "FriendsFrameSendMessageButto
   "GuildFrameControlButton"}
 S.SOCIAL_INSETS = {"FriendsFrameInset", "WhoFrameListInset", "WhoFrameEditBoxInset", "RaidFrameInset"}
 S.SOCIAL_PANES = {"FriendsListFrame", "WhoFrame", "GuildFrame", "RaidFrame", "IgnoreListFrame", "RecruitAFriendFrame"}
+S.COMM_TABS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab"}
+S.COMM_DROPS = {"StreamDropdown", "CommunitiesListDropdown", "GuildMemberListDropdown", "CommunityMemberListDropdown"}
 S.BTN_ART = {"Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparator"}
 -- a frame's border: its NineSlice holder and each piece, and the frame's own Bg
 -- (1.60.1) run one dressing step; an error is kept for the self-check and never stops the module (1.43 crashed on one)
@@ -681,6 +685,8 @@ function S.portrait(d, f, name)
     n = n + S.texOf(d, pc, d.key .. "Portrait:")
     S.fade(d, rawget(pc, "portrait"), d.key .. "PortraitPic")
   end
+  local po = rawget(f, "PortraitOverlay")
+  if type(po) == "table" then S.fade(d, po, d.key .. "PortraitOverlay"); n = n + S.texOf(d, po, d.key .. "PortraitOverlay:") end
   for _, t in ipairs({rawget(f, "portrait"), rawget(_G, name .. "Portrait"), rawget(_G, name .. "Icon"), rawget(_G, name .. "PortraitFrame")}) do
     if type(t) == "table" then S.fade(d, t, d.key .. "Portrait:" .. tostring(t)); n = n + 1 end
   end
@@ -864,6 +870,16 @@ function S.socialTabs(d, f, name)
       end
     end
   end
+  -- (1.60.3) Guild & Communities' tabs down its right side (chat, roster, perks, info)
+  for i, k in ipairs(S.COMM_TABS) do
+    local tab = rawget(f, k)
+    if type(tab) == "table" and tab.CreateTexture and not rawget(tab, "buiCard") then
+      S.charTab(d, tab, name .. k, i)
+      local c = rawget(tab, "buiCard")
+      if c then c.selTex = false; c.topTab = false; rawset(c, "buiOwn", true); S.hover(tab, c) end
+      found = found + 1
+    end
+  end
   local hdr = rawget(f, "FriendsTabHeader")
   local sys = type(hdr) == "table" and rawget(hdr, "TabSystem")
   local top = type(sys) == "table" and (rawget(sys, "tabs") or {sys:GetChildren()}) or {}
@@ -888,7 +904,9 @@ function S.socialTabState(d)
     local c = rawget(tab, "buiCard")
     if type(c) == "table" and c.sel then
       local st = c.selTex
+      local ok, chk = pcall(function() return tab.GetChecked and tab:GetChecked() end)
       if type(st) == "table" and st.IsShown then c.sel:SetShown(st:IsShown() and true or false)
+      elseif ok and type(chk) == "boolean" then c.sel:SetShown(chk)
       elseif not c.topTab then c.sel:SetShown(sel == c.index) end
     end
   end
@@ -996,8 +1014,19 @@ function S.social(d, f, name)
   end
   local dd = (type(hdr) == "table" and rawget(hdr, "StatusDropdown")) or rawget(_G, "FriendsFrameStatusDropdown")
   if S.dropdown(d, dd, d.key .. "Status:") then table.insert(d.parts, "status") end
-  -- the Chat Channels window's own buttons
-  for _, k in ipairs({"NewButton", "SettingsButton"}) do
+  -- Guild & Communities: its drop-downs and the arrow beside the close button
+  for _, k in ipairs(S.COMM_DROPS) do
+    if S.dropdown(d, rawget(f, k), d.key .. k .. ":") then table.insert(d.parts, k) end
+  end
+  local mm = rawget(f, "MaximizeMinimizeFrame")
+  if type(mm) == "table" then
+    S.texOf(d, mm, d.key .. "MaxMin:")
+    for _, k in ipairs({"MaximizeButton", "MinimizeButton"}) do
+      if S.miniButton(d, rawget(mm, k), d.key .. k .. ":") then table.insert(d.parts, k) end
+    end
+  end
+  -- the Chat Channels window's own buttons (and Guild & Communities' Invite Member)
+  for _, k in ipairs({"NewButton", "SettingsButton", "InviteButton"}) do
     if S.panelButton(d, rawget(f, k), d.key .. k .. ":") then table.insert(d.parts, k) end
   end
   -- the ignore list opens beside the friends list: its own card
@@ -1023,7 +1052,7 @@ function S.social(d, f, name)
   if hs and rawget(_G, "PanelTemplates_SetTab") and not S.socialHooks.tab then
     S.socialHooks.tab = true
     hs("PanelTemplates_SetTab", function(fr)
-      for _, dn in ipairs({"FriendsFrame", "ChannelFrame"}) do
+      for _, dn in ipairs({"FriendsFrame", "ChannelFrame", "CommunitiesFrame"}) do
         local dx = S.done[dn]
         if dx and fr == dx.frame then S.try(S.socialRefresh, dx) end
       end

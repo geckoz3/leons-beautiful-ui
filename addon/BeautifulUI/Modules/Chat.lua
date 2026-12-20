@@ -23,7 +23,7 @@ CH.EVENTS = {"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_WHIS
   "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_GUILD",
   "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_INSTANCE_CHAT",
   "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE"}
-CH.TOP = 38 -- the tab strip at the card's top (1.60.3: 8 more for room above the tabs)
+CH.TOP = 38 -- the tab strip at the card's top (1.60.4: 8 more for room above the tabs)
 -- the game's buttons beside the chat (menu, channels, voice, speech): hidden unless Side buttons is on
 -- (1.44.2) with Side buttons on they stand in a column inside the card's left edge, top to bottom in this order
 CH.SIDE = {"QuickJoinToastButton", "FriendsMicroButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
@@ -506,7 +506,7 @@ function CH.ghost(i, tab)
   g = CreateFrame("Frame", nil, CH.stripFrame)
   if g.EnableMouse then g:EnableMouse(false) end
   g:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0); g:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
-  -- (1.60.3) each tab an outlined tile, a pixel in from its neighbours; the chosen one edged in your theme's colour
+  -- (1.60.4) each tab an outlined tile, a pixel in from its neighbours; the chosen one edged in your theme's colour
   g.tile = CreateFrame("Frame", nil, g)
   g.tile:SetPoint("TOPLEFT", 1, -2); g.tile:SetPoint("BOTTOMRIGHT", -1, 1)
   K.dress(g.tile, K.C.card, 0.55, K.C.edge, 4)

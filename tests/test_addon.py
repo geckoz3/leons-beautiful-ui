@@ -1528,7 +1528,7 @@ check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channe
       r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+6General -1General +7Trade -1Trade", 0, True, True, True, "Group"), r)
 r = lua(L37, """local CH = NS.chat; CH.update(); local C = NS.kit.C; local t1, t2 = CH.ghosts[1].tile, CH.ghosts[2].tile
 return t1.edge.rgba[1] == C.line[1], t2.edge.rgba[1] == C.edge[1], t1.bg ~= nil, CH.cards[1].points[1][5]""", ns37)
-check("(1.60.3) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
+check("(1.60.4) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
@@ -2260,6 +2260,22 @@ if not w then return false end
 local p = w.points or {}; return p[1] and p[1][1], p[1] and p[1][2] == NS.chat.base(1), p[2] and p[2][1], w:GetParent() == card, w:GetFrameLevel() == card:GetFrameLevel()""", ns60)
 check("(1.60.2) the chat card has a darker well behind its lines, the size of the chat window, under the text", r == ("TOPLEFT", True, "BOTTOMRIGHT", True, True), r)
 check("no errors from 1.60.2", ns60.lastError is None, ns60.lastError)
+
+# ---------------------------------------------------------------- 1.60.3: Guild & Communities
+L61, ns61 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L61, """CommunitiesFrame = CreateFrame('Frame', 'CommunitiesFrame', UIParent); CommunitiesFrame.NineSlice = CreateFrame('Frame', nil, CommunitiesFrame)
+CommunitiesFrame.PortraitOverlay = CreateFrame('Frame', nil, CommunitiesFrame)
+CommunitiesFrame.ChatTab = CreateFrame('Button', nil, CommunitiesFrame); CommunitiesFrame.ChatTab:SetSize(40, 40)
+local ck = true; function CommunitiesFrame.ChatTab:GetChecked() return ck end
+CommunitiesFrame.InviteButton = CreateFrame('Button', nil, CommunitiesFrame); CommunitiesFrame.InviteButton.Left = CommunitiesFrame.InviteButton:CreateTexture(nil, 'BACKGROUND')
+CommunitiesFrame.StreamDropdown = CreateFrame('Frame', nil, CommunitiesFrame); CommunitiesFrame.StreamDropdown.Background = CommunitiesFrame.StreamDropdown:CreateTexture(nil, 'BACKGROUND')
+__fire('ADDON_LOADED', 'Blizzard_Communities')
+local c = rawget(CommunitiesFrame.ChatTab, 'buiCard')
+return NS.skins.done.CommunitiesFrame ~= nil, CommunitiesFrame.NineSlice:GetAlpha(), CommunitiesFrame.PortraitOverlay:GetAlpha(), c ~= nil and c.sel.shown,
+  CommunitiesFrame.InviteButton.Left:GetAlpha(), CommunitiesFrame.StreamDropdown.Background:GetAlpha(), NS.skins.err""", ns61)
+check("(1.60.3) Guild & Communities dresses when the game loads it: border, portrait, side tabs (chosen one marked), Invite Member and the channel drop-down",
+      r == (True, 0, 0, True, 0, 0, None), r)
+check("no errors from 1.60.3", ns61.lastError is None, ns61.lastError)
 
 print()
 if FAILS:
