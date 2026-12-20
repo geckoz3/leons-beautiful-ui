@@ -363,7 +363,7 @@ function NP.nameOnly(unit)
 end
 -- the game's own look on a plate fades out (alpha only: its frames keep working), and back when ours isn't on it.
 -- (1.39.1) the game sets its alpha again (range, target, stacking): while ours is on it, it goes straight back to 0.
--- (1.40.1) every part of the plate but ours fades, not only its UnitFrame: in dungeons and raids the game draws group
+-- (1.40.2) every part of the plate but ours fades, not only its UnitFrame: in dungeons and raids the game draws group
 -- members' plates (name, level, class badge) in a part of its own, which showed through under ours
 function NP.fadeOne(part, on)
   if type(part) ~= "table" or type(part.SetAlpha) ~= "function" then return end

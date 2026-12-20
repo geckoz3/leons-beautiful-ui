@@ -3,7 +3,7 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.40.1 (2026-12-20)
+## 1.40.2 (2026-12-20)
 
 Beautiful UI's plates for your group in dungeons and raids too, with one name each. Reload UI is enough.
 
@@ -12,6 +12,15 @@ Beautiful UI's plates for your group in dungeons and raids too, with one name ea
 - **Fixed:** the game's plate showed through under ours (two names, two bars). Only its main part was faded before; now
   every part of the game's plate fades and stays faded (`NP.fadeGame` fades each child but ours). The self-check lists
   a plate's parts in case one still shows.
+
+## 1.40.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** the target of target frame showed only its bar, with no name, in a fight. The game hides some names in
+  combat, and we threw those away; now a hidden name goes straight to the frame's text, so it shows (the target
+  frame's name too). The target of target and pet frames also show the health percent on the right.
+  (`UF.update` and `UF.layout` in UnitFrames.lua.)
 
 ## 1.40.0 (2026-12-20)
 

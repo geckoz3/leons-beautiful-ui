@@ -259,7 +259,7 @@ add("nameplates", "Nameplates", function()
     local uf = rawget(f.plate, "UnitFrame")
     if type(uf) == "table" and uf.GetAlpha and uf:GetAlpha() == 0 then faded = faded + 1 end
   end
-  -- (1.40.1) what a plate is made of, so a part of the game's that still shows can be named
+  -- (1.40.2) what a plate is made of, so a part of the game's that still shows can be named
   local parts = {}
   for _, f in pairs(NP.byUnit) do
     local ok, kids = pcall(function() return {f.plate:GetChildren()} end)

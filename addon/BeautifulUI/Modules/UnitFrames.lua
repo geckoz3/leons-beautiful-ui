@@ -327,6 +327,7 @@ function UF.make(unit, id, label, o)
     return mw or w, mh or h
   end
   if o.noPower then f.showPower = function() return false end end
+  if o.small then f.hmode = function() return NS.get("unitframes", "healthText") == "none" and "none" or "percent" end end
   NS.scaleFrame(f)
   UF.frames[id] = f
   UF.layout(f)
@@ -376,7 +377,7 @@ function UF.layout(f)
       f.level:SetShown(lvOn)
     else
       f.name:SetPoint("LEFT", f.health, "LEFT", 6, 0)
-      f.name:SetWidth(big and (bw * 0.55) or (bw - 12))
+      f.name:SetWidth(big and (bw * 0.55) or (bw * 0.6))
       f.name:SetFont(font, big and 12 or 10, "OUTLINE")
       f.info:Hide()
       f.level:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 4, 2)
@@ -384,8 +385,11 @@ function UF.layout(f)
     end
     f.htext:ClearAllPoints(); f.htext:SetPoint("RIGHT", f.health, "RIGHT", -6, 0)
     -- (1.24) with the name on the header line, the health text has the whole bar (it was cut off at "5,721 10...")
-    f.htext:SetWidth(head and (bw - 12) or (bw * 0.45))
-    f.htext:SetShown(big)
+    f.htext:SetWidth(head and (bw - 12) or (big and (bw * 0.45) or (bw * 0.36)))
+    -- (1.40.1) small frames (target of target, pet) show the health percent too
+    f.htext:SetShown(true)
+    if not big then f.htext:SetFont(NS.font(), 10, "OUTLINE") end
+    if f.name.SetWordWrap then f.name:SetWordWrap(false) end
     f.ptext:ClearAllPoints(); f.ptext:SetPoint("RIGHT", f.power, "RIGHT", -4, 0); f.ptext:SetWidth(bw - 8)
     f.ptext:SetShown(pw > 0 and f.pmode() ~= "none")
     f.strip:ClearAllPoints(); f.strip:SetPoint("TOPLEFT", f.health, "TOPLEFT", 0, 0); f.strip:SetPoint("BOTTOMLEFT", f.health, "BOTTOMLEFT", 0, 0)
@@ -481,7 +485,11 @@ function UF.update(f)
   end
   local name = NS.V(UnitName, unit)
   if f.nameMax and name then name = UF.cut(name, f.nameMax()) end
-  f.name:SetText(name or "")
+  if name == nil then
+    -- (1.40.1) a name the game hides in a fight: straight to the text, never looked at (it went blank before)
+    local raw = NS.raw(UnitName, unit)
+    if raw == nil or not pcall(f.name.SetText, f.name, raw) then f.name:SetText("") end
+  else f.name:SetText(name) end
   local lv = NS.V(UnitLevel, unit)
   f.level:SetText(lv and (lv < 0 and "??" or tostring(lv)) or "")
   local r, g, b
