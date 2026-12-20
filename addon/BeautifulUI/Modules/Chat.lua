@@ -129,7 +129,8 @@ function CH.seat()
     if type(b) == "table" and b.IsShown and b:IsShown() and b.SetPoint then table.insert(list, {n, b}); sig = sig .. n .. ";" end
   end
   local first = list[1] and list[1][2]
-  local _, rel = first and first.GetPoint and first:GetPoint(1)
+  local rel
+  if first and first.GetPoint then rel = select(2, first:GetPoint(1)) end
   if sig == CH.seatSig and (not first or rel == cf) then return end
   CH.seatSig = sig
   NS.LK.safe("chat side", function()
@@ -140,8 +141,14 @@ function CH.seat()
       if not CH.orig[n] then
         local pts = {}
         for j = 1, (b.GetNumPoints and b:GetNumPoints() or 1) do pts[j] = {b:GetPoint(j)} end
-        CH.orig[n] = {pts = pts, scale = b.GetScale and b:GetScale() or 1}
+        CH.orig[n] = {pts = pts, scale = b.GetScale and b:GetScale() or 1,
+          strata = b:GetFrameStrata(), level = b:GetFrameLevel(), alpha = b:GetAlpha(),
+          ignore = b.IsIgnoringParentAlpha and b:IsIgnoringParentAlpha() or false}
       end
+      b:SetFrameStrata("MEDIUM")
+      b:SetFrameLevel(35)
+      if b.SetIgnoreParentAlpha then b:SetIgnoreParentAlpha(true) end
+      b:SetAlpha(1)
       if b.SetScale then b:SetScale(k) end
       b:ClearAllPoints()
       if prev then b:SetPoint("TOP", prev, "BOTTOM", 0, -2)
@@ -155,6 +162,10 @@ function CH.unseat(n)
   if not (o and b) then return end
   CH.orig[n] = nil
   NS.LK.safe("chat unseat " .. n, function()
+    b:SetFrameStrata(o.strata)
+    b:SetFrameLevel(o.level)
+    if b.SetIgnoreParentAlpha then b:SetIgnoreParentAlpha(o.ignore) end
+    b:SetAlpha(o.alpha)
     if b.SetScale then b:SetScale(o.scale or 1) end
     b:ClearAllPoints()
     for _, p in ipairs(o.pts) do if p[1] then b:SetPoint(p[1], p[2], p[3], p[4], p[5]) end end
@@ -309,9 +320,9 @@ function CH.tabs(over)
   -- one layer above the chat and its card (checked every time: the game re-levels chat frames)
   local cf1 = CH.frames[1]
   if cf1 then
-    local st = cf1:GetFrameStrata() or "LOW"
+    local st = "MEDIUM"
     if s:GetFrameStrata() ~= st then s:SetFrameStrata(st) end
-    local lv = (cf1:GetFrameLevel() or 1) + 20
+    local lv = math.max(40, (cf1:GetFrameLevel() or 1) + 20)
     if (s:GetFrameLevel() or 0) < lv then s:SetFrameLevel(lv) end
   end
   local sel, K = CH.selected(), NS.kit
@@ -321,6 +332,7 @@ function CH.tabs(over)
       local g = CH.ghost(i, tab)
       local want = CH.docked(i) and tab.IsShown and tab:IsShown() and true or false
       g:SetShown(want)
+      if want and g:GetFrameLevel() <= s:GetFrameLevel() then g:SetFrameLevel(s:GetFrameLevel()+1) end
       if want then
         g.text:SetText(CH.tabName(i, tab) or "")
         local on = sel == cf
@@ -392,9 +404,12 @@ end
 -- dock out again by itself. The size is kept for the account and put back at login.
 function CH.grip(i, card)
   local b = CreateFrame("Button", nil, card)
-  b:SetSize(16, 16)
+  b:SetSize(22, 22)
   b:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -2, 2)
-  b:SetFrameLevel((card:GetFrameLevel() or 1) + 6)
+  b:SetFrameStrata("MEDIUM")
+  b:SetFrameLevel(50)
+  b:EnableMouse(true)
+  b:RegisterForDrag("LeftButton")
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
   b.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
   b:SetAlpha(0.35)
@@ -403,7 +418,10 @@ function CH.grip(i, card)
     if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L["Drag to resize the chat"]); GameTooltip:Show() end
   end)
   b:SetScript("OnLeave", function(self) if not CH.sizing then self:SetAlpha(0.35) end; if GameTooltip then GameTooltip:Hide() end end)
-  b:SetScript("OnMouseDown", function(self) CH.startSize(self) end)
+  b:SetScript("OnMouseDown", function(self, key) if not key or key == "LeftButton" then CH.startSize(self) end end)
+  b:SetScript("OnDragStart", CH.startSize)
+  b:SetScript("OnDragStop", CH.stopSize)
+  b:SetScript("OnHide", function(self) if CH.sizing and CH.sizing.btn == self then CH.stopSize(self) end end)
   b:SetScript("OnMouseUp", function(self) CH.stopSize(self) end)
   card.grip = b
 end
@@ -412,20 +430,23 @@ function CH.setSize(cf, l, t, w, h)
   w, h = CH.clamp(w, CH.MIN_W, CH.MAX_W), CH.clamp(h, CH.MIN_H, CH.MAX_H)
   cf:ClearAllPoints()
   cf:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
-  cf:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", l + w, t - h)
+  cf:SetSize(w, h)
   return w, h
 end
 function CH.startSize(btn)
+  if CH.sizing then return end
   local cf = CH.frames[1]
   if NS.LK.inCombat() or not cf or not cf.GetLeft then return end
   local l, t = cf:GetLeft(), cf:GetTop()
   if not (l and t) then return end
-  CH.sizing = {cf = cf, l = l, t = t, s = (cf.GetEffectiveScale and cf:GetEffectiveScale()) or 1, w = cf:GetWidth(), h = cf:GetHeight()}
+  if GameTooltip then GameTooltip:Hide() end
+  CH.sizing = {btn = btn, cf = cf, l = l, t = t, s = (cf.GetEffectiveScale and cf:GetEffectiveScale()) or 1, w = cf:GetWidth(), h = cf:GetHeight()}
   btn:SetScript("OnUpdate", function() CH.sizeTo() end)
 end
 function CH.sizeTo(x, y)
   local z = CH.sizing
   if not z then return end
+  if NS.LK.inCombat() then CH.stopSize(z.btn); return end
   if not x then
     local gx, gy = GetCursorPosition()
     if not (gx and gy) then return end
@@ -435,8 +456,8 @@ function CH.sizeTo(x, y)
 end
 function CH.stopSize(btn)
   local z = CH.sizing
-  if btn then btn:SetScript("OnUpdate", nil); btn:SetAlpha(0.35) end
-  if not z then return end
+  if not z or z.btn ~= btn then return end
+  btn:SetScript("OnUpdate", nil); btn:SetAlpha(0.35)
   CH.sizing = nil
   if type(BeautifulUIDB) == "table" and z.w and z.h then BeautifulUIDB.chatSize = {w = math.floor(z.w + 0.5), h = math.floor(z.h + 0.5)} end
   for i in pairs(CH.frames) do CH.place(i); CH.placeBar(i) end
@@ -522,11 +543,31 @@ function CH.updateNow()
     -- the grip resizes the dock (a window of its own keeps the game's grip)
     if card.grip then card.grip:SetShown(CH.docked(i)) end
     local o = want and card.IsMouseOver and card:IsMouseOver() and true or false
-    over = over or o
+    over = over or o or open
     CH.scrollLook(i, o)
   end
   if NS.get("chat", "buttons") then CH.seat() end
-  CH.tabs(over or (CH.stripFrame and CH.stripFrame.IsMouseOver and CH.stripFrame:IsMouseOver()) or false)
+  over = over or (CH.stripFrame and CH.stripFrame.IsMouseOver and CH.stripFrame:IsMouseOver()) or false
+  CH.tabs(over)
+  CH.idle(over or CH.sizing)
+end
+
+-- Keep the tabs readable even when the message pane is idle.
+function CH.idle(active)
+  local now = GetTime()
+  if active or not CH.lastActive then CH.lastActive = now end
+  local fade = CH.on and NS.get("chat", "idle") and CH.clamp(now - CH.lastActive - 15, 0, 1) or 0
+  CH.originalAlpha = CH.originalAlpha or {}
+  for i, cf in pairs(CH.frames) do
+    if fade > 0 and cf:IsShown() then
+      local a = CH.originalAlpha[i] or cf:GetAlpha()
+      CH.originalAlpha[i] = a
+      cf:SetAlpha(a * (1 - fade * 0.7))
+    elseif CH.originalAlpha[i] then
+      cf:SetAlpha(CH.originalAlpha[i])
+      CH.originalAlpha[i] = nil
+    end
+  end
 end
 
 -- ---------------------------------------------------------------- copying
@@ -631,6 +672,7 @@ function CH.linkify(msg)
 end
 -- a player's line on its way to a window: noted, so the line the game then adds there is kept across Reload UI
 function CH.filter(self, event, msg, ...)
+  CH.lastActive = GetTime()
   if not CH.on then return false end
   local i = type(self) == "table" and CH.index[self]
   if i then CH.pending[i] = {event = event, at = GetTime and GetTime()} end
@@ -662,6 +704,17 @@ function CH.hookLinks()
 end
 
 
+local function whisper()
+  if not CH.on then return end
+  CH.lastActive = GetTime()
+  local choice = NS.get("chat", "whisper")
+  if choice == "bell" or choice == "chime" then
+    if PlaySound then pcall(PlaySound, choice == "bell" and 3081 or 12867, "Master") end
+  end
+end
+NS.on("CHAT_MSG_WHISPER", whisper)
+NS.on("CHAT_MSG_BN_WHISPER", whisper)
+
 NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
   enable = function()
     for i = 1, (rawget(_G, "NUM_CHAT_WINDOWS") or 10) do CH.dress(i) end
@@ -677,6 +730,7 @@ NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
   end,
   disable = function()
     CH.on = false
+    CH.idle(true)
     NS.LK.untick("bui chat")
     for n in pairs(CH.orig) do CH.unseat(n) end
     CH.unmute("chat:"); CH.unblank(); NS.showBits("chat:")
@@ -688,7 +742,7 @@ NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "chat" or not CH.on then return end
   if key == "buttons" then CH.side(); return end
-  if key == "tabs" then CH.update(); return end
+  if key == "tabs" or key == "idle" then CH.update(); return end
   if key == "history" then
     -- off forgets what was kept
     if not NS.get("chat", "history") and type(BeautifulUIDB) == "table" and type(BeautifulUIDB.chatLog) == "table" then

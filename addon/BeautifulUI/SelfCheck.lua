@@ -251,6 +251,8 @@ add("chat", "Chat", function()
   local lines = cf and CH.lines(cf)
   local log, kept = CH.log(), 0
   if log then for _, t in pairs(log) do if type(t) == "table" then kept = kept + #t end end end
+  local grip = CH.cards[1] and CH.cards[1].grip
+  if not (grip and grip:GetScript("OnDragStart") and grip:GetScript("OnDragStop")) then return "fail", "chat grip has no drag handlers" end
   local sz = type(BeautifulUIDB) == "table" and BeautifulUIDB.chatSize
   -- (1.44) what the chat is made of on this client, so a part of the game's that still shows can be named
   local parts = {}

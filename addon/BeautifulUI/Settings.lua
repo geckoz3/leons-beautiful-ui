@@ -257,6 +257,11 @@ opt({mod = "chat", key = "tabs", kind = "toggle", default = true, card = "Chat",
 opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",
   tip = "Lines fade out of the window after a while, as the game does. Off: they stay until they scroll away."})
 
+opt({mod = "chat", key = "idle", kind = "toggle", default = false, more = true, card = "Chat", label = "Fade idle chat",
+  tip = "Dim chat after 15 quiet seconds. Hover, type or receive a message to bring it back."})
+opt({mod = "chat", key = "whisper", kind = "choice", default = "off", more = true, card = "Chat", label = "Whisper sound",
+  tip = "Play an extra sound for incoming whispers.", choices = {{"off", "Off"}, {"bell", "Bell"}, {"chime", "Chime"}}})
+
 -- ---------------------------------------------------------------- Nameplates (1.5)
 opt({mod = "nameplates", key = "enabled", kind = "toggle", default = true, card = "Nameplates", label = "Nameplates", reload = true,
   tip = "Slim plates in Beautiful UI's look over the game's nameplates. The game's own plates stay underneath: they still take your clicks."})
