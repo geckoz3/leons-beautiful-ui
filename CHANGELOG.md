@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.45.2 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** The info bar's **Durability** tooltip ran its percentages past the tooltip's right edge. The game measures
+  item names short, so the tooltip now widens itself to fit both columns with room at the edges (`IB.fitTip` in
+  InfoBar.lua).
+
 ## 1.45.1 (2026-12-20)
 
 Reload UI is enough.

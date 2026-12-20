@@ -25,11 +25,40 @@ local function cell(key, onClick, tip)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     tip(GameTooltip)
     GameTooltip:Show()
+    IB.fitTip(GameTooltip)
   end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnLeave", function()
+    if not GameTooltip then return end
+    if IB.tipNeed and GameTooltip.SetMinimumWidth then pcall(GameTooltip.SetMinimumWidth, GameTooltip, 0) end
+    IB.tipNeed = nil
+    GameTooltip:Hide()
+  end)
   b.hl = NS.skin.shape(b, "HIGHLIGHT", {1, 1, 1}, 0.06, 4)
   IB.cells[key] = b
   return b
+end
+-- widen a tooltip whose two columns don't fit (the game measures item links short, so the right column ran past the
+-- edge): the widest left text, a gap and the widest right text, plus the tooltip's own padding on both sides
+IB.TIP_PAD, IB.TIP_GAP = 12, 16
+function IB.fitTip(tt)
+  local name = tt and tt.GetName and tt:GetName()
+  local n = name and tt.NumLines and NS.V(tt.NumLines, tt)
+  if type(n) ~= "number" or n < 1 then return end
+  local need = 0
+  for i = 1, n do
+    local l, r = rawget(_G, name .. "TextLeft" .. i), rawget(_G, name .. "TextRight" .. i)
+    local lw = l and l.IsShown and l:IsShown() and NS.V(l.GetStringWidth, l) or 0
+    local rw = r and r.IsShown and r:IsShown() and NS.V(r.GetStringWidth, r) or 0
+    local w = lw + (rw > 0 and IB.TIP_GAP + rw or 0)
+    if w > need then need = w end
+  end
+  need = math.ceil(need + IB.TIP_PAD * 2)
+  local have = NS.V(tt.GetWidth, tt) or 0
+  if need > have then
+    if tt.SetMinimumWidth then pcall(tt.SetMinimumWidth, tt, need); tt:Show() end
+    if (NS.V(tt.GetWidth, tt) or 0) < need then tt:SetWidth(need) end
+  end
+  IB.tipNeed = need
 end
 -- lowest durability: percent and the slot's name
 function IB.durability()
