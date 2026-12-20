@@ -1522,6 +1522,26 @@ return hooked, string.format('%.2f', c[1]), d[1], b2.buiDot.rgba[1], S.done.Frie
 check("(1.36) the friends list gets its card; a friend's name in their class colour with a green dot, red when busy", r == (True, "0.25", 0.35, 0.95, True), r)
 check("no errors from the cursor ring, raid tools and friends list", ns50.lastError is None, ns50.lastError)
 
+# ---------------------------------------------------------------- 51. 1.36.1: critique fixes (bag sidebar, city plates, tooltip beside the bags)
+L51, ns51 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L51, """OpenAllBags(); local w = NS.bags.win.bags; NS.bags.sideSync(w); local r1 = w.sideRows[1]; local t = NS.kit.C.text; local L = NS.kit.C.line
+local c = r1.t.color; local bg = r1.bg.rgba or {}
+return r1.bg.shown, math.abs(c[1] - t[1]) < 0.01 and math.abs(c[2] - t[2]) < 0.01, bg[4], math.abs((bg[1] or 0) - L[1]) < 0.01""", ns51)
+check("(1.36.1) the bag sidebar's pick: a faint wash of the theme's colour with its words in the text colour, so they always read", r == (True, True, 0.2, True), r)
+r = lua(L51, """local NP = NS.plates; local e, f = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+return f.nameOnly, f.body.shown, f.name:GetText(), e.nameOnly, e.body.shown""", ns51)
+check("(1.36.1) a friendly player's plate is just the name, no bar; an enemy keeps its whole plate", r == (True, False, "Mira", False, True), r)
+r = lua(L51, """local f = NS.plates.byUnit.nameplate1; __units.nameplate1.hp = 1000; __fire('UNIT_HEALTH', 'nameplate1'); local a = f.htext:GetText()
+__units.nameplate1.hp = 700; __fire('UNIT_HEALTH', 'nameplate1'); return a, f.htext:GetText()""", ns51)
+check("(1.36.1) no health numbers on a plate at full health; they come back when it drops", r == ("", "70%"), r)
+r = lua(L51, """local T = NS.tooltips; local w = NS.bags.win.bags; OpenAllBags()
+local ap = T.anchor.points[1]; w:ClearAllPoints(); w:SetPoint(ap[1], UIParent, ap[3], ap[4], ap[5]); local over = T.bagsOver()
+GameTooltip:ClearAllPoints(); T.anchorTip(GameTooltip, UIParent); local p = GameTooltip.points[1]
+w:Hide(); GameTooltip:ClearAllPoints(); T.anchorTip(GameTooltip, UIParent); local q = GameTooltip.points[1]
+return over == w, p[2] == w, p[3], q[2] == T.anchor""", ns51)
+check("(1.36.1) with the bag window over the tooltip spot, tooltips sit beside the bags; closed, back at the spot", r == (True, True, "BOTTOMLEFT", True), r)
+check("no errors from the critique fixes", ns51.lastError is None, ns51.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

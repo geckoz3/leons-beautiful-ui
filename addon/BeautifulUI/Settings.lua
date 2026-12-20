@@ -259,7 +259,7 @@ opt({mod = "nameplates", key = "healthText", kind = "choice", default = "percent
   tip = "What a plate's health bar says. Small plates leave it out.",
   choices = {{"percent", "Percent"}, {"value", "Health"}, {"both", "Both"}, {"none", "None"}}})
 opt({mod = "nameplates", key = "friendly", kind = "toggle", default = true, card = "Nameplates", label = "Friendly plates",
-  tip = "Friendly players' and creatures' plates get the look too. Off: the game draws them. In dungeons the game keeps friendly plates to itself."})
+  tip = "Friendly players and creatures get their name in Beautiful UI's look (players in their class colour), no bar. Off: the game draws them. In dungeons the game keeps friendly plates to itself."})
 opt({mod = "nameplates", key = "targetSize", kind = "choice", default = 125, card = "Nameplates", label = "Target size",
   tip = "How much bigger your target's plate is than the others.",
   choices = {{100, "100%"}, {115, "115%"}, {125, "125%"}, {140, "140%"}}})
