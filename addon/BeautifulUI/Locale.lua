@@ -437,6 +437,14 @@ local T = {
   ["Close"] = "Close",
   ["Copy button"] = "Copy button",
   ["Copy the link"] = "Copy the link",
+  ["New chat tab"] = "New chat tab",
+  ["Guild"] = "Guild",
+  ["Trade"] = "Trade",
+  ["Custom tab"] = "Custom tab",
+  ["Create chat tabs after combat."] = "Create chat tabs after combat.",
+  ["Could not create a tab. Check for a free chat window or right-click General."] = "Could not create a tab. Check for a free chat window or right-click General.",
+  ["Join Trade in a city before creating this tab."] = "Join Trade in a city before creating this tab.",
+  ["Right-click the new tab to choose its channels."] = "Right-click the new tab to choose its channels.",
   ["Copy this chat"] = "Copy this chat",
   ["Fade old lines"] = "Fade old lines",
   ["Health bar"] = "Health bar",
@@ -807,7 +815,7 @@ T.GUIDE = {
     {"Health bar", "A thin bar under a player's or creature's tooltip, in their colour."},
     {"Target line", "Who the player or creature is targeting (You when it's you)."},
   }},
-  {"Chat", "A slim chat (Tooltips and chat page, /bui chat). The windows stay the game's: docking, tabs, channels and its own chat settings.", {
+  {"Chat", "Click + at the top of chat for Guild, Trade or a custom tab. Join Trade in a city first. Right-click a tab to edit its channels.", {
     {"Look", "One card holds a window's tabs (the chosen one underlined in your theme's colour), its lines and the typing box. Your look's font, small, medium or large. The game's scroll bar and window art are hidden; with Side buttons on, the friends, channels and chat menu buttons stand in a column inside the card."},
     {"Tabs", "Drawn by Beautiful UI over the game's own tabs, which still take your clicks: left-click to switch, right-click for the game's menu (new window, rename, settings), drag to undock. Tabs always shown keeps them readable."},
     {"Scrolling", "Scroll with the mouse wheel. A slim bar inside the card's right edge shows where you are, and an arrow at the bottom takes you back to the newest line."},

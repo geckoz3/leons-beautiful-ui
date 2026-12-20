@@ -1360,6 +1360,40 @@ NS.set("chat","whisper","chime"); __fire("CHAT_MSG_BN_WHISPER")
 NS.set("chat","whisper","off"); PlaySound = old
 return CH.stripFrame:GetFrameStrata(), layer, dim < 0.4, ChatFrame1:GetAlpha(), #sounds, sounds[1] ~= sounds[2]""", ns37)
 check("Chat controls above LOW, idle dim and restore, optional incoming whisper sounds", r == ("MEDIUM","MEDIUM",True,1,2,True),r)
+r = lua(L37, """local CH = NS.chat
+local created, custom, selected = 0, false, false
+local channel, group
+FCF_OpenNewWindow = function(name,empty)
+  assert(empty)
+  created = created + 1
+  local n = created+2
+  local cf = CreateFrame("Frame", "ChatFrame"..n, UIParent)
+  cf.isDocked = 1
+  local tab = CreateFrame("Button","ChatFrame"..n.."Tab",GeneralDockManager)
+  tab.Text = tab:CreateFontString(); tab.Text:SetText(name); tab:Show()
+  function cf:AddMessageGroup(g) group = g end
+  function cf:AddChannel(c) channel = c end
+  CH.frames[n] = cf
+  return cf
+end
+FCF_NewChatWindow = function() custom = true end
+FCFDock_SelectWindow = function(d,f) selected = f == ChatFrame3 end
+local update = CH.update; CH.update = function() end
+local plus = CH.plus
+plus.scripts.OnClick(plus)
+local guild = plus.menu.items.guild
+guild.scripts.OnClick(guild)
+CH.newTab("guild")
+CH.newTab("custom")
+GetChannelList = function() return 1,"General",false end
+CH.newTab("trade")
+__combat = true; CH.newTab("trade"); __combat = false
+GetChannelList = function() return 1,"Trade - Services",false,2,"Trade - English 54",false end
+CH.newTab("trade")
+CH.update = update
+CH.frames[3],CH.frames[4] = nil,nil
+return created,group,channel,custom,selected,plus.menu:IsShown()""",ns37)
+check("New chat tabs route Guild and joined Trade, reuse existing tabs and offer custom names",r == (2,"GUILD","Trade - English 54",True,True,False),r)
 L37b, ns37b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {cards = 'slate'}}, pos = {}}}}")
 r = lua(L37b, "local f = NS.uf.frames.player; return NS.skin.glassOn, rawget(f, 'glassy'), f.bg.rgba[1] == NS.kit.C.card[1]", ns37b)
 check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, None, True), r)
