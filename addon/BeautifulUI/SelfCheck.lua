@@ -239,14 +239,31 @@ end)
 add("chat", "Chat", function()
   need(NS.chat and NS.chat.on, "chat is off")
   local CH = NS.chat
-  local n, faded = 0, 0
+  local n, faded, blank, muted, ghosts = 0, 0, 0, 0, 0
   for _ in pairs(CH.frames) do n = n + 1 end
   for k in pairs(NS.hiddenBits) do if k:sub(1, 5) == "chat:" then faded = faded + 1 end end
+  for _ in pairs(CH.blanked) do blank = blank + 1 end
+  for _ in pairs(CH.muted) do muted = muted + 1 end
+  for _, g in pairs(CH.ghosts) do if g:IsShown() then ghosts = ghosts + 1 end end
   if n == 0 then return "fail", "no chat windows found (ChatFrame1 and on)" end
   local cf = CH.frames[1]
   local lines = cf and CH.lines(cf)
-  return "pass", string.format("windows: %d; game art faded: %d pieces; message filter: %s; link clicks by: %s; lines readable for copying: %s",
-    n, faded, rawget(_G, "ChatFrame_AddMessageEventFilter") and "yes" or "no", tostring(CH.how), lines and tostring(#lines) or "no")
+  local log, kept = CH.log(), 0
+  if log then for _, t in pairs(log) do if type(t) == "table" then kept = kept + #t end end end
+  local sz = type(BeautifulUIDB) == "table" and BeautifulUIDB.chatSize
+  -- (1.44) what the chat is made of on this client, so a part of the game's that still shows can be named
+  local parts = {}
+  for _, k in ipairs({"ScrollBar", "ScrollToBottomButton", "buttonFrame", "Background", "FontStringContainer", "isDocked"}) do
+    if cf and rawget(cf, k) ~= nil then table.insert(parts, k) end
+  end
+  for _, k in ipairs(CH.SIDE) do if rawget(_G, k) then table.insert(parts, k) end end
+  if rawget(_G, "ChatFrame1ButtonFrame") then table.insert(parts, "ChatFrame1ButtonFrame") end
+  if rawget(_G, "ChatFrame1ResizeButton") then table.insert(parts, "ChatFrame1ResizeButton") end
+  return "pass", string.format("windows: %d; game art faded: %d, emptied: %d, buttons hidden: %d; our tabs over the game's: %s (%d shown); "
+    .. "scroll range read: %s; lines kept for reload: %d; size kept: %s; message filter: %s; link clicks by: %s; lines readable for copying: %s; parts: %s",
+    n, faded, blank, muted, CH.stripFrame and "yes" or "no (GeneralDockManager missing)", ghosts,
+    cf and cf.GetMaxScrollRange and "yes" or "no", kept, type(sz) == "table" and (tostring(sz.w) .. "x" .. tostring(sz.h)) or "none",
+    rawget(_G, "ChatFrame_AddMessageEventFilter") and "yes" or "no", tostring(CH.how), lines and tostring(#lines) or "no", table.concat(parts, ", "))
 end)
 add("nameplates", "Nameplates", function()
   need(NS.plates and NS.plates.on, "nameplates are off")

@@ -307,18 +307,46 @@ ITEM_QUALITY_COLORS = {[5] = {r = 1, g = 0.5, b = 0}}
 -- two chat windows with the game's art, tabs and typing boxes
 NUM_CHAT_WINDOWS = 2
 __chatLines = {"|cffffd000[Guild] Mira: hi|r", "|Hitem:19019|h[Thunderfury]|h for sale", "plain line"}
+-- (1.44) the docked tabs live in the dock's strip; window 2 is docked; window 1 has the modern scroll bar, the
+-- jump-to-bottom button and the button column with the chat menu in it; what a window is given is kept in __added
+GeneralDockManager = CreateFrame("Frame", "GeneralDockManager", UIParent); GeneralDockManager:Show()
+GENERAL_CHAT_DOCK = GeneralDockManager
+__chatSel = nil
+function FCFDock_GetSelectedWindow(dock) return __chatSel or ChatFrame1 end
+__scroll, __scrollMax, __added = 0, 0, {}
 for i = 1, 2 do
   local n = "ChatFrame" .. i
   local cf = CreateFrame("ScrollingMessageFrame", n, UIParent)
   for _, k in ipairs({"Background", "TopLeftTexture", "BottomRightTexture"}) do _G[n .. k] = cf:CreateTexture() end
-  local tab = CreateFrame("Button", n .. "Tab", UIParent)
+  local tab = CreateFrame("Button", n .. "Tab", GeneralDockManager)
   tab.Left = tab:CreateTexture(); tab.Middle = tab:CreateTexture(); tab.Text = tab:CreateFontString()
+  tab.Text:SetText(i == 1 and "General" or "Combat Log"); tab:Show()
   local eb = CreateFrame("EditBox", n .. "EditBox", UIParent)
   _G[n .. "EditBoxLeft"] = eb:CreateTexture()
+  cf:Show()
   function cf:SetFading(v) rawset(self, "_fade", v) end
   function cf:GetNumMessages() return i == 1 and #__chatLines or 0 end
   function cf:GetMessageInfo(k) return __chatLines[k] end
+  function cf:GetScrollOffset() return i == 1 and __scroll or 0 end
+  function cf:GetMaxScrollRange() return i == 1 and __scrollMax or 0 end
+  function cf:ScrollToBottom() if i == 1 then __scroll = 0 end end
+  function cf:AddMessage(text, r, g, b) __added[i] = __added[i] or {}; table.insert(__added[i], text) end
+  function cf:GetLeft() return 20 end
+  function cf:GetTop() return 300 end
 end
+ChatFrame2.isDocked = 1
+ChatFrame1.ScrollBar = CreateFrame("Frame", nil, ChatFrame1)
+ChatFrame1.ScrollBar.Track = CreateFrame("Frame", nil, ChatFrame1.ScrollBar)
+ChatFrame1.ScrollToBottomButton = CreateFrame("Button", nil, ChatFrame1)
+ChatFrame1.ScrollToBottomButton.Flash = ChatFrame1.ScrollToBottomButton:CreateTexture()
+ChatFrame1ButtonFrame = CreateFrame("Frame", "ChatFrame1ButtonFrame", UIParent)
+ChatFrame1ButtonFrame.Background = ChatFrame1ButtonFrame:CreateTexture()
+rawset(ChatFrame1ButtonFrame, "_regs", {ChatFrame1ButtonFrame.Background})
+rawset(ChatFrame1.ScrollToBottomButton, "_regs", {ChatFrame1.ScrollToBottomButton.Flash})
+ChatFrameChannelButton = CreateFrame("Button", "ChatFrameChannelButton", ChatFrame1ButtonFrame)
+rawset(ChatFrame1ButtonFrame, "_kids", {ChatFrameChannelButton})
+__cursor = {0, 0}
+function GetCursorPosition() return __cursor[1], __cursor[2] end
 __chatFilters = {}
 function ChatFrame_AddMessageEventFilter(e, fn) __chatFilters[e] = fn end
 __itemRefCallbacks = {}
