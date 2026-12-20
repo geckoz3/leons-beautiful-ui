@@ -815,7 +815,7 @@ T.GUIDE = {
     {"Resize", "Drag the grip at the chat's bottom right corner. The size is kept for your account and comes back at login."},
     {"Kept after reload", "Each window's last 200 lines of player chat come back after Reload UI or logging in again, for a day (Keep chat after reload). Chat the game hides from addons, like chat in a boss fight, isn't kept."},
     {"Web links", "Web addresses turn into links; click one and it's selected in a box for Ctrl+C (the game can't open web pages)."},
-    {"Copy", "The faint button at a window's top right puts its last 300 lines in a box to copy from, as plain text."},
+    {"Copy", "The copy button opens the last 300 lines as plain text. If another supported chat tool already supplies the button, its copy action remains available instead."},
   }},
   {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks. The game's nameplate key (V) turns them all off and on.", {
     {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},

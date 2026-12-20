@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.55.1 (2026-12-20)
+- **Chat** uses a thin hover underline and themed side buttons. It skips the extra copy button when another supported addon provides one.
+
 ## 1.55.0 (2026-12-20)
 - **Character window** now has icon tabs along the bottom. An underline marks the open tab.
 
