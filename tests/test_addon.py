@@ -320,6 +320,18 @@ r = lua(L, "return NS.minimap.holder.zone:GetText()", ns)
 check("the zone's name across the map", r == "Elwynn Forest", r)
 r = lua(L, "local IB = NS.infobar; IB.frame:Show(); IB.update(); return IB.cells.gold.t:GetText(), IB.cells.dura.t:GetText(), IB.cells.clock.t:GetText() ~= ''", ns)
 check("info bar: gold and the lowest durability (25%)", r == (lua(L, "return NS.money(1234567)", ns), "25%", True), r)
+r = lua(L, """local ib = NS.infobar
+local f, cells = ib.frame, ib.cells
+local old = f:GetWidth()
+f:SetWidth(140)
+cells.gold.t:SetText("12345g 67s 89c")
+ib.layout()
+local sum = 16
+for _, key in ipairs({"clock","gold","dura"}) do sum = sum + cells[key]:GetWidth() end
+f:SetWidth(old)
+ib.update()
+return sum""", ns)
+check("Durability hover fits inside a narrow bar with both margins", r <= 140.001, r)
 r = lua(L, """local tt = GameTooltip; local n0, mw0 = rawget(tt, 'NumLines'), rawget(tt, 'SetMinimumWidth')
 local nm = rawget(tt, 'name'); rawset(tt, 'name', 'GameTooltip'); tt.NumLines = function() return 1 end; tt.SetMinimumWidth = nil
 local l, rt = tt:CreateFontString(), tt:CreateFontString(); l:SetText(string.rep('x', 30)); rt:SetText('85%'); l:Show(); rt:Show()

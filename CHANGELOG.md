@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.48.2 (2026-12-20)
+- **Fixed:** The durability highlight now stays inside the info bar under the minimap, even with a long gold amount.
+
 ## 1.48.1 (2026-12-20)
 
 Reload UI is enough.
