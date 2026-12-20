@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.47.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Move frames:** clicking a frame now shows that frame's own settings only: a **Scale** slider (50% to 200%, on top
+  of Quick > Scale) that resizes just that frame, an action bar's buttons, rows and columns, and its pin. The settings
+  its whole part shares (like the action bars' Button size, which showed on the bag buttons) are behind
+  **All settings**, which opens its page. The slider changes the frame when you let go.
+- **Each bar:** the Match / Small / Medium / Large buttons are replaced by the same Scale slider for the picked bar.
+  A bigger bar at the bottom pushes the bars above it up.
+
 ## 1.46.0 (2026-12-20)
 
 Reload UI is enough.

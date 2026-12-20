@@ -1734,7 +1734,7 @@ r = lua(L55, """local B = NS.bars.bars; local was = B.bar8.holder:IsShown()
 NS.set('actionbars', 'shapes', {bar8 = {12, 12, true}, bar2 = {12, 12, false}, bar1 = {12, 12, nil, 'L'}}); __runTimers()
 return was, B.bar8.holder:IsShown(), B.bar2.holder:IsShown(), ActionButton1:GetWidth(), MultiBar5Button1:GetWidth(),
   B.bar6.holder.points[1][5], NS.mover.byId.bar8 ~= nil""", ns55)
-check("(1.39) a bar's own settings: an extra bar the game hid shows, the bottom left one hides, the main bar large on its own; the stack closes up", r == (False, True, False, 42, 36, 64, True), r)
+check("(1.39) a bar's own settings: an extra bar the game hid shows, the bottom left one hides; the stack closes up (1.46.0: a bar's old Large is left out, its scale does that now)", r == (False, True, False, 36, 36, 58, True), r)
 r = lua(L55, """NS.set('actionbars', 'shapes', nil); NS.ui.open('actionbars'); local fail = NS.ui.pages.actionbars.failed; local c
 for _, x in ipairs(NS.options.live) do if rawget(x, 'show') and rawget(x, 'pick') then c = x end end
 c.pick = 'bar3'; c:Sync(); local before = c.show.get and c.show.get() or NS.bars.wanted(NS.bars.byId.bar3)
@@ -1828,6 +1828,30 @@ r = lua(L57, """local out = {}; for _, d in ipairs(NS.options.defsOf('actionbars
 return table.concat(out, ',')""", ns57)
 check("(1.45.0) the Action bars card no longer has Bottom bars, Side bars, Extra bars or Pet and stance bars (each bar has Show this bar)",
       r == "Action bars,Button size,Menu and bag bars,Experience bar", r)
+
+# ---------------------------------------------------------------- 1.46.0: each frame's own scale
+L58, ns58 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L58, """local MV = NS.mover; MV.unlock(); local e = MV.byId.bags; if not e then e = MV.byId.menubags or MV.byId.bagbar end
+local id; for _, x in ipairs(MV.list) do if x.mod == 'actionbars' and not NS.bars.byId[x.id] then id = x.id; break end end
+local m = MV.byId[id]; MV.select(m); local card = MV.card
+local sl = card.scale; local inner = sl.slider; local s0 = m.frame:GetScale()
+inner.scripts.OnMouseDown(inner); inner:SetValue(150); __runTimers(); local during = m.frame:GetScale()
+inner.scripts.OnMouseUp(inner); local after = m.frame:GetScale(); local bar1 = NS.bars.bars.bar1.holder:GetScale()
+local labels = {}; for _, x in ipairs(NS.options.live) do if x.GetParent and x:GetParent() == card.body and rawget(x, 'pick') == nil then labels[#labels+1] = 'x' end end
+NS.undo.undo(); local undone = m.frame:GetScale()
+return id ~= nil, s0, during, after, bar1, #labels, undone, card.all ~= nil""", ns58)
+check("(1.46.0) a frame's card in move-frames mode scales that frame alone (applied when the slider is let go), with no part-wide settings; undo puts it back",
+      r == (True, 1, 1, 1.5, 1, 0, 1, True), r)
+r = lua(L58, """NS.mover.scaleSet('bar1', 1.5); local y2 = NS.posFor.bar2()[4]; local s = NS.bars.bars.bar1.holder:GetScale()
+NS.mover.scaleSet('bar1', 1); return s, y2, NS.posFor.bar2()[4], NS.profiles.fits(NS.SETTING['mover.frames'], {bar1 = 1.5}), NS.profiles.fits(NS.SETTING['mover.frames'], {bar1 = 5})""", ns58)
+check("(1.46.0) a bigger Action bar 1 pushes the bar above it up; a frame's scale goes with a shared profile, one out of range doesn't",
+      r[0] == 1.5 and r[1] > r[2] and r[3] is True and r[4] is False, r)
+r = lua(L58, """NS.mover.lock(); NS.ui.open('actionbars'); local c
+for _, x in ipairs(NS.options.live) do if rawget(x, 'title') and rawget(x, 'pick') then c = x end end
+c.pick = 'bar6'; c:Sync(); local sl = c.sizes; sl.slider:SetValue(80); __runTimers()
+local v = NS.ownScale('bar6'); NS.mover.scaleSet('bar6', 1); return v, NS.bars.bars.bar6.holder:GetScale()""", ns58)
+check("(1.46.0) the Each bar card's Scale slider sets the picked bar's scale", r == (0.8, 1), r)
+check("no errors from 1.46.0", ns58.lastError is None, ns58.lastError)
 
 print()
 if FAILS:

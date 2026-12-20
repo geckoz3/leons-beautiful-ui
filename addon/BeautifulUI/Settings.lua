@@ -371,6 +371,9 @@ opt({mod = "bags", key = "junk", kind = "toggle", default = true, card = "Slots"
   tip = "Grey items show faded and colourless, so what's left to sell stands out."})
 
 -- ---------------------------------------------------------------- Profiles and move-frames mode
+-- (1.46.0) each frame's own scale, set on its box in move-frames mode: {[frame id] = 0.5 to 2}, on top of Quick > Scale
+opt({mod = "mover", key = "frames", kind = "scales", default = nil, card = false, hidden = true, label = "Frame scale",
+  tip = "Each frame's own scale, on top of Quick > Scale: click a frame's box in move-frames mode."})
 opt({mod = "mover", key = "grid", kind = "choice", default = 8, card = "Move frames", label = "Grid",
   tip = "Frames snap to this grid as you drag them. Off: no snapping.",
   choices = {{0, "Off"}, {8, "8"}, {16, "16"}, {32, "32"}}})
