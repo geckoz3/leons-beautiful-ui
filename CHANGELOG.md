@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.39.2 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** the target of target frame showed only its bar, with no name, in a fight. The game hides some names in
+  combat, and we threw those away; now a hidden name goes straight to the frame's text, so it shows (the target
+  frame's name too). The target of target and pet frames also show the health percent on the right.
+  (`UF.update` and `UF.layout` in UnitFrames.lua.)
+
 ## 1.39.1 (2026-12-20)
 
 One name per plate again. Reload UI is enough.
