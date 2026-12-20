@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.46.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Bags:** quest items now have a thicker yellow edge, like the game's quest-item border, in your bags, the bank and
+  other characters' bags. An item that starts a quest you haven't taken yet also shows the game's yellow "!" mark.
+
 ## 1.45.3 (2026-12-20)
 
 Reload UI is enough.

@@ -808,6 +808,11 @@ return chest.bui.edge.rgba[1], chest.bui.ilvl:GetText(), chest.bui.up:IsShown(),
   __desat[fang], fang.bui.icon:GetAlpha(), __desat[chest], chest.bui.icon:GetTexture()""", ns20)
 check("slots: the epic chest edged purple with item level 70 and an upgrade arrow (it beats the 60 you wear); the cloth robe has no arrow; junk greyed through the game's call",
       r == (0.64, "70", True, "80", False, True, 0.5, False, 132000), r)
+r = lua(L20, """local B = NS.bags; local qb = B.btns[0][5]; local e1 = qb.bui.edge.rgba[1] == 1 and qb.bui.edge.rgba[2] == 0.82; local s1 = qb.bui.bang:IsShown()
+local old = C_Container.GetContainerItemQuestInfo; C_Container.GetContainerItemQuestInfo = function(b, s) if b == 0 and s == 5 then return {isQuestItem = false, questID = 99, isActive = false} end return old(b, s) end
+B.draw(B.win.bags); local s2 = qb.bui.bang:IsShown(); C_Container.GetContainerItemQuestInfo = old; B.draw(B.win.bags)
+return e1, s1, s2, qb.bui.bang:IsShown(), B.btns[0][1].bui.edge.rgba[1] == 1""", ns20)
+check("quest items: a yellow edge like the game's; the game's '!' only on an item that starts a quest you haven't taken", r == (True, False, True, False, False), r)
 r = lua(L20, """local B = NS.bags; local chest = B.btns[0][1]; chest.leonsMark = chest:CreateTexture(); chest.leonsMark:Show(); B.draw(B.win.bags)
 local a = chest.bui.up:IsShown(); chest.leonsMark:Hide(); B.draw(B.win.bags); return a, chest.bui.up:IsShown()""", ns20)
 check("where Leon's Academy has put its mark, our arrow stands aside", r == (False, True), r)

@@ -166,6 +166,8 @@ function B.read(bag, slot)
   B.describe(it)
   local qi = NS.V(fn("Container", "GetContainerItemQuestInfo"), bag, slot)
   it.quest = type(qi) == "table" and (qi.isQuestItem or qi.questID) and true or false
+  -- starts a quest you haven't taken yet: the game's "!" mark
+  it.starter = type(qi) == "table" and qi.questID and not qi.isActive and true or false
   it.new = B.isNew(bag, slot, it.link)
   return it
 end
@@ -435,6 +437,10 @@ function B.button(bag, slot, parent)
 end
 -- a faint gold over new items (r, g, b, alpha)
 B.GLOW = {1, 0.82, 0.35, 0.12}
+-- quest items get a thicker yellow edge, like the game's quest border; quest starters also the game's "!"
+B.QUEST = {1, 0.82, 0}
+B.BANG = "Interface\\ContainerFrame\\UI-Icon-QuestBang"
+function B.isQuest(it) return it ~= nil and (it.quest or it.class == 12) and true or false end
 B.LOUD = {"NewItemTexture", "BattlepayItemTexture", "flash"}
 B.LOUD_ANIMS = {"newitemglowAnim", "flashAnim"}
 -- the game's glows on one of its item buttons: hidden now, and again whenever the game shows or plays them
@@ -501,6 +507,10 @@ function B.decorate(btn, name)
   d.glow:SetColorTexture(B.GLOW[1], B.GLOW[2], B.GLOW[3], B.GLOW[4])
   if d.glow.SetBlendMode then d.glow:SetBlendMode("ADD") end
   d.glow:Hide()
+  d.bang = btn:CreateTexture(nil, "OVERLAY", nil, 5)
+  d.bang:SetAllPoints()
+  d.bang:SetTexture(B.BANG)
+  d.bang:Hide()
   d.up = btn:CreateTexture(nil, "OVERLAY", nil, 6)
   d.up:SetSize(14, 14)
   d.up:SetPoint("TOPLEFT", 1, -1)
@@ -526,7 +536,14 @@ function B.fill(btn, it, live, w)
     local c = rawget(_G, "ITEM_QUALITY_COLORS") and ITEM_QUALITY_COLORS[q]
     if c then r, g, b = c.r, c.g, c.b end
   end
+  local quest = B.isQuest(it)
+  if quest then r, g, b = B.QUEST[1], B.QUEST[2], B.QUEST[3] end
+  local o = quest and 2 or 1
+  d.edge:ClearAllPoints()
+  d.edge:SetPoint("TOPLEFT", -o, o); d.edge:SetPoint("BOTTOMRIGHT", o, -o)
   d.edge:SetColorTexture(r, g, b, 1)
+  d.isQuest = quest
+  if d.bang then d.bang:SetShown(it and it.starter and true or false) end
   if d.glow then d.glow:SetShown(it and it.new and true or false) end
   local junk = NS.get("bags", "junk") and q == 0 and it ~= nil
   local grey = (it and it.locked) or junk
@@ -1403,6 +1420,9 @@ function B.paint(btn)
     local c = rawget(_G, "ITEM_QUALITY_COLORS") and ITEM_QUALITY_COLORS[q]
     if c then r, g, b = c.r, c.g, c.b end
   end
+  local bag = btn.GetBagID and btn:GetBagID() or (btn.GetParent and btn:GetParent() and btn:GetParent():GetID())
+  local qi = type(bag) == "number" and btn.GetID and NS.V(fn("Container", "GetContainerItemQuestInfo"), bag, btn:GetID())
+  if type(qi) == "table" and (qi.isQuestItem or qi.questID) then r, g, b = B.QUEST[1], B.QUEST[2], B.QUEST[3] end
   s.edge:SetColorTexture(r, g, b, 1)
   local junk = NS.get("bags", "junk") and q == 0
   if s.icon then
