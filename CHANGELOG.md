@@ -3,7 +3,7 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
-## 1.44.2 (2026-12-20)
+## 1.45.1 (2026-12-20)
 
 Reload UI is enough.
 
@@ -14,6 +14,20 @@ Reload UI is enough.
   our tabs are kept one layer above the chat every time the game re-levels it. Unchosen tabs are a little brighter.
 - **Fixed:** an error in the chat's watcher stopped it for the rest of the session; it now keeps running and the
   self-check shows the error.
+
+## 1.45.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Move frames:** shows what's really on your screen. Your action bars, player and target, group, minimap and quest
+  tracker stay as they are inside an outline, instead of a sample drawn over them. A frame that isn't there right now
+  (no target, focus or pet, no group, no cast, the tooltip's spot, or one faded by its Show choice) still gets a
+  sample, so you can place it.
+- **Action bars page:** goes by bar now. Bottom bars (1/2/3), Side bars, Extra bars and Pet and stance bars are gone
+  from the Action bars card; each bar's **Show this bar** on the Each bar card turns it on or off. The Action bars card
+  keeps the on switch, Button size (what Match follows), Menu and bag bars and Experience bar. Each bar now sits
+  next to it, above Buttons. Your current bars stay as they are.
+- **Buttons > More:** Side bars on mouse over is now **Bars 4 and 5 on mouse over**.
 
 ## 1.44.1 (2026-12-20)
 
