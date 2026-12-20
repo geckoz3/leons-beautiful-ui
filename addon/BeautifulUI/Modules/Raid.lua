@@ -16,7 +16,7 @@ R.NAMES = {S = 7, M = 10, L = 13}
 R.GAP = 4
 R.MAX = 40
 R.FADE = 0.45
--- the game's raid frames; the raid manager beside them (raid tools, markers) stays
+-- the game's raid frames; its raid manager steps aside for our raid tools (R.toolsSync)
 R.GAME = {"CompactRaidFrameContainer"}
 
 local function dims()
@@ -141,19 +141,24 @@ function R.roster()
   R.updateAll()
 end
 
--- ---------------------------------------------------------------- (1.36) the raid tools bar
--- One bar for a group leader's buttons: the eight raid markers (click: on your target; right-click: off it), Ready
--- check, Pull in 10 (the game's own countdown where it has one, else a countdown in group chat) and Clear marks.
--- It shows only while you lead or assist a group, and moves in move-frames mode.
+-- ---------------------------------------------------------------- (1.36) the raid tools, (1.38) a pop-out
+-- A small Raid tools tab while you're in a group; a click opens the panel under it (over it when the tab sits low on
+-- the screen): the eight raid markers (click: on your target; right-click: off it), Ready check, Role check, Pull in
+-- 10 (the game's own countdown where it has one, else a countdown in group chat), Clear marks and Leave group. The
+-- checks, the countdown and (in a raid) the markers need you to lead or assist: they grey out otherwise. It takes
+-- the place of the game's raid manager, which hides while the raid tools are on. The tab moves in move-frames mode.
 R.MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 R.PULL = 10
-function R.leads()
+R.MANAGER = "CompactRaidFrameManager"
+function R.grouped()
   local inG = rawget(_G, "IsInGroup")
-  local grouped = inG and NS.V(inG) or ((NS.V(rawget(_G, "GetNumGroupMembers")) or 0) > 0)
-  if not grouped then return false end
+  return (inG and NS.V(inG) or ((NS.V(rawget(_G, "GetNumGroupMembers")) or 0) > 0)) and true or false
+end
+function R.leads()
+  if not R.grouped() then return false end
   return (NS.V(rawget(_G, "UnitIsGroupLeader"), "player") or NS.V(rawget(_G, "UnitIsGroupAssistant"), "player")) and true or false
 end
-function R.toolsWanted() return NS.get("raid", "tools") and R.leads() end
+function R.toolsWanted() return NS.get("raid", "tools") and R.grouped() end
 function R.chat()
   local inR = rawget(_G, "IsInRaid")
   return (inR and NS.V(inR)) and "RAID" or "PARTY"
@@ -196,49 +201,110 @@ function R.clearMarks()
     if type(idx) == "number" and idx > 0 then pcall(set, u, 0) end
   end
 end
+function R.call(name, ...)
+  local fn = rawget(_G, name)
+  if fn then pcall(fn, ...) end
+end
+function R.leave()
+  local fn = NS.api("PartyInfo", "LeaveParty") or rawget(_G, "LeaveParty")
+  if fn then pcall(fn) end
+end
 function R.makeTools()
   local K = NS.kit
-  local f = CreateFrame("Frame", "BeautifulUI_RaidTools", UIParent)
+  local C = K.C
+  -- the tab
+  local f = CreateFrame("Button", "BeautifulUI_RaidTools", UIParent)
   f:SetFrameStrata("MEDIUM")
-  K.dress(f, K.C.card, 0.94, K.C.edge, 8)
-  local x = 6
+  f:SetSize(116, 24)
+  K.dress(f, C.card, 0.94, C.edge, 8)
+  f.hl = NS.skin.shape(f, "HIGHLIGHT", {1, 1, 1}, 0.07, 8)
+  f.flag = f:CreateTexture(nil, "ARTWORK"); f.flag:SetSize(14, 14); f.flag:SetPoint("LEFT", 6, 0)
+  f.flag:SetTexture(R.MARKS); f.flag:SetTexCoord(0, 0.25, 0, 0.25)
+  f.label = K.text(f, 11, C.text, K.BOLD); f.label:SetPoint("LEFT", f.flag, "RIGHT", 5, 0); f.label:SetText(L["Raid tools"])
+  f.arrow = K.text(f, 11, C.mute); f.arrow:SetPoint("RIGHT", -7, 0); f.arrow:SetText("+")
+  f.count = K.text(f, 14, C.gold or C.text, K.BOLD); f.count:SetPoint("LEFT", f, "RIGHT", 6, 0); f.count:SetText("")
+  f:SetScript("OnClick", function() R.toggle() end)
+  -- the panel
+  local p = CreateFrame("Frame", "BeautifulUI_RaidToolsPanel", f)
+  p:SetFrameStrata("DIALOG")
+  K.dress(p, C.card, 0.97, C.edge, 8)
+  NS.skin.lift(p, 8, true)
+  f.panel = p
+  local W = 8 * 26 - 4
+  p.head = K.text(p, 10, C.mute); p.head:SetPoint("TOPLEFT", 10, -8); p.head:SetText(L["Target markers"])
   f.marks = {}
   for i = 1, 8 do
-    local b = CreateFrame("Button", nil, f)
-    b:SetSize(22, 22); b:SetPoint("LEFT", x, 0)
+    local b = CreateFrame("Button", nil, p)
+    b:SetSize(22, 22); b:SetPoint("TOPLEFT", 10 + (i - 1) * 26, -24)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(R.MARKS)
     local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
     b.icon:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
     b.mark = i
     if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    b:SetScript("OnClick", function(self, btn)
-      local set = rawget(_G, "SetRaidTarget")
-      if set then pcall(set, "target", btn == "RightButton" and 0 or self.mark) end
-    end)
+    b:SetScript("OnClick", function(self, btn) R.call("SetRaidTarget", "target", btn == "RightButton" and 0 or self.mark) end)
     f.marks[i] = b
-    x = x + 24
   end
-  x = x + 6
-  f.ready = K.button(f, L["Ready check"], 88, 22); f.ready:SetPoint("LEFT", x, 0)
-  f.ready:SetScript("OnClick", function() local rc = rawget(_G, "DoReadyCheck"); if rc then pcall(rc) end end)
-  x = x + 92
-  f.pull = K.button(f, string.format(L["Pull in %d"], R.PULL), 76, 22); f.pull:SetPoint("LEFT", x, 0)
-  f.pull:SetScript("OnClick", function() R.pull() end)
-  f.count = K.text(f, 14, K.C.gold or K.C.text, K.BOLD); f.count:SetPoint("BOTTOM", f.pull, "TOP", 0, 4); f.count:SetText("")
-  x = x + 80
-  f.clear = K.button(f, L["Clear marks"], 84, 22); f.clear:SetPoint("LEFT", x, 0)
-  f.clear:SetScript("OnClick", function() R.clearMarks() end)
-  x = x + 90
-  f:SetSize(x, 34)
+  local half = (W - 4) / 2
+  local function btn(txt, col, row, w, fn)
+    local b = K.button(p, txt, w or half, 22)
+    b:SetPoint("TOPLEFT", 10 + col * (half + 4), -54 - row * 26)
+    b:SetScript("OnClick", fn)
+    return b
+  end
+  f.ready = btn(L["Ready check"], 0, 0, nil, function() R.call("DoReadyCheck") end)
+  f.role = btn(L["Role check"], 1, 0, nil, function() R.call("InitiateRolePoll") end)
+  f.pull = btn(string.format(L["Pull in %d"], R.PULL), 0, 1, nil, function() R.pull() end)
+  f.clear = btn(L["Clear marks"], 1, 1, nil, function() R.clearMarks() end)
+  f.leave = btn(L["Leave group"], 0, 2, W, function() R.leave() end)
+  p:SetSize(W + 20, 54 + 3 * 26 + 6)
+  p:Hide()
   NS.scaleFrame(f)
   R.tools = f
   NS.mover.add(f, "raidtools", L["Raid tools"], "raid", {shown = function() return NS.get("raid", "tools") and true or false end})
   return f
 end
+-- open below the tab, or above it when the tab sits in the lower half of the screen
+function R.toggle(open)
+  local f = R.tools
+  if not f then return end
+  if open == nil then open = not f.panel:IsShown() end
+  if open then
+    local p = f.panel
+    p:ClearAllPoints()
+    local b, H = f.GetBottom and f:GetBottom(), UIParent.GetHeight and UIParent:GetHeight()
+    if type(b) == "number" and type(H) == "number" and H > 0 and b < H / 2 then p:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 4)
+    else p:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -4) end
+    R.toolsState()
+  end
+  f.panel:SetShown(open and true or false)
+  f.arrow:SetText(open and "-" or "+")
+end
+-- what you may use: the checks and the countdown need lead or assist; so do the markers in a raid
+function R.toolsState()
+  local f = R.tools
+  if not f then return end
+  local lead = R.leads()
+  local inR = rawget(_G, "IsInRaid") and NS.V(IsInRaid)
+  local why = L["Needs raid lead or assist"]
+  f.ready:SetUsable(lead, why)
+  f.role:SetUsable(lead and rawget(_G, "InitiateRolePoll") ~= nil, why)
+  f.pull:SetUsable(lead, why)
+  f.clear:SetUsable(lead or not inR, why)
+  for _, b in ipairs(f.marks) do
+    local ok = lead or not inR
+    if b.SetEnabled then b:SetEnabled(ok) end
+    b:SetAlpha(ok and 1 or 0.45)
+  end
+end
 function R.toolsSync()
   local want = R.toolsWanted()
   if want and not R.tools then R.makeTools() end
-  if R.tools then R.tools:SetShown(want and true or false) end
+  if R.tools then
+    R.tools:SetShown(want and true or false)
+    if not want then R.toggle(false) else R.toolsState() end
+  end
+  -- the game's raid manager steps aside while ours is on
+  if NS.get("raid", "tools") then NS.hideGame(R.MANAGER) else NS.giveBack(R.MANAGER) end
 end
 
 NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
@@ -267,6 +333,7 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
   end,
   disable = function()
     for _, n in ipairs(R.GAME) do NS.giveBack(n) end
+    NS.giveBack(R.MANAGER)
     NS.LK.untick("bui-raid")
   end,
 })

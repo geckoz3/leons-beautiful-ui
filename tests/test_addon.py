@@ -561,8 +561,8 @@ check("no errors from setup or sharing", ns7.lastError is None, ns7.lastError)
 # ---------------------------------------------------------------- 20. 1.3: raid frames
 L8, ns8 = boot(saved="{schema = 2, setupDone = true}")
 r = lua(L8, """local R = NS.raid; local f = R.frames[1]
-return #R.frames, f:GetAttribute('unit'), f:GetAttribute('*type1'), f:GetParent() == R.holder, __watched[R.frames[40]] == true, __drivers[R.holder], CompactRaidFrameContainer:GetParent() == NS.hidden, CompactRaidFrameManager:GetParent() == UIParent""", ns8)
-check("raid frames: 40 secure buttons in one block, each shown with its member, the block only in a raid; the game's raid frames hidden, its raid tools kept", r == (40, "raid1", "target", True, True, "[group:raid] show; hide", True, True), r)
+return #R.frames, f:GetAttribute('unit'), f:GetAttribute('*type1'), f:GetParent() == R.holder, __watched[R.frames[40]] == true, __drivers[R.holder], CompactRaidFrameContainer:GetParent() == NS.hidden, CompactRaidFrameManager:GetParent() == NS.hidden""", ns8)
+check("raid frames: 40 secure buttons in one block, each shown with its member, the block only in a raid; the game's raid frames and raid manager hidden", r == (40, "raid1", "target", True, True, "[group:raid] show; hide", True, True), r)
 r = lua(L8, "local R = NS.raid; return R.holder:GetWidth(), R.holder:GetHeight(), R.frames[1]:GetWidth()", ns8)
 check("medium: eight groups side by side, 860 by 246; each member 104 wide", r == (860, 246, 104), r)
 L8.execute("""__raid = {{'Leon', 2, 1}, {'Mira', 0, 2}, {'Tobin', 0, 1}}
@@ -1511,9 +1511,18 @@ t.marks[8]:GetScript('OnClick')(t.marks[8], 'LeftButton'); local m = __marked.ta
 t.marks[8]:GetScript('OnClick')(t.marks[8], 'RightButton'); local m2 = __marked.target
 t.ready:GetScript('OnClick')(t.ready)
 __lead = false; __fire('GROUP_ROSTER_UPDATE'); local b = t.shown; __lead = true; __fire('GROUP_ROSTER_UPDATE')
-NS.set('raid', 'tools', false); local c = t.shown; NS.set('raid', 'tools', true)
-return a, m, m2, __ready, b, c, NS.mover.byId.raidtools ~= nil""", ns50)
-check("(1.36) the raid tools bar shows while you lead: a marker click marks your target, right-click clears it; Ready check; hidden when you don't lead or it's off", r == (True, 8, 0, 1, False, False, True), r)
+NS.set('raid', 'tools', false); local c = t.shown; local gm = CompactRaidFrameManager:GetParent() == UIParent; NS.set('raid', 'tools', true)
+return a, m, m2, __ready, b, c, gm, NS.mover.byId.raidtools ~= nil""", ns50)
+check("(1.38) the raid tools show in any group: a marker click marks your target, right-click clears it; Ready check; off gives the game's raid manager back", r == (True, 8, 0, 1, True, False, True, True), r)
+r = lua(L50, """local R = NS.raid; local t = R.tools; local a = t.panel.shown
+t:GetScript('OnClick')(t); local b = t.panel.shown; local arrow = t.arrow:GetText()
+__polls = 0; function InitiateRolePoll() __polls = __polls + 1 end; R.toolsState(); t.role:GetScript('OnClick')(t.role)
+__lead = false; __fire('GROUP_ROSTER_UPDATE'); local ra, en = t.ready:GetAlpha(), t.marks[1]:GetAlpha(); __lead = true; __fire('GROUP_ROSTER_UPDATE')
+__left = 0; C_PartyInfo = C_PartyInfo or {}; local old = C_PartyInfo.LeaveParty; C_PartyInfo.LeaveParty = function() __left = __left + 1 end
+t.leave:GetScript('OnClick')(t.leave); C_PartyInfo.LeaveParty = old
+t:GetScript('OnClick')(t)
+return a, b, arrow, __polls, ra, en, __left, t.panel.shown""", ns50)
+check("(1.38) the Raid tools tab pops the panel out and back; Role check; checks grey out when you don't lead (markers stay in a party); Leave group", r == (False, True, "-", 1, 0.45, 1, 1, False), r)
 r = lua(L50, """local R = NS.raid; R.pull(); local a = __said[1]; for i = 1, 10 do NS.LK.ticks['bui pull'].fn() end
 local last = __said[#__said]; local n = #__said
 R.pull(); R.pull(); local cancel = __said[#__said]
