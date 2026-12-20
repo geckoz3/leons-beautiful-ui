@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.52.1 (2026-12-20)
+- **Fixed:** In combat now waits for a fight even with a target selected. Mouse over can reveal fully faded action bars.
+
 ## 1.52.0 (2026-12-20)
 - **Also hide** now covers the minimap, quest tracker and buff reminders. Hidden unit frames take their 3D portraits with them.
 

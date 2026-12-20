@@ -293,9 +293,17 @@ end
 function FD.hovered(e)
   local f = e.hoverOf
   if type(f) == "function" then return f() end
-  local over = rawget(_G, "MouseIsOver")
-  if over and f.IsVisible and f:IsVisible() then local ok, r = pcall(over, f); return ok and r and true or false end
-  return false
+  if f:IsShown() == false then return false end
+  if NS.V(f.IsMouseOver, f) or NS.V(rawget(_G, "MouseIsOver"), f) then return true end
+  -- A transparent secure holder can fail hit testing. Compare physical pixels
+  -- with its scaled rectangle without intercepting clicks on the buttons.
+  local l, b, w, h = NS.V(f.GetRect, f)
+  if not (l and b and w and h and w > 0 and h > 0) then return false end
+  local x, y = NS.V(rawget(_G, "GetCursorPosition"))
+  local scale = NS.V(f.GetEffectiveScale, f)
+  if not (x and y and scale and scale > 0) then return false end
+  x, y = x / scale, y / scale
+  return x >= l and x <= l+w and y >= b and y <= b+h
 end
 -- (1.34) the hide rules a part adds to its Show choice (its "hide" setting, a sum of these): mouse over still shows it
 FD.RULES = {{1, "mounted"}, {2, "resting"}, {4, "solo"}, {8, "outside"}}
@@ -329,7 +337,7 @@ function FD.want(e)
   if FD.hovered(e) then return 1 end
   if ruled then return 0 end
   if mode == nil or mode == "always" then return 1 end
-  if mode == "combat" then return (fight or NS.V(UnitExists, "target")) and 1 or 0 end
+  if mode == "combat" then return fight and 1 or 0 end
   if mode == "ooc" then return fight and 0 or 1 end
   return 0
 end

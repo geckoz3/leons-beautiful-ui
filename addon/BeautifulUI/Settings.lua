@@ -21,7 +21,7 @@ function NS.groupOf(mod) return NS.GROUP[mod] or mod end
 local SIZES = {{"S", "Small"}, {"M", "Medium"}, {"L", "Large"}}
 -- the Show choice every part with frames on screen has (NS.fader in Core.lua): faded out, never hidden, so it works in
 -- combat and the frames stay clickable
-local SHOW = {{"always", "Always"}, {"combat", "In combat", "Shows in a fight, with a target, or under the mouse."},
+local SHOW = {{"always", "Always"}, {"combat", "In combat", "Shows in combat or under the mouse. Selecting a target alone keeps it hidden."},
   {"ooc", "Out of combat", "Fades out in a fight unless the mouse is over it."},
   {"hover", "Mouse over", "Shows only while the mouse is over it."}}
 NS.SHOW = SHOW
