@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.58.0 (2026-12-20)
+- **Buffs and debuffs** are now part of Beautiful UI: your buffs and debuffs sit in two slate frames of their own in place
+  of the game's icons by the minimap, with the time left under each icon (2 h, 60 m, 45 s) and debuffs edged in their kind's colour.
+- **Right-click a buff** to cancel it, in a fight too. Weapon oils and poisons come first among your buffs.
+- **Move frames** has a Buffs and a Debuffs box: drag each, and click it for its Scale, icon size, icons per row and
+  which way rows fill. The rest is on the settings page, now called **Buffs and reminders** (/bui auras).
+
 ## 1.57.0 (2026-12-20)
 - **Player nameplates** now show first and last names with the guild underneath when available.
 

@@ -14,7 +14,7 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 11, unitframes = 22, minimap = 14, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
-  chat = 10, bags = 9, skins = 30}
+  chat = 10, bags = 9, skins = 30, auras = 7}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -361,6 +361,26 @@ opt({mod = "reminders", key = "gcd", kind = "toggle", default = true, card = "Cu
 opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Buff reminders", label = "Size", choices = SIZES,
   tip = "Small, medium or large icons. Move-frames mode places the row."})
 
+-- ---------------------------------------------------------------- (1.58) Buffs and debuffs
+-- frames = the Move frames boxes whose card shows the setting (beside Scale and the pin)
+local AURA_FRAMES = {buffs = true, debuffs = true}
+opt({mod = "auras", key = "enabled", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Buffs and debuffs", reload = true,
+  tip = "Your buffs and debuffs in Beautiful UI's look, in two frames of their own in place of the game's icons. Right-click a buff to cancel it."})
+opt({mod = "auras", key = "size", kind = "slider", default = 32, lo = 20, hi = 48, step = 2, card = "Buffs and debuffs", label = "Icon size",
+  tip = "How big each icon is, buffs and debuffs both. Each frame's Scale in move-frames mode sizes one on its own.", frames = AURA_FRAMES,
+  fmt = function(v) return tostring(v) end})
+opt({mod = "auras", key = "perRow", kind = "slider", default = 12, lo = 4, hi = 20, step = 1, card = "Buffs and debuffs", label = "Icons per row",
+  tip = "How many icons in a row before the next row starts under it.", frames = AURA_FRAMES, fmt = function(v) return tostring(v) end})
+opt({mod = "auras", key = "grow", kind = "choice", default = "left", card = "Buffs and debuffs", label = "Grow",
+  tip = "Which way a row fills: leftward from the frame's right edge (beside the minimap), or rightward from its left edge.",
+  choices = {{"left", "Leftward"}, {"right", "Rightward"}}, frames = AURA_FRAMES})
+opt({mod = "auras", key = "timers", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Time left",
+  tip = "The time left under each icon: 2 h, 60 m, 45 s. Under a minute it turns bright.", frames = AURA_FRAMES})
+opt({mod = "auras", key = "weapons", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Weapon buffs",
+  tip = "Oils, poisons, sharpening stones and imbues on your weapons, first among your buffs."})
+opt({mod = "auras", key = "show", kind = "choice", default = "always", card = "Buffs and debuffs", label = "Show", choices = SHOW, more = true,
+  tip = "When your buffs and debuffs show."})
+
 -- ---------------------------------------------------------------- Bags (1.7, our own window from 1.12)
 opt({mod = "bags", key = "enabled", kind = "toggle", default = true, card = "Bags", label = "Bags", reload = true,
   tip = "Beautiful UI's own bag window in place of the game's. The item buttons are the game's own: clicking, using, moving and selling items work as before."})
@@ -461,15 +481,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -190, -200}, target = {"CENTER", "CENTER", 190, -200}, tot = {"CENTER", "CENTER", 370, -200},
     focus = {"CENTER", "CENTER", 190, -120}, pet = {"CENTER", "CENTER", -230, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, raidtools = {"TOP", "TOP", 0, -60}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, buffs = {"TOPRIGHT", "TOPRIGHT", -178, -14}, debuffs = {"TOPRIGHT", "TOPRIGHT", -178, -164}, raidtools = {"TOP", "TOP", 0, -60}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

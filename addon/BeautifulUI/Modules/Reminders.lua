@@ -275,3 +275,336 @@ NS.module("reminders", {name = "Buff reminders", order = 13, other = {"Reminder"
 NS.on("BUI_SET", function(mod, key)
   if mod == "reminders" and R.on then R.update(); if key == "cursor" or key == "gcd" then R.ringSync(); R.gcd() end end
 end)
+
+-- ================================================================ (1.58) buffs and debuffs
+-- Your buffs and debuffs in place of the game's icons by the minimap: two frames of their own (Buffs, with your
+-- weapon oils and poisons first, and Debuffs), each moved and sized in move-frames mode, in the Soft Slate look with
+-- the time left under each icon. They're the game's own secure aura header (SecureAuraHeaderTemplate), so the game
+-- picks the auras and right-clicking a buff cancels it, in combat too; we only dress the icons and write their time.
+-- A client without the header gets plain icons we lay out ourselves (no right-click). Hidden values: the picture goes
+-- straight to the texture; a hidden timer is handed to the game's own cooldown numbers when it offers a duration
+-- object, else left out.
+local A = {on = false, frames = {}, secure = false, hidden = {}, dirty = false}
+NS.auras = A
+A.GAP = 4
+A.TEXT = 12 -- room for the time under an icon
+A.MAX = {buffs = 32, debuffs = 16}
+A.FILTER = {buffs = "HELPFUL", debuffs = "HARMFUL"}
+A.NAME = {buffs = "Buffs", debuffs = "Debuffs"}
+A.HARM = {0.8, 0.15, 0.15}
+A.GAME = {"BuffFrame", "DebuffFrame", "TemporaryEnchantFrame"}
+
+-- icon size, icons per row, the step from one icon to the next, the height of a row (icon and its time)
+function A.dims()
+  local size = tonumber(NS.get("auras", "size")) or 32
+  local per = tonumber(NS.get("auras", "perRow")) or 12
+  local rowH = size + (NS.get("auras", "timers") and A.TEXT or 0) + A.GAP
+  return size, per, size + A.GAP, rowH
+end
+function A.rows(kind) local _, per = A.dims(); return math.ceil(A.MAX[kind] / per) end
+-- "2 h", "60 m", "45 s": the time left, the way the game writes it
+function A.fmt(s)
+  if type(s) ~= "number" or s <= 0 then return "" end
+  if s >= 3600 then return string.format(L["%d h"], math.ceil(s / 3600)) end
+  if s >= 60 then return string.format(L["%d m"], math.ceil(s / 60)) end
+  return string.format(L["%d s"], math.floor(s + 0.5))
+end
+
+-- ---------------------------------------------------------------- one icon
+function A.dress(b, kind)
+  local K = NS.kit
+  b.aKind, b.aIndex, b.aFilter, b.aSlot, b.aExp, b.aAid = kind, false, false, false, false, false
+  K.dress(b, K.C.card, 0.92, K.C.edge, 4)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+  b.cd:SetPoint("TOPLEFT", 2, -2); b.cd:SetPoint("BOTTOMRIGHT", -2, 2)
+  if b.cd.SetDrawSwipe then b.cd:SetDrawSwipe(false) end
+  if b.cd.SetDrawEdge then b.cd:SetDrawEdge(false) end
+  if b.cd.SetDrawBling then b.cd:SetDrawBling(false) end
+  b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel((b:GetFrameLevel() or 1) + 3)
+  b.count = NS.unitText(b.over, 11, true)
+  b.count:SetPoint("BOTTOMRIGHT", 1, 1)
+  b.time = NS.unitText(b.over, 10)
+  b.time:SetPoint("TOP", b, "BOTTOM", 0, -2)
+  b.time:SetJustifyH("CENTER")
+  pcall(b.SetScript, b, "OnEnter", A.enter)
+  pcall(b.SetScript, b, "OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  return b
+end
+function A.enter(b)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
+  if b.aSlot then pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", b.aSlot)
+  elseif b.aIndex then pcall(GameTooltip.SetUnitAura, GameTooltip, "player", b.aIndex, b.aFilter) end
+  GameTooltip:Show()
+end
+local function plain(v) return v ~= nil and not NS.issecret(v) end
+function A.tint(b, c) if b.edge and b.edge.SetVertexColor then b.edge:SetVertexColor(c[1], c[2], c[3], 1) end end
+-- a weapon slot's temporary enchant: on, seconds left, charges (main hand 16, off hand 17)
+function A.weapon(slot)
+  local hm, em, cm, _, ho, eo, co = NS.V(rawget(_G, "GetWeaponEnchantInfo"))
+  if slot == 16 then return hm and true or false, em, cm end
+  return ho and true or false, eo, co
+end
+-- what an icon shows: its aura's picture, stacks, kind and time (or the weapon's)
+function A.fill(b)
+  local C = NS.kit.C
+  b.aExp, b.aAid = false, false
+  local secretTime = false
+  if b.aSlot then
+    local on, ms, charges = A.weapon(b.aSlot)
+    if not on then return false end
+    pcall(b.icon.SetTexture, b.icon, NS.V(rawget(_G, "GetInventoryItemTexture"), "player", b.aSlot))
+    A.tint(b, C.line)
+    b.count:SetText(type(charges) == "number" and charges > 1 and tostring(charges) or "")
+    if type(ms) == "number" and ms > 0 then b.aExp = GetTime() + ms / 1000 end
+  else
+    local a = b.aIndex and NS.uf.readAura("player", b.aIndex, b.aFilter)
+    if not a then return false end
+    pcall(b.icon.SetTexture, b.icon, a.icon)
+    b.aAid = a.aid or false
+    local c = C.edge
+    if b.aKind == "debuffs" then
+      c = A.HARM
+      if plain(a.kind) and NS.uf.DEBUFF_COLOUR[a.kind] then c = NS.uf.DEBUFF_COLOUR[a.kind] end
+    end
+    A.tint(b, c)
+    if plain(a.count) then
+      b.count:SetText(type(a.count) == "number" and a.count > 1 and tostring(a.count) or "")
+    else
+      -- hidden stacks: the game's own text for them, where it has the call
+      local show = NS.api("UnitAuras", "GetAuraApplicationDisplayCount")
+      local t = show and a.aid and NS.raw(show, "player", a.aid, 2, 99)
+      if not pcall(b.count.SetText, b.count, t) then b.count:SetText("") end
+    end
+    if plain(a.duration) and plain(a.expires) then
+      if type(a.duration) == "number" and a.duration > 0 and type(a.expires) == "number" then b.aExp = a.expires end
+    else secretTime = true end
+  end
+  -- a hidden timer: the game's cooldown numbers from its duration object (no swipe), else nothing
+  local cdOn = false
+  if secretTime and b.aAid and NS.get("auras", "timers") then
+    local dur = NS.api("UnitAuras", "GetAuraDuration")
+    local obj = dur and NS.raw(dur, "player", b.aAid)
+    if obj ~= nil and b.cd.SetCooldownFromDurationObject then
+      if b.cd.SetHideCountdownNumbers then b.cd:SetHideCountdownNumbers(false) end
+      cdOn = pcall(b.cd.SetCooldownFromDurationObject, b.cd, obj)
+    end
+  end
+  if not cdOn and b.cd.Clear then b.cd:Clear() end
+  A.clock(b)
+  return true
+end
+-- the time under one icon (every half second while it shows)
+function A.clock(b)
+  if not NS.get("auras", "timers") or not b.aExp then b.time:SetText(""); return end
+  local left = b.aExp - GetTime()
+  local C = NS.kit.C
+  local c = left < 60 and C.text or C.mute
+  b.time:SetTextColor(c[1], c[2], c[3], 1)
+  b.time:SetText(A.fmt(left))
+end
+
+-- ---------------------------------------------------------------- the two frames
+-- the game's secure header when this client has it; nil if not
+function A.makeSecure(kind)
+  if not rawget(_G, "SecureAuraHeader_Update") then return nil end
+  local ok, h = pcall(CreateFrame, "Frame", "BeautifulUI_" .. A.NAME[kind], UIParent, "SecureAuraHeaderTemplate")
+  if not ok or type(h) ~= "table" then return nil end
+  h:Hide()
+  h:SetAttribute("unit", "player")
+  h:SetAttribute("filter", A.FILTER[kind])
+  h:SetAttribute("template", "SecureActionButtonTemplate")
+  h:SetAttribute("sortMethod", "INDEX")
+  h:SetAttribute("sortDirection", "+")
+  -- a child the game makes past ours (more auras than we made) can still be right-clicked off
+  if kind == "buffs" then h:SetAttribute("initialConfigFunction", [[self:SetAttribute("type2", "cancelaura")]]) end
+  h.kids = {}
+  local function kid(attr, name)
+    local b = CreateFrame("Button", name, h, "SecureActionButtonTemplate")
+    if kind == "buffs" then b:SetAttribute("type2", "cancelaura") end
+    if b.RegisterForClicks then b:RegisterForClicks("RightButtonUp") end
+    A.dress(b, kind)
+    if b.HookScript then
+      b:HookScript("OnAttributeChanged", function(self, k, v)
+        if k == "index" then self.aIndex = v or false
+        elseif k == "filter" then self.aFilter = v or false
+        elseif k == "target-slot" then self.aSlot = v or false
+        else return end
+        A.dirty = true
+      end)
+    end
+    h:SetAttribute(attr, b)
+    table.insert(h.kids, b)
+    return b
+  end
+  for i = 1, A.MAX[kind] do kid("child" .. i, "BeautifulUI_" .. A.NAME[kind] .. i) end
+  if kind == "buffs" then
+    h:SetAttribute("includeWeapons", NS.get("auras", "weapons") and 1 or 0)
+    h:SetAttribute("weaponTemplate", "SecureActionButtonTemplate")
+    for w = 1, 2 do kid("tempEnchant" .. w, "BeautifulUI_TempEnchant" .. w) end
+  end
+  -- a child the game made itself gets dressed when it's first given an aura
+  if h.HookScript then
+    h:HookScript("OnAttributeChanged", function(self, k, v)
+      if type(k) == "string" and (k:find("^child") or k:find("^tempEnchant")) and type(v) == "table" and not rawget(v, "aKind") then
+        A.dress(v, kind); table.insert(self.kids, v); A.dirty = true
+      end
+    end)
+  end
+  return h
+end
+-- plain icons, laid out by us
+function A.makePlain(kind)
+  local h = CreateFrame("Frame", "BeautifulUI_" .. A.NAME[kind], UIParent)
+  h.kids, h.secure = {}, false
+  for i = 1, A.MAX[kind] + (kind == "buffs" and 2 or 0) do
+    local b = CreateFrame("Button", nil, h)
+    A.dress(b, kind)
+    b:Hide()
+    h.kids[i] = b
+  end
+  return h
+end
+-- size, rows and direction: the header's attributes (or our own grid), and each icon's size
+function A.layout(kind)
+  local h = A.frames[kind]
+  if not h then return end
+  local size, per, step, rowH = A.dims()
+  local left = NS.get("auras", "grow") ~= "right"
+  local rows = A.rows(kind)
+  local w, hh = per * step - A.GAP, rows * rowH - A.GAP
+  h.point, h.xOff, h.per, h.rowH, h.rows = left and "TOPRIGHT" or "TOPLEFT", left and -step or step, per, rowH, rows
+  NS.LK.safe("auras " .. kind, function()
+    h:SetSize(w, hh)
+    for _, b in ipairs(h.kids) do b:SetSize(size, size) end
+    if h.secure then
+      h:SetAttribute("point", h.point)
+      h:SetAttribute("xOffset", h.xOff)
+      h:SetAttribute("yOffset", 0)
+      h:SetAttribute("wrapAfter", per)
+      h:SetAttribute("wrapXOffset", 0)
+      h:SetAttribute("wrapYOffset", -rowH)
+      h:SetAttribute("maxWraps", rows)
+      h:SetAttribute("minWidth", w)
+      h:SetAttribute("minHeight", hh)
+      if kind == "buffs" then h:SetAttribute("includeWeapons", NS.get("auras", "weapons") and 1 or 0) end
+    end
+    if NS.mover then NS.mover.place(kind); if NS.mover.on then NS.mover.syncBoxes() end end
+  end)
+  A.dirty = true
+end
+-- plain mode: what's on you, in the game's order (weapon buffs first), into the grid
+function A.list(kind)
+  local out = {}
+  if kind == "buffs" and NS.get("auras", "weapons") then
+    for _, slot in ipairs({16, 17}) do if A.weapon(slot) then table.insert(out, {slot = slot}) end end
+  end
+  for i = 1, 40 do
+    if not NS.uf.readAura("player", i, A.FILTER[kind]) then break end
+    table.insert(out, {index = i})
+  end
+  return out
+end
+function A.plainUpdate(kind)
+  local h = A.frames[kind]
+  local n = 0
+  local most = (h.per or 12) * (h.rows or 1)
+  for _, it in ipairs(A.list(kind)) do
+    local b = h.kids[n + 1]
+    if not b or n >= most then break end
+    b.aIndex, b.aFilter, b.aSlot = it.index or false, A.FILTER[kind], it.slot or false
+    if A.fill(b) then
+      local tick, cycle = n % h.per, math.floor(n / h.per)
+      b:ClearAllPoints()
+      b:SetPoint(h.point, h, h.point, tick * h.xOff, -cycle * h.rowH)
+      b:Show()
+      n = n + 1
+    end
+  end
+  for i = n + 1, #h.kids do h.kids[i]:Hide() end
+  h.count = n
+end
+-- every icon showing now
+function A.shownOf(kind)
+  local out = {}
+  local h = A.frames[kind]
+  for _, b in ipairs(h and h.kids or {}) do if b:IsShown() then table.insert(out, b) end end
+  return out
+end
+function A.update()
+  if not A.on then return end
+  A.dirty = false
+  for kind, h in pairs(A.frames) do
+    if h.secure then
+      local n = 0
+      for _, b in ipairs(h.kids) do if b:IsShown() and A.fill(b) then n = n + 1 end end
+      h.count = n
+    else A.plainUpdate(kind) end
+  end
+end
+function A.tick()
+  A.ticks = (A.ticks or 0) + 1
+  -- plain mode has no event for a weapon buff running out: a fresh look every couple of seconds
+  if A.dirty or (not (A.frames.buffs and A.frames.buffs.secure) and A.ticks % 4 == 0) then A.update(); return end
+  for _, h in pairs(A.frames) do for _, b in ipairs(h.kids) do if b.aExp and b:IsShown() then A.clock(b) end end end
+end
+
+-- ---------------------------------------------------------------- move-frames mode: samples when there are none
+A.SAMPLES = {buffs = {{135987, "52 m"}, {135932, ""}, {136078, "28 m"}, {135964, "9 m"}, {132333, "45 s"}},
+  debuffs = {{136071, "12 s", {0.2, 0.6, 1}}, {136118, "4 s", {0, 0.6, 0}}}}
+function A.preview(p, e, w, hgt)
+  local K = NS.kit
+  local h = A.frames[e.id]
+  local size = A.dims()
+  for i, s in ipairs(A.SAMPLES[e.id] or {}) do
+    local b = CreateFrame("Frame", nil, p)
+    b:SetSize(size, size)
+    K.dress(b, K.C.card, 0.92, s[3] or (e.id == "debuffs" and A.HARM) or K.C.edge, 4)
+    local t = b:CreateTexture(nil, "ARTWORK")
+    t:SetPoint("TOPLEFT", 2, -2); t:SetPoint("BOTTOMRIGHT", -2, 2)
+    t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    t:SetTexture(s[1])
+    if NS.get("auras", "timers") and s[2] ~= "" then
+      local tx = NS.unitText(b, 10); tx:SetPoint("TOP", b, "BOTTOM", 0, -2); tx:SetText(s[2])
+    end
+    local pt = h and h.point or "TOPRIGHT"
+    b:SetPoint(pt, p, pt, (i - 1) * (h and h.xOff or -(size + A.GAP)), 0)
+  end
+end
+
+NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFrame", "AuraFrame"},
+  enable = function()
+    A.on = true
+    if NS.mover and NS.mover.PV then NS.mover.PV.auras = A.preview end
+    if NS.mover and NS.mover.PAGE then NS.mover.PAGE.auras = "reminders" end
+    for _, kind in ipairs({"buffs", "debuffs"}) do
+      local h = A.makeSecure(kind)
+      if h then h.secure = true; A.secure = true else h = A.makePlain(kind); h.secure = false end
+      A.frames[kind] = h
+      A.layout(kind)
+      NS.scaleFrame(h)
+      NS.mover.add(h, kind, L[A.NAME[kind]], "auras", {preview = "auras", real = function() return A.shownOf(kind) end})
+      NS.fader.add(h, function() return NS.get("auras", "show") end, nil, "auras")
+      h:Show()
+    end
+    for _, name in ipairs(A.GAME) do if NS.hideGame(name) then table.insert(A.hidden, name) end end
+    NS.on("UNIT_AURA", function(u) if u == "player" then A.dirty = true end end)
+    for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED"}) do
+      NS.on(ev, function() A.dirty = true end)
+    end
+    NS.on("BUI_MOVER", function() A.dirty = true end)
+    NS.LK.tick("bui-auras", 0.5, A.tick)
+    A.update()
+  end,
+  disable = function() NS.LK.untick("bui-auras") end,
+})
+NS.on("BUI_SET", function(mod, key)
+  if mod ~= "auras" or not A.on then return end
+  if key == "size" or key == "perRow" or key == "grow" or key == "timers" or key == "weapons" then
+    for kind in pairs(A.frames) do A.layout(kind) end
+  end
+  A.update()
+end)
