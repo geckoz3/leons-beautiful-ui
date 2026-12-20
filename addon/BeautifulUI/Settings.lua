@@ -239,17 +239,17 @@ opt({mod = "tooltips", key = "health", kind = "toggle", default = true, card = "
 opt({mod = "tooltips", key = "target", kind = "toggle", default = true, card = "Tooltips", label = "Target line",
   tip = "A line saying who the player or creature is targeting."})
 opt({mod = "chat", key = "enabled", kind = "toggle", default = true, card = "Chat", label = "Chat", reload = true,
-  tip = "The game's chat windows in Beautiful UI's look: a card behind each window and its typing box, flat tabs. Docking, tabs and channels stay the game's."})
+  tip = "The game's chat windows in Beautiful UI's look: one card holds a window's tabs, lines and typing box, with a slim scroll bar and a grip to resize. Docking, tabs and channels stay the game's."})
 opt({mod = "chat", key = "size", kind = "choice", default = "M", card = "Chat", label = "Text size",
   tip = "Small, medium or large chat text, in your look's font.", choices = SIZES})
 opt({mod = "chat", key = "links", kind = "toggle", default = true, card = "Chat", label = "Web links",
   tip = "Web addresses in chat become links: click one to copy it."})
 opt({mod = "chat", key = "copy", kind = "toggle", default = true, card = "Chat", label = "Copy button",
   tip = "A small button at each window's top right puts its recent lines in a box to copy from."})
-opt({mod = "chat", key = "short", kind = "toggle", default = true, card = "Chat", label = "Short channel names",
-  tip = "Channel names in a letter or two: [T] for Trade, [G] for General, [LFG] for Looking for group."})
+opt({mod = "chat", key = "history", kind = "toggle", default = true, card = "Chat", label = "Keep chat after reload",
+  tip = "Each window's last 200 lines of player chat come back after Reload UI or logging in again, for a day. Lines the game hides from addons, like chat in a boss fight, aren't kept."})
 opt({mod = "chat", key = "buttons", kind = "toggle", default = false, card = "Chat", label = "Side buttons",
-  tip = "The game's buttons beside the chat: the chat menu, channels, voice and the scroll buttons. Off keeps the chat clean."})
+  tip = "The game's buttons beside the chat: the chat menu, channels, voice and speech. Off keeps the chat clean."})
 opt({mod = "chat", key = "tabs", kind = "toggle", default = true, card = "Chat", label = "Tabs always shown",
   tip = "The tabs stay readable instead of fading out when the mouse leaves the chat."})
 opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",

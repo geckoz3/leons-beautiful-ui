@@ -1,199 +1,455 @@
--- Leon's Beautiful UI: chat (1.4), slim. The game's chat windows in the Soft Slate look: a card behind each window and
--- its typing box, flat tabs, the look's font at three sizes; web links in chat you can click to copy, and a copy button
--- that puts a window's recent lines in a box to copy from. The windows themselves stay the game's (docking, tabs,
--- channels, its own settings); their art is faded out (NS.hideBit) and comes back when the part is off.
--- Hidden values: a line the game hides from addons is left out of the copy box and never gets links.
+-- Leon's Beautiful UI: chat (1.4, rebuilt in 1.44). The game's chat windows in the Soft Slate look: one card per window
+-- holds its tabs, its lines and its typing box. The tabs are ours, drawn over the game's (which stay, invisible, to
+-- take the clicks, drags and right-click menus); a slim scroll bar inside the card; a grip at the corner to resize;
+-- the chat kept across Reload UI; web links you can click to copy, and a copy button.
+-- Taint rules (1.44, the reason channels, tabs and whisper windows broke): never hook the game's FCF_* chat functions,
+-- never write fields onto the game's chat frames, tabs or boxes, never reparent their buttons, never rewrite a
+-- channel's name in a message (the game matches it to the window's channels and drops the line). Our state lives in
+-- our own tables; the game's parts are hidden by alpha and mouse only; changes are watched from our own short ticker.
+-- Hidden values: a line the game hides from addons is never stored, copied or given links.
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
-local CH = {on = false, cards = {}, frames = {}, tabs = {}, edits = {}}
+local CH = {on = false, cards = {}, frames = {}, edits = {}, ghosts = {}, index = {}, pending = {}, muted = {}, blanked = {},
+  open = {}, based = {}}
 NS.chat = CH
 CH.SIZE = {S = 12, M = 13, L = 15}
--- the art on a chat window, its tab and its typing box (named ChatFrame1Background and so on, or fields)
+-- the art on a chat window and its typing box (named ChatFrame1Background and so on, or fields)
 CH.WINDOW_ART = {"Background", "TopLeftTexture", "TopRightTexture", "BottomLeftTexture", "BottomRightTexture",
   "LeftTexture", "RightTexture", "TopTexture", "BottomTexture"}
-CH.TAB_ART = {"Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight", "HighlightLeft", "HighlightMiddle",
-  "HighlightRight", "SelectedLeft", "SelectedMiddle", "SelectedRight"}
 CH.EDIT_ART = {"Left", "Mid", "Right", "FocusLeft", "FocusMid", "FocusRight"}
+-- player chat: links in it become clickable, and it's what Keep chat after reload keeps
 CH.EVENTS = {"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_PARTY",
-  "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
-  "CHAT_MSG_CHANNEL", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_INSTANCE_CHAT",
-  "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_EMOTE"}
+  "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING", "CHAT_MSG_GUILD",
+  "CHAT_MSG_OFFICER", "CHAT_MSG_CHANNEL", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM", "CHAT_MSG_INSTANCE_CHAT",
+  "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE"}
 CH.TOP = 30 -- the tab strip at the card's top
--- (1.25) the game's buttons beside the chat (menu, channels, voice, the scroll buttons): hidden unless Side buttons is on
+-- the game's buttons beside the chat (menu, channels, voice, speech): hidden unless Side buttons is on
 CH.SIDE = {"ChatFrameMenuButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton",
-  "QuickJoinToastButton", "FriendsMicroButton", "ChatFrame1ButtonFrame"}
--- (1.25) channel names, short: "[2. Trade - English 54]" becomes "[T]"
-CH.SHORT = {{"^General", "G"}, {"^Trade", "T"}, {"^LocalDefense", "LD"}, {"^LookingForGroup", "LFG"}, {"^WorldDefense", "WD"},
-  {"^Services", "S"}, {"^GuildRecruitment", "GR"}, {"^World", "W"}, {"^Newcomer", "N"}}
+  "TextToSpeechButton", "QuickJoinToastButton", "FriendsMicroButton"}
 CH.LINK = "addon:BeautifulUI:url:"
 CH.MAX_LINES = 300
+CH.KEEP_MAX = 200          -- lines kept per window across Reload UI
+CH.KEEP_FOR = 24 * 3600    -- and for a day
+CH.MIN_W, CH.MIN_H, CH.MAX_W, CH.MAX_H = 260, 100, 1400, 900
+CH.TAB_OFF = {0.72, 0.76, 0.80}
 
--- ---------------------------------------------------------------- the look
-local function art(obj, base, key, list)
-  for _, k in ipairs(list) do
-    local t = (type(obj) == "table" and rawget(obj, k)) or rawget(_G, base .. k)
-    if t then NS.hideBit(t, key .. k) end
+-- ---------------------------------------------------------------- hiding the game's parts (alpha and mouse only)
+-- a texture the game fades in and out itself (the window's art, on mouse-over) is emptied, not just faded
+function CH.blank(tex, key)
+  if type(tex) ~= "table" or CH.blanked[key] or not tex.SetTexture then return end
+  if tex.GetObjectType and tex:GetObjectType() ~= "Texture" then return end
+  CH.blanked[key] = {tex = tex, file = tex.GetTexture and tex:GetTexture() or nil, atlas = tex.GetAtlas and tex:GetAtlas() or nil}
+  NS.hideBit(tex, key)
+  tex:SetTexture(nil)
+end
+function CH.blankAll(obj, key)
+  if type(obj) ~= "table" or not obj.GetRegions then return end
+  for n, r in ipairs({obj:GetRegions()}) do CH.blank(r, key .. ":" .. n) end
+end
+-- a frame of the game's: invisible and letting clicks through
+function CH.mute(f, key)
+  if type(f) ~= "table" or CH.muted[key] then return end
+  CH.muted[key] = f
+  NS.hideBit(f, key)
+  if f.EnableMouse then pcall(f.EnableMouse, f, false) end
+end
+function CH.unmute(prefix)
+  for k, f in pairs(CH.muted) do
+    if k:sub(1, #prefix) == prefix then
+      CH.muted[k] = nil
+      if f.EnableMouse then pcall(f.EnableMouse, f, true) end
+    end
+  end
+  NS.showBits(prefix)
+end
+function CH.unblank()
+  for k, b in pairs(CH.blanked) do
+    if b.atlas and b.tex.SetAtlas then b.tex:SetAtlas(b.atlas) elseif b.file then b.tex:SetTexture(b.file) end
+    CH.blanked[k] = nil
   end
 end
--- a card behind f (a child one level under it, so the game's text stays on top)
-function CH.cardBehind(f, pad, a)
-  local K = NS.kit
-  local c = CreateFrame("Frame", nil, f)
-  c:SetPoint("TOPLEFT", f, "TOPLEFT", -pad, pad)
-  c:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", pad, -pad)
-  K.dress(c, K.C.card, a, K.C.edge, 8)
-  NS.skin.lift(c, 8, true)
-  c:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
-  return c
+-- the window's art, its scroll bar and jump-to-bottom button (ours replace them); the side column by Side buttons
+function CH.hideParts(i)
+  local name, cf = "ChatFrame" .. i, CH.frames[i]
+  for _, k in ipairs(CH.WINDOW_ART) do CH.blank(rawget(cf, k) or rawget(_G, name .. k), "chat:" .. name .. k) end
+  CH.blankAll(cf, "chat:" .. name .. ":r")
+  local bg = rawget(cf, "Background")
+  if type(bg) == "table" and bg.GetRegions then CH.blankAll(bg, "chat:" .. name .. ":bg") end
+  local bar = rawget(cf, "ScrollBar")
+  if type(bar) == "table" then
+    if bar.EnableMouse then pcall(bar.EnableMouse, bar, false) end
+    for n, k in ipairs(bar.GetChildren and {bar:GetChildren()} or {}) do CH.mute(k, "chat:bar:" .. name .. n) end
+    for _, k in ipairs({"Track", "Back", "Forward"}) do CH.mute(rawget(bar, k), "chat:bar:" .. name .. k) end
+  end
+  local down = rawget(cf, "ScrollToBottomButton")
+  if type(down) == "table" then
+    CH.blankAll(down, "chat:" .. name .. ":down")
+    if down.EnableMouse then pcall(down.EnableMouse, down, false) end
+  end
+  local eb = CH.edits[i]
+  if eb then
+    for _, k in ipairs(CH.EDIT_ART) do CH.blank(rawget(eb, k) or rawget(_G, name .. "EditBox" .. k), "chat:" .. name .. "EditBox" .. k) end
+    CH.blankAll(eb, "chat:" .. name .. ":eb")
+  end
+  local bf = rawget(cf, "buttonFrame") or rawget(_G, name .. "ButtonFrame")
+  if type(bf) == "table" then CH.blankAll(bf, "chat:" .. name .. ":bf") end
+end
+function CH.side()
+  local show = NS.get("chat", "buttons")
+  if show then CH.unmute("chat:side:"); return end
+  for _, n in ipairs(CH.SIDE) do CH.mute(rawget(_G, n), "chat:side:" .. n) end
+  for i, cf in pairs(CH.frames) do
+    local bf = rawget(cf, "buttonFrame") or rawget(_G, "ChatFrame" .. i .. "ButtonFrame")
+    if type(bf) == "table" and bf.GetChildren then
+      for n, k in ipairs({bf:GetChildren()}) do CH.mute(k, "chat:side:" .. i .. ":" .. n) end
+    end
+  end
+end
+
+-- ---------------------------------------------------------------- the card
+function CH.docked(i)
+  if i == 1 then return true end
+  local cf = CH.frames[i]
+  return cf and rawget(cf, "isDocked") and true or false
+end
+-- the window a card follows: a docked window's card covers the whole dock (ChatFrame1's place)
+function CH.base(i) return CH.docked(i) and CH.frames[1] or CH.frames[i] end
+function CH.selected()
+  local dock, get = rawget(_G, "GENERAL_CHAT_DOCK"), rawget(_G, "FCFDock_GetSelectedWindow")
+  if dock and get then local ok, w = pcall(get, dock); if ok and type(w) == "table" then return w end end
+  local gdm = rawget(_G, "GeneralDockManager")
+  local w = gdm and rawget(gdm, "selected")
+  return type(w) == "table" and w or CH.frames[1]
 end
 function CH.dress(i)
   local name = "ChatFrame" .. i
   local cf = rawget(_G, name)
   if type(cf) ~= "table" or CH.frames[i] then return end
-  CH.frames[i] = cf
-  art(cf, name, "chat:" .. name, CH.WINDOW_ART)
-  local card = CH.cardBehind(cf, 6, 0.82)
+  CH.frames[i], CH.index[cf] = cf, i
+  CH.edits[i] = rawget(_G, name .. "EditBox")
+  local K = NS.kit
+  -- a child one level under the window, so the game's text stays on top
+  local card = CreateFrame("Frame", nil, cf)
+  K.dress(card, K.C.card, 0.82, K.C.edge, 8)
+  NS.skin.lift(card, 8, true)
+  card:SetFrameLevel(math.max(0, (cf:GetFrameLevel() or 1) - 1))
   CH.cards[i] = card
-  -- (1.25) one card for the tabs, the lines and the typing box: the tabs on a strip at its top, a line under them
-  card:ClearAllPoints()
-  card:SetPoint("TOPLEFT", cf, "TOPLEFT", -6, CH.TOP)
-  card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 6, -6)
-  NS.skin.header(card, CH.TOP - 4, NS.kit.C.line, 8)
+  NS.skin.header(card, CH.TOP - 4, K.C.line, 8)
   card.rule = card:CreateTexture(nil, "BORDER", nil, 3)
   card.rule:SetPoint("TOPLEFT", 6, -(CH.TOP - 2)); card.rule:SetPoint("TOPRIGHT", -6, -(CH.TOP - 2)); card.rule:SetHeight(1)
-  local e = NS.kit.C.edge
+  local e = K.C.edge
   card.rule:SetColorTexture(e[1], e[2], e[3], 1)
-  local tab = rawget(_G, name .. "Tab")
-  if tab then
-    art(tab, name .. "Tab", "chat:" .. name .. "Tab", CH.TAB_ART)
-    CH.tabs[i] = tab
-    local tx = CH.tabText(tab, i)
-    -- the font at the game's tab size, so names fit the tab the game sized for them (bold cut them: "Gene...")
-    if tx and tx.SetFont then tx:SetFont(NS.kit.BOLD, 10, ""); if tx.SetShadowOffset then tx:SetShadowOffset(1, -1); tx:SetShadowColor(0, 0, 0, 1) end end
-    local resize = rawget(_G, "PanelTemplates_TabResize")
-    if resize then pcall(resize, tab, 8) end
-    -- the chosen tab underlined in the theme's colour
-    tab.buiLine = tab:CreateTexture(nil, "OVERLAY")
-    tab.buiLine:SetPoint("BOTTOMLEFT", 6, 2); tab.buiLine:SetPoint("BOTTOMRIGHT", -6, 2); tab.buiLine:SetHeight(2)
-    local c = NS.kit.C.line
-    tab.buiLine:SetColorTexture(c[1], c[2], c[3], 1)
-    tab.buiLine:Hide()
-    -- (1.28) the game fades tabs out frame by frame (UIFrameFade); with Tabs always shown, each fade step is undone
-    if tab.SetAlpha and not rawget(tab, "buiAlphaHook") then
-      rawset(tab, "buiAlphaHook", true)
-      hooksecurefunc(tab, "SetAlpha", function(self, a)
-        if CH.on and NS.get("chat", "tabs") and not CH.settingAlpha and type(a) == "number" and a < 1 and self:IsShown() then
-          CH.settingAlpha = true; self:SetAlpha(1); CH.settingAlpha = false
-        end
-      end)
-      -- (1.36.2) and the same for the words, which some clients fade apart from the tab
-      if tx and tx.SetAlpha then
-        hooksecurefunc(tx, "SetAlpha", function(self, a)
-          if CH.on and NS.get("chat", "tabs") and not CH.settingAlpha and type(a) == "number" and a < 1 then
-            CH.settingAlpha = true; self:SetAlpha(1); CH.settingAlpha = false
-          end
-        end)
-      end
-    end
-  end
-  local eb = rawget(_G, name .. "EditBox")
-  if eb then
-    art(eb, name .. "EditBox", "chat:" .. name .. "EditBox", CH.EDIT_ART)
-    CH.edits[i] = eb
-    eb.buiCard = card
-    -- the typing box: inside the card, under the lines, the card growing down to hold it while it's open
-    eb.buiRule = card:CreateTexture(nil, "BORDER", nil, 3)
-    eb.buiRule:SetHeight(1); eb.buiRule:SetColorTexture(e[1], e[2], e[3], 1); eb.buiRule:Hide()
-    CH.placeEdit(i)
-    if eb.HookScript then
-      eb:HookScript("OnShow", function() CH.fitCard(i) end)
-      eb:HookScript("OnHide", function() CH.fitCard(i) end)
-    end
-    CH.fitCard(i)
-  end
+  card.ebRule = card:CreateTexture(nil, "BORDER", nil, 3)
+  card.ebRule:SetHeight(1); card.ebRule:SetColorTexture(e[1], e[2], e[3], 1); card.ebRule:Hide()
+  CH.hideParts(i)
   CH.copyButton(cf, card)
+  CH.scrollBar(i, card)
+  CH.grip(i, card)
+  CH.place(i)
   CH.font(cf)
   if cf.SetFading then cf:SetFading(NS.get("chat", "fade") and true or false) end
+  -- the lines kept across Reload UI are read as the game adds them (a post-hook: the game's own call stays as it is)
+  if cf.AddMessage then hooksecurefunc(cf, "AddMessage", function(self, text, r, g, b) CH.capture(i, text, r, g, b) end) end
+end
+-- the card from the window's top (with the tab strip above it) to its bottom, or the typing box's while it shows;
+-- the typing box sits inside the card, under the lines
+function CH.place(i)
+  local cf, card, eb = CH.frames[i], CH.cards[i], CH.edits[i]
+  if not (cf and card) then return end
+  local base = CH.base(i)
+  local open = eb and eb.IsShown and eb:IsShown() and true or false
+  CH.based[i], CH.open[i] = base, open
+  card:ClearAllPoints()
+  card:SetPoint("TOPLEFT", base, "TOPLEFT", -6, CH.TOP)
+  if open then card:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 2, -4) else card:SetPoint("BOTTOMRIGHT", base, "BOTTOMRIGHT", 6, -6) end
+  card.ebRule:ClearAllPoints()
+  card.ebRule:SetPoint("TOPLEFT", base, "BOTTOMLEFT", 0, -4); card.ebRule:SetPoint("TOPRIGHT", base, "BOTTOMRIGHT", 0, -4)
+  card.ebRule:SetShown(open)
+  CH.placeEdit(i)
+end
+-- the typing box under its window, as wide as the card (put back when the game lays the chat out again)
+function CH.editAt(i)
+  local eb = CH.edits[i]
+  if not (eb and eb.GetPoint) then return true end
+  local p, rel, _, x, y = eb:GetPoint(1)
+  return p == "TOPLEFT" and rel == CH.base(i) and x == -4 and y == -8
 end
 function CH.placeEdit(i)
-  local eb, cf = CH.edits[i], CH.frames[i]
-  if not (eb and cf and eb.SetPoint) then return end
+  local eb, base = CH.edits[i], CH.base(i)
+  if not (eb and base and eb.SetPoint) or CH.editAt(i) then return end
   NS.LK.safe("chat edit " .. i, function()
     eb:ClearAllPoints()
-    eb:SetPoint("TOPLEFT", cf, "BOTTOMLEFT", -4, -8)
-    eb:SetPoint("TOPRIGHT", cf, "BOTTOMRIGHT", 4, -8)
+    eb:SetPoint("TOPLEFT", base, "BOTTOMLEFT", -4, -8)
+    eb:SetPoint("TOPRIGHT", base, "BOTTOMRIGHT", 4, -8)
     if eb.SetHeight then eb:SetHeight(22) end
   end)
-end
-function CH.fitCard(i)
-  local eb, cf, card = CH.edits[i], CH.frames[i], CH.cards[i]
-  if not (cf and card) then return end
-  local open = eb and eb.IsShown and eb:IsShown() and true or false
-  card:ClearAllPoints()
-  card:SetPoint("TOPLEFT", cf, "TOPLEFT", -6, CH.TOP)
-  if open then card:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 2, -4) else card:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", 6, -6) end
-  if eb and eb.buiRule then
-    eb.buiRule:ClearAllPoints()
-    eb.buiRule:SetPoint("TOPLEFT", cf, "BOTTOMLEFT", 0, -4); eb.buiRule:SetPoint("TOPRIGHT", cf, "BOTTOMRIGHT", 0, -4)
-    eb.buiRule:SetShown(open)
-  end
-end
--- the chosen tab: white text and the accent line; the others muted, and always readable (the game fades them)
-function CH.tabLook()
-  local sel = rawget(_G, "SELECTED_CHAT_FRAME") or rawget(_G, "SELECTED_DOCK_FRAME") or CH.frames[1]
-  local K = NS.kit
-  for i, tab in pairs(CH.tabs) do
-    local on = sel == CH.frames[i]
-    local tx = CH.tabText(tab, i)
-    -- (1.27) never under the card (it was, and the names couldn't be read); the others a light grey, not muted
-    local card = CH.cards[i]
-    -- (1.30.2) a level only counts inside one layer: the tabs sat in a lower layer than the chat's card, so raising
-    -- their level did nothing and they stayed under it. They join the card's layer first.
-    if card and tab.SetFrameStrata and card.GetFrameStrata and tab.GetFrameStrata then
-      local cs, ts = card:GetFrameStrata(), tab:GetFrameStrata()
-      if CH.STRATA[cs] and (CH.STRATA[ts] or 0) < CH.STRATA[cs] then tab:SetFrameStrata(cs) end
-    end
-    if card and tab.SetFrameLevel and tab.GetFrameLevel and (tab:GetFrameLevel() or 0) <= (card:GetFrameLevel() or 0) + 1 then
-      tab:SetFrameLevel((card:GetFrameLevel() or 0) + 3)
-    end
-    local c = on and K.C.text or CH.TAB_OFF
-    if tx and tx.SetTextColor then tx:SetTextColor(c[1], c[2], c[3], 1) end
-    -- (1.36.2) the game can fade the tab's words on their own: they stay at full strength too
-    if tx and tx.SetAlpha and NS.get("chat", "tabs") then tx:SetAlpha(1) end
-    if tx and tx.SetShadowOffset then tx:SetShadowOffset(1, -1); tx:SetShadowColor(0, 0, 0, 1) end
-    if tab.buiLine then tab.buiLine:SetShown(on) end
-    if NS.get("chat", "tabs") and tab.SetAlpha and tab.IsShown and tab:IsShown() then tab:SetAlpha(1) end
-  end
-end
-CH.TAB_OFF = {0.86, 0.89, 0.92}
-CH.STRATA = {BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8}
-function CH.tabText(tab, i)
-  local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
-  if not tx and tab.GetFontString then local ok, fs = pcall(tab.GetFontString, tab); if ok and type(fs) == "table" then tx = fs end end
-  return tx
-end
-function CH.side()
-  local show = NS.get("chat", "buttons")
-  for _, n in ipairs(CH.SIDE) do
-    if show then NS.giveBack(n) else NS.hideGame(n) end
-  end
-end
-function CH.shortName(ch)
-  if type(ch) ~= "string" or NS.issecret(ch) then return nil end
-  local num, rest = ch:match("^(%d+)%. (.+)$")
-  local base = rest or ch
-  for _, p in ipairs(CH.SHORT) do
-    if base:find(p[1]) then return p[2] end
-  end
-  if num then return num .. ". " .. base:gsub(" %- .*$", "") end
-  return nil
 end
 function CH.font(cf)
   if not cf.SetFont then return end
   local size = CH.SIZE[NS.get("chat", "size")] or CH.SIZE.M
   cf:SetFont(NS.font(), size, "")
   if cf.SetShadowOffset then cf:SetShadowOffset(1, -1); cf:SetShadowColor(0, 0, 0, 0.8) end
+end
+
+-- ---------------------------------------------------------------- tabs (ours, over the game's)
+-- The game's docked tabs stay where the game puts them and take every click, drag and right-click menu; their strip
+-- is made invisible (GeneralDockManager's alpha, which the game never sets). Ours are drawn on frames anchored to them.
+function CH.strip()
+  if CH.stripFrame then return CH.stripFrame end
+  local gdm = rawget(_G, "GeneralDockManager")
+  if type(gdm) ~= "table" then return nil end
+  local s = CreateFrame("Frame", nil, UIParent)
+  s:SetAllPoints(gdm)
+  if s.EnableMouse then s:EnableMouse(false) end
+  CH.stripFrame, CH.gdm = s, gdm
+  return s
+end
+function CH.ghost(i, tab)
+  local g = CH.ghosts[i]
+  if g then return g end
+  local K = NS.kit
+  g = CreateFrame("Frame", nil, CH.stripFrame)
+  if g.EnableMouse then g:EnableMouse(false) end
+  g:SetPoint("TOPLEFT", tab, "TOPLEFT", 0, 0); g:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
+  g.hover = g:CreateTexture(nil, "BACKGROUND")
+  g.hover:SetPoint("TOPLEFT", 2, -3); g.hover:SetPoint("BOTTOMRIGHT", -2, 3)
+  g.hover:SetColorTexture(1, 1, 1, 0.06); g.hover:Hide()
+  g.text = K.text(g, 11, K.C.text, K.BOLD)
+  g.text:SetPoint("LEFT", 4, 1); g.text:SetPoint("RIGHT", -4, 1); g.text:SetJustifyH("CENTER")
+  if g.text.SetShadowOffset then g.text:SetShadowOffset(1, -1); g.text:SetShadowColor(0, 0, 0, 1) end
+  g.line = g:CreateTexture(nil, "OVERLAY")
+  g.line:SetPoint("BOTTOMLEFT", 8, 3); g.line:SetPoint("BOTTOMRIGHT", -8, 3); g.line:SetHeight(2)
+  local c = K.C.line
+  g.line:SetColorTexture(c[1], c[2], c[3], 1); g.line:Hide()
+  CH.ghosts[i] = g
+  return g
+end
+function CH.tabName(i, tab)
+  local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
+  local s = tx and tx.GetText and tx:GetText()
+  if (s == nil or s == "") and tab.GetText then s = tab:GetText() end
+  return s
+end
+function CH.tabs(over)
+  local s = CH.strip()
+  if not s then return end
+  local gdm = CH.gdm
+  if gdm.GetAlpha and gdm:GetAlpha() ~= 0 then gdm:SetAlpha(0) end
+  local shown = gdm.IsShown and gdm:IsShown() and true or false
+  if s:IsShown() ~= shown then s:SetShown(shown) end
+  -- one layer above the dock's card
+  local card = CH.cards[1]
+  if card and not CH.layered then
+    CH.layered = true
+    s:SetFrameStrata(card:GetFrameStrata() or "LOW")
+    s:SetFrameLevel((card:GetFrameLevel() or 1) + 10)
+  end
+  local sel, K = CH.selected(), NS.kit
+  for i, cf in pairs(CH.frames) do
+    local tab = rawget(_G, "ChatFrame" .. i .. "Tab")
+    if type(tab) == "table" then
+      local g = CH.ghost(i, tab)
+      local want = CH.docked(i) and tab.IsShown and tab:IsShown() and true or false
+      g:SetShown(want)
+      if want then
+        g.text:SetText(CH.tabName(i, tab) or "")
+        local on = sel == cf
+        local c = on and K.C.text or CH.TAB_OFF
+        g.text:SetTextColor(c[1], c[2], c[3], 1)
+        g.line:SetShown(on)
+        g.hover:SetShown(not on and tab.IsMouseOver and tab:IsMouseOver() and true or false)
+      end
+    end
+  end
+  -- Tabs always shown off: the strip shows only while the mouse is over the chat
+  local a = (NS.get("chat", "tabs") or over) and 1 or 0
+  if s:GetAlpha() ~= a then s:SetAlpha(a) end
+end
+
+-- ---------------------------------------------------------------- scrolling
+-- a slim bar inside the card's right edge, shown while you've scrolled up or the mouse is over the chat, and a button
+-- that jumps back to the newest line
+function CH.scrollBar(i, card)
+  local K, cf = NS.kit, CH.frames[i]
+  local t = card:CreateTexture(nil, "ARTWORK")
+  t:SetWidth(3); t:SetColorTexture(1, 1, 1, 0.06)
+  local th = card:CreateTexture(nil, "OVERLAY")
+  th:SetWidth(3); local c = K.C.line; th:SetColorTexture(c[1], c[2], c[3], 0.8)
+  card.track, card.thumb = t, th
+  local b = CreateFrame("Button", nil, card)
+  b:SetSize(18, 18)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
+  b.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollEnd-Up")
+  b:SetAlpha(0.7)
+  b:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L["Back to the newest line"]); GameTooltip:Show() end
+  end)
+  b:SetScript("OnLeave", function(self) self:SetAlpha(0.7); if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnClick", function() if cf.ScrollToBottom then cf:ScrollToBottom() end; CH.update() end)
+  b:Hide()
+  card.newest = b
+  CH.placeBar(i)
+end
+function CH.placeBar(i)
+  local card, base = CH.cards[i], CH.base(i)
+  local t = card.track
+  t:ClearAllPoints()
+  t:SetPoint("TOPRIGHT", base, "TOPRIGHT", 4, 0); t:SetPoint("BOTTOMRIGHT", base, "BOTTOMRIGHT", 4, 0)
+  card.newest:ClearAllPoints(); card.newest:SetPoint("BOTTOMRIGHT", base, "BOTTOMRIGHT", -14, 4)
+end
+function CH.scrollLook(i, over)
+  local cf, card = CH.frames[i], CH.cards[i]
+  local off = tonumber(NS.V(cf.GetScrollOffset, cf)) or 0
+  local max = tonumber(cf.GetMaxScrollRange and NS.V(cf.GetMaxScrollRange, cf)) or 0
+  card.newest:SetShown(off > 0)
+  local show = max > 0 and (off > 0 or over)
+  card.track:SetShown(show and true or false); card.thumb:SetShown(show and true or false)
+  if not show then return end
+  local h = tonumber(card.track:GetHeight()) or 0
+  if h <= 0 then return end
+  local size = CH.SIZE[NS.get("chat", "size")] or CH.SIZE.M
+  local page = math.max(1, math.floor(h / (size + 1)))
+  local th = math.max(14, h * page / (page + max))
+  card.thumb:SetHeight(th)
+  card.thumb:ClearAllPoints()
+  card.thumb:SetPoint("BOTTOM", card.track, "BOTTOM", 0, (h - th) * math.min(1, off / max))
+end
+
+-- ---------------------------------------------------------------- resizing
+-- The grip at the dock's bottom right. The chat window is never given a size (the game answers a size change with
+-- work that must stay its own): its top left is pinned and its bottom right follows the mouse, and the game lays the
+-- dock out again by itself. The size is kept for the account and put back at login.
+function CH.grip(i, card)
+  local b = CreateFrame("Button", nil, card)
+  b:SetSize(16, 16)
+  b:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -2, 2)
+  b:SetFrameLevel((card:GetFrameLevel() or 1) + 6)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints()
+  b.icon:SetTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  b:SetAlpha(0.35)
+  b:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(L["Drag to resize the chat"]); GameTooltip:Show() end
+  end)
+  b:SetScript("OnLeave", function(self) if not CH.sizing then self:SetAlpha(0.35) end; if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnMouseDown", function(self) CH.startSize(self) end)
+  b:SetScript("OnMouseUp", function(self) CH.stopSize(self) end)
+  card.grip = b
+end
+function CH.clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+function CH.setSize(cf, l, t, w, h)
+  w, h = CH.clamp(w, CH.MIN_W, CH.MAX_W), CH.clamp(h, CH.MIN_H, CH.MAX_H)
+  cf:ClearAllPoints()
+  cf:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+  cf:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", l + w, t - h)
+  return w, h
+end
+function CH.startSize(btn)
+  local cf = CH.frames[1]
+  if NS.LK.inCombat() or not cf or not cf.GetLeft then return end
+  local l, t = cf:GetLeft(), cf:GetTop()
+  if not (l and t) then return end
+  CH.sizing = {cf = cf, l = l, t = t, s = (cf.GetEffectiveScale and cf:GetEffectiveScale()) or 1, w = cf:GetWidth(), h = cf:GetHeight()}
+  btn:SetScript("OnUpdate", function() CH.sizeTo() end)
+end
+function CH.sizeTo(x, y)
+  local z = CH.sizing
+  if not z then return end
+  if not x then
+    local gx, gy = GetCursorPosition()
+    if not (gx and gy) then return end
+    x, y = gx / z.s, gy / z.s
+  end
+  z.w, z.h = CH.setSize(z.cf, z.l, z.t, x - z.l, z.t - y)
+end
+function CH.stopSize(btn)
+  local z = CH.sizing
+  if btn then btn:SetScript("OnUpdate", nil); btn:SetAlpha(0.35) end
+  if not z then return end
+  CH.sizing = nil
+  if type(BeautifulUIDB) == "table" and z.w and z.h then BeautifulUIDB.chatSize = {w = math.floor(z.w + 0.5), h = math.floor(z.h + 0.5)} end
+  for i in pairs(CH.frames) do CH.place(i); CH.placeBar(i) end
+end
+-- the kept size, put back once the game has placed the chat at login
+function CH.applySize()
+  local sz = type(BeautifulUIDB) == "table" and BeautifulUIDB.chatSize
+  local cf = CH.frames[1]
+  if type(sz) ~= "table" or not (cf and cf.GetLeft) or NS.LK.inCombat() then return end
+  local l, t = cf:GetLeft(), cf:GetTop()
+  if not (l and t and tonumber(sz.w) and tonumber(sz.h)) then return end
+  CH.setSize(cf, l, t, sz.w, sz.h)
+end
+
+-- ---------------------------------------------------------------- kept across Reload UI
+-- this character's kept lines: BeautifulUIDB.chatLog[GUID][window] = {{text, r, g, b, time}, ...}
+function CH.log()
+  if type(BeautifulUIDB) ~= "table" then return nil end
+  local who = rawget(_G, "UnitGUID") and NS.V(UnitGUID, "player")
+  if type(who) ~= "string" then return nil end
+  if type(BeautifulUIDB.chatLog) ~= "table" then BeautifulUIDB.chatLog = {} end
+  local all = BeautifulUIDB.chatLog
+  if type(all[who]) ~= "table" then all[who] = {} end
+  return all[who]
+end
+local function num(v) if type(v) == "number" and not NS.issecret(v) then return v end end
+-- a player's line, as the game wrote it in the window (time stamp, channel, names and links included)
+function CH.capture(i, text, r, g, b)
+  local p = CH.pending[i]
+  CH.pending[i] = nil
+  if CH.replaying or not CH.on or not NS.get("chat", "history") then return end
+  if not p or p.at ~= (GetTime and GetTime()) then return end
+  if type(text) ~= "string" or NS.issecret(text) or text == "" then return end
+  local log = CH.log()
+  if not log then return end
+  local t = log[i]
+  if type(t) ~= "table" then t = {}; log[i] = t end
+  table.insert(t, {text, num(r), num(g), num(b), GetServerTime and GetServerTime() or 0})
+  while #t > CH.KEEP_MAX do table.remove(t, 1) end
+end
+function CH.replay()
+  if CH.replayed or not NS.get("chat", "history") then return end
+  CH.replayed = true
+  local log = CH.log()
+  if not log then return end
+  local now = GetServerTime and GetServerTime() or 0
+  CH.replaying = true
+  for i, lines in pairs(log) do
+    local cf = CH.frames[i]
+    if type(lines) == "table" then
+      local keep = {}
+      for _, ln in ipairs(lines) do
+        if type(ln) == "table" and type(ln[1]) == "string" and now - (tonumber(ln[5]) or now) < CH.KEEP_FOR then
+          table.insert(keep, ln)
+          if cf and cf.AddMessage then pcall(cf.AddMessage, cf, ln[1], ln[2], ln[3], ln[4]) end
+        end
+      end
+      log[i] = keep
+    end
+  end
+  CH.replaying = false
+end
+
+-- ---------------------------------------------------------------- watching (no hooks on the game's chat code)
+function CH.update()
+  if not CH.on then return end
+  local over = false
+  local sel = CH.selected()
+  for i, cf in pairs(CH.frames) do
+    local card, eb = CH.cards[i], CH.edits[i]
+    local open = eb and eb.IsShown and eb:IsShown() and true or false
+    if CH.based[i] ~= CH.base(i) or CH.open[i] ~= open then CH.place(i); CH.placeBar(i) elseif not CH.editAt(i) then CH.placeEdit(i) end
+    -- in the dock, only the chosen window's card (the others' would stack over the tabs)
+    local want = not CH.docked(i) or sel == cf
+    if card:IsShown() ~= want then card:SetShown(want) end
+    -- the grip resizes the dock (a window of its own keeps the game's grip)
+    if card.grip then card.grip:SetShown(CH.docked(i)) end
+    local o = want and card.IsMouseOver and card:IsMouseOver() and true or false
+    over = over or o
+    CH.scrollLook(i, o)
+  end
+  CH.tabs(over or (CH.stripFrame and CH.stripFrame.IsMouseOver and CH.stripFrame:IsMouseOver()) or false)
 end
 
 -- ---------------------------------------------------------------- copying
@@ -296,17 +552,12 @@ function CH.linkify(msg)
   if new == msg then return nil end
   return new
 end
-function CH.filter(_, event, msg, ...)
+-- a player's line on its way to a window: noted, so the line the game then adds there is kept across Reload UI
+function CH.filter(self, event, msg, ...)
   if not CH.on then return false end
+  local i = type(self) == "table" and CH.index[self]
+  if i then CH.pending[i] = {event = event, at = GetTime and GetTime()} end
   local new = NS.get("chat", "links") and CH.linkify(msg) or nil
-  if event == "CHAT_MSG_CHANNEL" and NS.get("chat", "short") then
-    local a = {n = select("#", ...), ...}
-    local short = CH.shortName(a[3])
-    if short then
-      a[3] = short
-      return false, new or msg, unpack(a, 1, a.n)
-    end
-  end
   if new then return false, new, ... end
   return false
 end
@@ -333,27 +584,41 @@ function CH.hookLinks()
   if add then for _, e in ipairs(CH.EVENTS) do add(e, CH.filter) end end
 end
 
+
 NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
   enable = function()
     for i = 1, (rawget(_G, "NUM_CHAT_WINDOWS") or 10) do CH.dress(i) end
     CH.hookLinks()
     CH.on = true
     CH.side()
-    for _, fn in ipairs({"FCF_Tab_OnClick", "FCFTab_UpdateColors", "FCFTab_UpdateAlpha", "FCF_FadeOutChatFrame", "FCF_SelectDockFrame"}) do
-      if rawget(_G, fn) then hooksecurefunc(fn, function() CH.tabLook() end) end
-    end
-    -- the game puts the typing box back under its window when it lays the chat out again
-    for _, fn in ipairs({"FCF_UpdateButtonSide", "FCF_DockUpdate", "FCF_RestorePositionAndDimensions"}) do
-      if rawget(_G, fn) then hooksecurefunc(fn, function() for i in pairs(CH.edits) do CH.placeEdit(i); CH.fitCard(i) end end) end
-    end
-    CH.tabLook()
+    CH.replay()
+    CH.update()
+    NS.LK.tick("bui chat", 0.1, CH.update)
+    -- the kept size once the game has placed the chat (and again, in case its layout comes late)
+    NS.LK.later(1, CH.applySize)
+    NS.LK.later(4, CH.applySize)
   end,
-  disable = function() NS.showBits("chat:"); for _, n in ipairs(CH.SIDE) do NS.giveBack(n) end end,
+  disable = function()
+    CH.on = false
+    NS.LK.untick("bui chat")
+    CH.unmute("chat:"); CH.unblank(); NS.showBits("chat:")
+    if CH.gdm and CH.gdm.SetAlpha then CH.gdm:SetAlpha(1) end
+    if CH.stripFrame then CH.stripFrame:Hide() end
+    for _, c in pairs(CH.cards) do c:Hide() end
+  end,
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "chat" or not CH.on then return end
   if key == "buttons" then CH.side(); return end
-  if key == "tabs" then CH.tabLook(); return end
+  if key == "tabs" then CH.update(); return end
+  if key == "history" then
+    -- off forgets what was kept
+    if not NS.get("chat", "history") and type(BeautifulUIDB) == "table" and type(BeautifulUIDB.chatLog) == "table" then
+      local who = rawget(_G, "UnitGUID") and NS.V(UnitGUID, "player")
+      if type(who) == "string" then BeautifulUIDB.chatLog[who] = nil end
+    end
+    return
+  end
   for i, cf in pairs(CH.frames) do
     if key == "size" then CH.font(cf)
     elseif key == "fade" and cf.SetFading then cf:SetFading(NS.get("chat", "fade") and true or false)

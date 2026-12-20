@@ -3,6 +3,24 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.44.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **Fixed:** Trade, General and your other channels didn't show in chat. Short channel names rewrote a channel's name
+  before the game checked which windows have that channel, so the game dropped the line. Short channel names is gone
+  (`Chat.lua`, `CH.filter`); every channel shows again.
+- **Chat tabs:** General, Combat Log and your other tabs are drawn by Beautiful UI on top of the game's own, always
+  readable, the chosen one white and underlined in your theme's colour. The game's tabs still sit underneath and take
+  your clicks, so right-click menus and dragging a tab out work as before.
+- **Chat card:** one card holds the tabs, the lines and the typing box. The game's scroll bar, jump-to-bottom button,
+  dark window art and the button column on the left are hidden (Side buttons gives the buttons back).
+- **Scrolling:** a slim bar inside the card's right edge shows where you are while you scroll up, and an arrow at the
+  bottom takes you back to the newest line.
+- **Resize:** drag the grip at the chat's bottom right corner. The size is kept and comes back at login.
+- **Keep chat after reload** (new, Chat card, on): each window's last 200 lines of player chat come back after Reload UI
+  or logging in again, for a day. Chat the game hides from addons, like chat in a boss fight, isn't kept.
+
 ## 1.43.0 (2026-12-20)
 
 Reload UI is enough.

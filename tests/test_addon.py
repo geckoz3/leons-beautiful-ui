@@ -655,8 +655,8 @@ check("In a fight: With Shift hides tooltips unless Shift is held; Show leaves t
 check("no errors from tooltips", ns8.lastError is None, ns8.lastError)
 
 # ---------------------------------------------------------------- 23. 1.4: chat
-r = lua(L8, "local CH = NS.chat; return NS.modules.chat.state, ChatFrame1Background:GetAlpha(), ChatFrame1Tab.Left:GetAlpha(), ChatFrame2EditBoxLeft:GetAlpha(), CH.cards[1]:GetParent() == ChatFrame1, CH.cards[2] ~= nil, ChatFrame1._fade", ns8)
-check("chat: the game's window, tab and typing-box art fades, a card behind each window, old lines fade as before", r == ("on", 0, 0, 0, True, True, True), r)
+r = lua(L8, "local CH = NS.chat; return NS.modules.chat.state, ChatFrame1Background:GetAlpha(), GeneralDockManager:GetAlpha(), ChatFrame2EditBoxLeft:GetAlpha(), CH.cards[1]:GetParent() == ChatFrame1, CH.cards[2] ~= nil, ChatFrame1._fade", ns8)
+check("chat: the game's window and typing-box art fades, the game's tab strip goes invisible, a card behind each window, old lines fade as before", r == ("on", 0, 0, 0, True, True, True), r)
 r = lua(L8, "local f = ChatFrame1:GetFont(); NS.set('chat', 'size', 'L'); local a = select(1, ChatFrame1:GetFont()); NS.set('chat', 'fade', false); local b = ChatFrame1._fade; NS.set('chat', 'fade', true); NS.set('chat', 'size', 'M'); return f == NS.kit.FONT, a == NS.kit.FONT, b", ns8)
 check("the look's font at the chosen size; Fade old lines turns off", r == (True, True, False), r)
 r = lua(L8, """local f = __chatFilters.CHAT_MSG_GUILD
@@ -1157,19 +1157,18 @@ check("(1.24) right-clicking the minimap's Beautiful UI button opens move-frames
 # ---------------------------------------------------------------- 34. 1.25: chat, cleaner
 L34, ns34 = boot(saved="{schema = 2, setupDone = true}", before="ChatFrameMenuButton = CreateFrame('Button', 'ChatFrameMenuButton', UIParent)")
 r = lua(L34, """local CH = NS.chat; local f = __chatFilters.CHAT_MSG_CHANNEL
-local _, m, au, la, ch = f(nil, 'CHAT_MSG_CHANNEL', 'WTS portal', 'Cay', '', '2. Trade - English 54', '', '', 0, 2, 'Trade')
-local _, _, _, _, ch2 = f(nil, 'CHAT_MSG_CHANNEL', 'hi', 'Mira', '', '5. MyGuildChan', '', '', 0, 5, 'MyGuildChan')
-NS.set('chat', 'short', false); local off = select(1, f(nil, 'CHAT_MSG_CHANNEL', 'hi', 'Mira', '', '1. General - Orgrimmar')); NS.set('chat', 'short', true)
-return m, au, ch, ch2, off, CH.shortName('1. General - Orgrimmar'), CH.shortName('4. LookingForGroup')""", ns34)
-check("(1.25) Short channel names: [2. Trade - English 54] shows as [T], a custom channel keeps its name, off leaves them", r == ("WTS portal", "Cay", "T", "5. MyGuildChan", False, "G", "LFG"), r)
-r = lua(L34, """local CH = NS.chat; local hidden = ChatFrameMenuButton:GetParent() == NS.hidden
-NS.set('chat', 'buttons', true); local back = ChatFrameMenuButton:GetParent() == UIParent; NS.set('chat', 'buttons', false)
+local a = {f(ChatFrame1, 'CHAT_MSG_CHANNEL', 'WTS portal', 'Cay', '', '2. Trade - English 54', '', '', 0, 2, 'Trade')}
+return a[1], a[2], #a""", ns34)
+check("(1.44) a channel's line is never rewritten (a shortened channel name made the game drop Trade and General lines)", r == (False, None, 1), r)
+r = lua(L34, """local CH = NS.chat; local hidden = ChatFrameMenuButton:GetAlpha() == 0 and ChatFrameChannelButton:GetAlpha() == 0
+local parent = ChatFrameMenuButton:GetParent() == UIParent
+NS.set('chat', 'buttons', true); local back = ChatFrameMenuButton:GetAlpha() == 1 and ChatFrameChannelButton:GetAlpha() == 1; NS.set('chat', 'buttons', false)
 local eb, card = ChatFrame1EditBox, CH.cards[1]
-eb:Show(); CH.fitCard(1); local open = card.points[2][2] == eb
-eb:Hide(); CH.fitCard(1); local shut = card.points[2][2] == ChatFrame1
-return hidden, back, open, shut, card.points[1][5], CH.tabs[1].buiLine ~= nil, NS.lastError""", ns34)
-check("(1.25) the chat's side buttons hide (Side buttons gives them back); one card holds the tabs, the lines and the typing box while it's open",
-      r == (True, True, True, True, 30, True, None), r)
+eb:Show(); CH.update(); local open = card.points[2][2] == eb
+eb:Hide(); CH.update(); local shut = card.points[2][2] == ChatFrame1
+return hidden, parent, back, open, shut, card.points[1][5], rawget(ChatFrame1Tab, 'buiLine'), NS.lastError""", ns34)
+check("(1.25, 1.44) the chat's side buttons fade without being moved (Side buttons gives them back); one card holds the tabs, the lines and the typing box while it's open",
+      r == (True, True, True, True, True, 30, None, None), r)
 
 # ---------------------------------------------------------------- 35. 1.26: the character window, all the way
 L35, ns35 = boot(saved="{schema = 2, setupDone = true}", before="""CharacterHeadSlot = CreateFrame('Button', 'CharacterHeadSlot', CharacterFrame)
@@ -1194,10 +1193,13 @@ r = lua(L37, """local f = NS.uf.frames.player; local C = NS.kit.C; local c = NS.
 local bg = f.bg.rgba; local q = NS.quests.card
 return NS.skin.glassOn, bg[1] == C.bg[1], bg[4], rawget(f, 'glassy') ~= nil, rawget(q, 'glassy') ~= nil, rawget(c, 'glassy')""", ns37)
 check("(1.27) Look > Cards Glass by default: frames out in the world get the deep fill and a sheen; the settings window's cards don't", r == (True, True, 0.86, True, True, None), r)
-r = lua(L37, """local CH = NS.chat; local tab = CH.tabs[1]; CH.cards[1]:SetFrameLevel(5); tab:SetFrameLevel(2); CH.tabLook()
-local t2 = CH.tabText(CH.tabs[2], 2)
-return tab:GetFrameLevel() > CH.cards[1]:GetFrameLevel(), t2 ~= nil, CH.tabs[1].buiLine.shown""", ns37)
-check("(1.27) chat tabs sit over the card, the chosen one white and underlined", r[0] == True and r[2] == True, r)
+r = lua(L37, """local CH = NS.chat; CH.update(); local g1, g2 = CH.ghosts[1], CH.ghosts[2]
+local over = CH.stripFrame:GetFrameLevel() > CH.cards[1]:GetFrameLevel()
+local a = {g1.text:GetText(), g2.text:GetText(), g1.line.shown, g2.line.shown, g1.points[1][2] == ChatFrame1Tab, over, CH.cards[2].shown}
+__chatSel = ChatFrame2; CH.update(); __chatSel = nil
+return a[1], a[2], a[3], a[4], a[5], a[6], a[7], g2.line.shown, CH.cards[2].shown, CH.cards[1].shown""", ns37)
+check("(1.27, 1.44) our chat tabs sit over the card on the game's tabs, named as they are, the chosen one underlined; only the chosen docked window's card shows",
+      r == ("General", "Combat Log", True, False, True, True, False, True, True, False), r)
 L37b, ns37b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {cards = 'slate'}}, pos = {}}}}")
 r = lua(L37b, "local f = NS.uf.frames.player; return NS.skin.glassOn, rawget(f, 'glassy'), f.bg.rgba[1] == NS.kit.C.card[1]", ns37b)
 check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, None, True), r)
@@ -1252,10 +1254,36 @@ return __rim:GetAlpha(), __back:GetAlpha(), __icon:GetAlpha(), __hl:GetAlpha(), 
 check("(1.30.1) Forever's round tabs: rim and back fade, icon and hover stay, slate square with the chosen one marked, raised over Reputation's detail pane; the panes' art fades and the detail pane gets a card",
       r == (0, 0, 1, 1, True, True, True, 0, 0, True, None), r)
 
-# ---------------------------------------------------------------- 43. 1.30.2: chat tabs join the card's layer
-r = lua(L37, """local CH = NS.chat; local tab = CH.tabs[1]; tab:SetFrameStrata('BACKGROUND'); CH.cards[1]:SetFrameStrata('LOW')
-CH.tabLook(); return tab:GetFrameStrata(), tab:GetFrameLevel() > CH.cards[1]:GetFrameLevel(), NS.lastError""", ns37)
-check("(1.30.2) a chat tab in a lower layer than the card moves up to the card's layer, over it", r == ("LOW", True, None), r)
+# ---------------------------------------------------------------- 43. 1.44: the chat rebuilt (scroll bar, resize, kept after reload)
+r = lua(L37, """local CH = NS.chat; local c = CH.cards[1]; c.track._h = 200
+local a = {ChatFrame1.ScrollBar.Track:GetAlpha(), ChatFrame1.ScrollToBottomButton.Flash:GetAlpha(), rawget(ChatFrame1ButtonFrame.Background, "file"), c.newest.shown}
+__scrollMax, __scroll = 40, 10; CH.update(); local up, bar = c.newest.shown, c.track.shown
+c.newest.scripts.OnClick(c.newest)
+return a[1], a[2], a[3], a[4], up, bar, __scroll, c.newest.shown""", ns37)
+check("(1.44) the game's scroll bar, jump button and side column art are hidden; ours shows when you scroll up, and the arrow goes back to the newest line",
+      r == (0, 0, None, False, True, True, 0, False), r)
+r = lua(L37, """local CH = NS.chat; local g = CH.cards[1].grip
+g.scripts.OnMouseDown(g); __cursor = {520, 80}; g.scripts.OnUpdate(g); g.scripts.OnMouseUp(g)
+local p = ChatFrame1.points
+local a = {p[1][1], p[1][4], p[1][5], p[2][1], p[2][4], p[2][5], BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h}
+__cursor = {30, 290}; g.scripts.OnMouseDown(g); g.scripts.OnUpdate(g); g.scripts.OnMouseUp(g)
+return a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h""", ns37)
+check("(1.44) the grip resizes the chat by pinning its top left and moving its bottom right (never a set size); kept for the account, with a smallest size",
+      r == ("TOPLEFT", 20, 300, "BOTTOMRIGHT", 520, 80, 500, 220, 260, 100), r)
+r = lua(L37, """local CH = NS.chat; local f = __chatFilters.CHAT_MSG_GUILD
+f(ChatFrame1, 'CHAT_MSG_GUILD', 'hello'); ChatFrame1:AddMessage('[Guild] [Mira]: hello', 0.2, 1, 0.2)
+ChatFrame1:AddMessage('You receive loot: [Linen Cloth]')
+f(ChatFrame1, 'CHAT_MSG_GUILD', 'x'); ChatFrame1:AddMessage(__secret('hidden'))
+local log = CH.log()
+return #log[1], log[1][1][1], log[1][1][2]""", ns37)
+check("(1.44) player chat is kept as the game wrote it; the game's own lines and hidden lines aren't", r == (1, "[Guild] [Mira]: hello", 0.2), r)
+saved = lua(L37, "return BeautifulUIDB.chatLog['Player-1-0000AAAA'][1][1][1]", ns37)
+L43, ns43 = boot(saved="{schema = 2, setupDone = true, chatLog = {['Player-1-0000AAAA'] = {[1] = {{'[Guild] [Mira]: hello', 0.2, 1, 0.2, 1797000000 - 60}, {'old', 1, 1, 1, 1797000000 - 90000}}}}}")
+r = lua(L43, "return __added[1] and __added[1][1], __added[1] and #__added[1], #NS.chat.log()[1]", ns43)
+check("(1.44) after Reload UI the kept lines come back into their window (older than a day dropped)", r == ("[Guild] [Mira]: hello", 1, 1), r)
+r = lua(L43, "NS.set('chat', 'history', false); return BeautifulUIDB.chatLog['Player-1-0000AAAA']", ns43)
+check("(1.44) Keep chat after reload off forgets what was kept", r is None, r)
+check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
 L44, ns44 = boot(saved="{schema = 2, setupDone = true}", before="""PaperDollFrame = CreateFrame('Frame', 'PaperDollFrame', CharacterFrame)
@@ -1624,10 +1652,9 @@ AB.tintAll(); local a, b = rawget(b1, 'buiBack'):GetAlpha(), rawget(b2, 'buiBack
 __cur = 'spell'; AB.tintAll(); local c = rawget(b2, 'buiBack'):GetAlpha(); __cur = nil; AB.tintAll()
 return a, b, c, rawget(b2, 'buiBack'):GetAlpha()""", ns52)
 check("(1.36.2) an empty action slot is a faint outline; it comes back while you drag something to drop", r == (1, 0.25, 1, 0.25), r)
-r = lua(L52, """local CH = NS.chat; local tab = CH.tabs[1]; local tx = CH.tabText(tab, 1); tx:SetAlpha(0.3); local a = tx:GetAlpha()
-NS.set('chat', 'tabs', false); tx:SetAlpha(0.3); local b = tx:GetAlpha(); NS.set('chat', 'tabs', true)
-return a, b""", ns52)
-check("(1.36.2) a chat tab's words stay at full strength when the game fades them (Tabs always shown)", r == (1, 0.3), r)
+r = lua(L52, """local CH = NS.chat; NS.set('chat', 'tabs', false); CH.update(); local a = CH.stripFrame:GetAlpha()
+NS.set('chat', 'tabs', true); return a, CH.stripFrame:GetAlpha()""", ns52)
+check("(1.36.2, 1.44) Tabs always shown off: our tabs show only while the mouse is over the chat", r == (0, 1), r)
 check("no errors from the 1.36.2 fixes", ns52.lastError is None, ns52.lastError)
 
 # ---------------------------------------------------------------- 1.37: each action bar's buttons, rows and columns
