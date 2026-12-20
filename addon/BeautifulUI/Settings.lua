@@ -319,7 +319,7 @@ opt({mod = "skins", key = "mail", kind = "toggle", default = true, card = "Game 
 opt({mod = "skins", key = "merchant", kind = "toggle", default = true, card = "Game windows", label = "Merchant",
   tip = "A vendor's window, and its buyback page."})
 opt({mod = "skins", key = "friends", kind = "toggle", default = true, card = "Game windows", label = "Friends",
-  tip = "The friends list: a card behind it and each friend's name in their class colour with a dot for online, away or busy. The game's list and buttons work as before."})
+  tip = "The friends list (with Who, Guild, Raid and the ignore list) and Chat Channels: a card behind them, slate buttons, tabs and scroll bars, and each friend's name in their class colour with a dot for online, away or busy. They work as before."})
 opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game windows", label = "Game menu",
   tip = "The menu Escape opens."})
 

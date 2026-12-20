@@ -3,6 +3,11 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.59.1 (2026-12-20)
+- **Friends list and Chat Channels** now match the rest of the UI: the bronze frame, round portrait and red buttons are
+  gone for a slate card, slate buttons with white words, slate tabs with the open one underlined, slim scroll bars and
+  dark text boxes. Who, Guild, Raid, the ignore list and the channel headers get the same look.
+
 ## 1.59.0 (2026-12-20)
 - **Equipment sets in bags:** gear saved in one of your equipment sets has a coloured strip along the bottom of its
   slot, each set its own colour (an item in two sets shows both). Its tooltip names the set in that colour. Bags >

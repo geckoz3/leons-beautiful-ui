@@ -359,6 +359,12 @@ add("skins", "Game windows", function()
     end
   end
   if cd and cd.parts then table.insert(parts, "character parts: " .. (#cd.parts > 0 and table.concat(cd.parts, ", ") or "none")) end
+  -- (1.58) the Social windows: what was found and dressed in the friends list and Chat Channels, and any error
+  for _, n in ipairs({"FriendsFrame", "ChannelFrame"}) do
+    local sd = S.done[n]
+    if sd and sd.parts then table.insert(parts, n .. " parts: " .. (#sd.parts > 0 and table.concat(sd.parts, ", ") or "none")) end
+  end
+  if S.err then table.insert(parts, "social error: " .. S.err) end
   -- (1.41) the theme's picture behind the windows: how many have one, and how many show it now
   local SK, nb, shown = NS.skin, 0, 0
   for _, f in ipairs(SK.backs or {}) do nb = nb + 1; if f.backArt.art:IsShown() then shown = shown + 1 end end

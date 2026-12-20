@@ -512,7 +512,7 @@ local T = {
   ["Needs raid lead or assist"] = "Needs raid lead or assist",
   ["Ready check"] = "Ready check",
   ["Show global cooldown"] = "Show global cooldown",
-  ["The friends list: a card behind it and each friend's name in their class colour with a dot for online, away or busy. The game's list and buttons work as before."] = "The friends list: a card behind it and each friend's name in their class colour with a dot for online, away or busy. The game's list and buttons work as before.",
+  ["The friends list (with Who, Guild, Raid and the ignore list) and Chat Channels: a card behind them, slate buttons, tabs and scroll bars, and each friend's name in their class colour with a dot for online, away or busy. They work as before."] = "The friends list (with Who, Guild, Raid and the ignore list) and Chat Channels: a card behind them, slate buttons, tabs and scroll bars, and each friend's name in their class colour with a dot for online, away or busy. They work as before.",
   ["The ring fills as your global cooldown runs, a timer where your eyes already are."] = "The ring fills as your global cooldown runs, a timer where your eyes already are.",
   ["A Raid tools tab while you're in a group, in place of the game's raid manager. Click it for the raid markers (click puts one on your target, right-click takes it off), Ready check, Role check, Pull in 10, Clear marks and Leave group. Move it in move-frames mode."] = "A Raid tools tab while you're in a group, in place of the game's raid manager. Click it for the raid markers (click puts one on your target, right-click takes it off), Ready check, Role check, Pull in 10, Clear marks and Leave group. Move it in move-frames mode.",
   ["%d%% rested"] = "%d%% rested",
@@ -850,6 +850,7 @@ T.GUIDE = {
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},
+    {"Social windows", "The friends list, its Who, Guild and Raid tabs, the ignore list and Chat Channels lose their bronze frame, portrait and red buttons: slate buttons with white words, slate tabs with the open one underlined, slim scroll bars, dark text boxes and slate channel headers. The Friends switch covers them all."},
     {"Look", "A Soft Slate card behind each window, edged in your theme, with a thin theme-coloured line under the title. The window's own frame art fades out."},
     {"Nothing moves", "Every button, tab, item slot and list stays the game's, where the game put it, so the windows work as before."},
     {"Character window", "Its portrait, the panes' bronze frame, the model's backdrop and the slots' gold frames fade too: the slots and the model sit in a dark slate well, each slot is a slate square, the icon tabs sit along the bottom with the active tab underlined, Character, Equipment and Titles over the stats are words underlined like Leon's Academy's tabs, and the camera buttons and close button are small slate squares."},

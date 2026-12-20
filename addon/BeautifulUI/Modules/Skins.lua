@@ -21,6 +21,8 @@ S.WINDOWS = {
   {key = "menu", names = {"GameMenuFrame"}},
   -- (1.36) the friends list: the window, and each friend's name in their class colour with a status dot
   {key = "friends", names = {"FriendsFrame"}},
+  -- (1.58) the Chat Channels window rides with the friends list (both are the game's Social windows)
+  {key = "friends", names = {"ChannelFrame"}, addons = {"Blizzard_Channels"}},
 }
 -- the art a window draws its frame with: fields on the window (modern frames) and on its inset panels
 S.ART = {"NineSlice", "Bg", "Background", "TopTileStreaks", "Border", "BorderFrame", "Header"}
@@ -423,7 +425,7 @@ function S.charTab(d, tab, tn, i)
     c.square, c.index = square, i
     rawset(tab, "buiCard", c)
     table.insert(d.backs, c)
-    S.hook(tab, "OnClick", function() S.tabState(d) end, "OnMouseUp")
+    S.hook(tab, "OnClick", function() (d.tabState or S.tabState)(d) end, "OnMouseUp")
   end
   d.tabs = d.tabs or {}
   if not d.tabSeen then d.tabSeen = {} end
@@ -583,7 +585,10 @@ function S.dress(w, name, f)
   local c = K.C.line
   card.line:SetColorTexture(c[1], c[2], c[3], 0.5)
   if f.HookScript then f:HookScript("OnShow", function() card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1)) end) end
+  rawset(card, "buiOwn", true)
+  d.card = card
   if w.key == "character" then S.character(d, f) end
+  if w.key == "friends" then S.try(S.social, d, f, name) end
   d.card, d.faded = card, #d.bits
   S.done[name] = d
   S.found[w.key] = S.found[w.key] or {}
@@ -616,6 +621,12 @@ function S.apply(wkey)
         local c = NS.kit.C.text
         if on then t:SetVertexColor(c[1], c[2], c[3], 1) else t:SetVertexColor(1, 1, 1, 1) end
       end
+      -- (1.58) the Social windows' button words: white while dressed, the game's colour back when not
+      for _, t in ipairs(d.tint or {}) do
+        local c = on and NS.kit.C.text or t[2]
+        if t[1].SetTextColor and c then t[1]:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+      end
+      if on and d.refresh then d.refresh(d) end
       if d.modeTabs then S.bottomTabs(d, CharacterFrame) end
       if on then S.sideTabsLayout(d); S.sideTabsPaint(d)
       elseif d.side and rawget(_G, "PaperDollFrame_UpdateSidebarTabLayout") then pcall(PaperDollFrame_UpdateSidebarTabLayout) end
@@ -624,6 +635,409 @@ function S.apply(wkey)
   if on then S.tryAll() end
 end
 function S.windowOf(key) for _, w in ipairs(S.WINDOWS) do if w.key == key then return w end end end
+
+-- (1.58) The Social windows: the friends list (with its Who, Guild and Raid tabs and the ignore list) and Chat
+-- Channels. On Forever both are the modern kind: a NineSlice border, a round portrait, a title bar, insets with their own
+-- borders, red three-piece buttons, slim scroll bars and tabs. Every part is looked up and dressed only if it exists
+-- (a missing name skips, it never stops the module), and nothing is moved, resized or reparented. The border pieces
+-- are faded one by one as well as their holder, and faded again each time the window opens, since the game lays its
+-- border out again. Rows in the lists keep the game's clicks; only their backgrounds change.
+S.NINE = {"TopLeftCorner", "TopRightCorner", "BottomLeftCorner", "BottomRightCorner", "TopEdge", "BottomEdge", "LeftEdge",
+  "RightEdge", "Center"}
+S.SOCIAL_BUTTONS = {"FriendsFrameAddFriendButton", "FriendsFrameSendMessageButton", "FriendsFrameIgnorePlayerButton",
+  "FriendsFrameUnsquelchButton", "WhoFrameWhoButton", "WhoFrameAddFriendButton", "WhoFrameGroupInviteButton",
+  "RaidFrameConvertToRaidButton", "RaidFrameRaidInfoButton", "GuildFrameGuildInformationButton", "GuildFrameAddMemberButton",
+  "GuildFrameControlButton"}
+S.SOCIAL_INSETS = {"FriendsFrameInset", "WhoFrameListInset", "WhoFrameEditBoxInset", "RaidFrameInset"}
+S.SOCIAL_PANES = {"FriendsListFrame", "WhoFrame", "GuildFrame", "RaidFrame", "IgnoreListFrame", "RecruitAFriendFrame"}
+S.BTN_ART = {"Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparator"}
+-- a frame's border: its NineSlice holder and each piece, and the frame's own Bg
+-- (1.58) run one dressing step; an error is kept for the self-check and never stops the module (1.43 crashed on one)
+function S.try(fn, ...)
+  local ok, err = pcall(fn, ...)
+  if not ok then S.err = tostring(err) end
+  return ok
+end
+function S.chrome(d, obj, key)
+  if type(obj) ~= "table" then return 0 end
+  local n = 0
+  local ns = rawget(obj, "NineSlice")
+  if type(ns) == "table" then
+    S.fade(d, ns, key .. "NineSlice"); n = n + 1
+    n = n + S.texOf(d, ns, key .. "NineSlice:")
+    for _, k in ipairs(S.NINE) do S.fade(d, rawget(ns, k), key .. "NineSlice." .. k) end
+  end
+  for _, k in ipairs({"Bg", "Background", "TopTileStreaks", "Border"}) do
+    local t = rawget(obj, k)
+    if type(t) == "table" and t.GetObjectType and t:GetObjectType() == "Texture" then S.fade(d, t, key .. k); n = n + 1 end
+  end
+  return n
+end
+-- the round portrait and the title bar's art
+function S.portrait(d, f, name)
+  local n = 0
+  local pc = rawget(f, "PortraitContainer")
+  if type(pc) == "table" then
+    n = n + S.texOf(d, pc, d.key .. "Portrait:")
+    S.fade(d, rawget(pc, "portrait"), d.key .. "PortraitPic")
+  end
+  for _, t in ipairs({rawget(f, "portrait"), rawget(_G, name .. "Portrait"), rawget(_G, name .. "Icon"), rawget(_G, name .. "PortraitFrame")}) do
+    if type(t) == "table" then S.fade(d, t, d.key .. "Portrait:" .. tostring(t)); n = n + 1 end
+  end
+  local tc = rawget(f, "TitleContainer")
+  if type(tc) == "table" then n = n + S.texOf(d, tc, d.key .. "Title:") end
+  return n
+end
+-- the red three-piece button: its pieces faded, a raised slate square behind, white words, the theme's edge on hover
+function S.panelButton(d, b, key)
+  local K = NS.kit
+  if type(b) ~= "table" or not b.CreateTexture or rawget(b, "buiCard") then return false end
+  for _, k in ipairs(S.BTN_ART) do
+    local t = rawget(b, k) or (b.GetName and b:GetName() and rawget(_G, b:GetName() .. k))
+    if type(t) == "table" and t.GetObjectType and t:GetObjectType() == "Texture" then S.fade(d, t, key .. k) end
+  end
+  for _, g in ipairs({"GetNormalTexture", "GetPushedTexture", "GetDisabledTexture", "GetHighlightTexture"}) do
+    local t = b[g] and b[g](b)
+    if type(t) == "table" then S.fade(d, t, key .. g) end
+  end
+  local c = CreateFrame("Frame", nil, b)
+  c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+  c:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+  K.dress(c, K.C.card2, 1, K.C.edge, 4)
+  rawset(c, "buiOwn", true)
+  S.hover(b, c)
+  rawset(b, "buiCard", c)
+  table.insert(d.backs, c)
+  local fs = b.GetFontString and b:GetFontString()
+  if type(fs) == "table" and fs.SetTextColor then
+    local old = {1, 0.82, 0}
+    if fs.GetTextColor then local r, g, bl, a = fs:GetTextColor(); if type(r) == "number" then old = {r, g, bl, a} end end
+    d.tint = d.tint or {}
+    table.insert(d.tint, {fs, old})
+    local t = K.C.text
+    fs:SetTextColor(t[1], t[2], t[3], 1)
+    -- the game swaps the words' font (and so their colour) when the button turns on or off
+    local paint = function()
+      if S.on and NS.get("skins", d.window) then
+        local tc = NS.kit.C.text
+        local en = not (b.IsEnabled and b:IsEnabled() == false)
+        fs:SetTextColor(tc[1], tc[2], tc[3], en and 1 or 0.4)
+      end
+    end
+    S.hook(b, "OnEnable", paint); S.hook(b, "OnDisable", paint); S.hook(b, "OnShow", paint)
+  end
+  return true
+end
+-- a text box (search, the Who box): its pieces faded and a dark well behind
+function S.editBox(d, e, key)
+  local K = NS.kit
+  if type(e) ~= "table" or rawget(e, "buiCard") then return false end
+  for _, k in ipairs({"Left", "Middle", "Right", "Mid"}) do
+    local t = rawget(e, k) or (e.GetName and e:GetName() and rawget(_G, e:GetName() .. k))
+    if type(t) == "table" then S.fade(d, t, key .. k) end
+  end
+  S.chrome(d, e, key)
+  local c = CreateFrame("Frame", nil, e)
+  c:SetPoint("TOPLEFT", -4, 1); c:SetPoint("BOTTOMRIGHT", 0, -1)
+  c:SetFrameLevel(math.max(0, (e:GetFrameLevel() or 1) - 1))
+  K.dress(c, K.C.deep, 0.9, K.C.edge, 4)
+  rawset(c, "buiOwn", true)
+  rawset(e, "buiCard", c)
+  table.insert(d.backs, c)
+  return true
+end
+-- a drop-down (your status, a filter): its frame art faded, the arrow and words kept, a slate square behind
+function S.dropdown(d, dd, key)
+  local K = NS.kit
+  if type(dd) ~= "table" or not dd.CreateTexture or rawget(dd, "buiCard") then return false end
+  local keep = {}
+  for _, k in ipairs({"Arrow", "Icon", "Text", "Status", "StatusIcon"}) do local t = rawget(dd, k); if type(t) == "table" then keep[t] = true end end
+  for _, k in ipairs({"Background", "Left", "Middle", "Right", "Border", "NormalTexture"}) do
+    local t = rawget(dd, k) or (dd.GetName and dd:GetName() and rawget(_G, dd:GetName() .. k))
+    if type(t) == "table" and not keep[t] then S.fade(d, t, key .. k) end
+  end
+  S.chrome(d, dd, key)
+  local c = CreateFrame("Frame", nil, dd)
+  c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+  c:SetFrameLevel(math.max(0, (dd:GetFrameLevel() or 1) - 1))
+  K.dress(c, K.C.deep, 0.9, K.C.edge, 4)
+  rawset(c, "buiOwn", true)
+  S.hover(dd, c)
+  rawset(dd, "buiCard", c)
+  table.insert(d.backs, c)
+  return true
+end
+-- a slim scroll bar: the track and arrows faded, the thumb a thin bar in the text colour
+function S.scrollBar(d, sb, key)
+  if type(sb) ~= "table" or rawget(sb, "buiCard") then return false end
+  for _, k in ipairs({"Back", "Forward"}) do
+    local b = rawget(sb, k)
+    if type(b) == "table" then S.texOf(d, b, key .. k .. ":"); S.fade(d, rawget(b, "Texture"), key .. k .. "Tex") end
+  end
+  local track = rawget(sb, "Track")
+  S.texOf(d, track, key .. "Track:")
+  local thumb = type(track) == "table" and rawget(track, "Thumb") or nil
+  if type(thumb) == "table" and thumb.CreateTexture then
+    S.texOf(d, thumb, key .. "Thumb:")
+    local t = thumb:CreateTexture(nil, "OVERLAY")
+    t:SetPoint("TOP", 0, 0); t:SetPoint("BOTTOM", 0, 0); t:SetWidth(4)
+    local c = NS.kit.C.text
+    t:SetColorTexture(c[1], c[2], c[3], 0.35)
+    table.insert(d.backs, t)
+  end
+  rawset(sb, "buiCard", true)
+  return true
+end
+-- a column header (the Who list's Name, Zone, Level, Class): a flat slate bar in place of the gold one
+function S.headerBar(d, b, key)
+  local K = NS.kit
+  if type(b) ~= "table" or not b.CreateTexture or rawget(b, "buiCard") then return false end
+  for _, k in ipairs({"Left", "Middle", "Right"}) do
+    local t = rawget(b, k) or (b.GetName and b:GetName() and rawget(_G, b:GetName() .. k))
+    if type(t) == "table" then S.fade(d, t, key .. k) end
+  end
+  local c = CreateFrame("Frame", nil, b)
+  c:SetPoint("TOPLEFT", 1, 0); c:SetPoint("BOTTOMRIGHT", -1, 2)
+  c:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
+  K.dress(c, K.C.card2, 0.9, K.C.edge, 4)
+  rawset(c, "buiOwn", true)
+  rawset(b, "buiCard", c)
+  table.insert(d.backs, c)
+  return true
+end
+-- is this one of our own frames (a card, a well)? the sweep leaves those alone
+function S.ours(d, ch)
+  if rawget(ch, "buiOwn") then return true end
+  d.ownSet = d.ownSet or {}
+  return d.ownSet[ch] and true or false
+end
+-- walk a window's frames once (and again when it opens, for parts the game makes late): borders fade, and buttons,
+-- text boxes, drop-downs and scroll bars get dressed. A list's rows (inside a ScrollBox) are left to the row hooks.
+function S.sweep(d, frame, depth, key)
+  if type(frame) ~= "table" or not frame.GetChildren or depth > 6 then return end
+  local n = 0
+  for _, ch in ipairs({frame:GetChildren()}) do
+    n = n + 1
+    if type(ch) == "table" and ch.GetObjectType and not S.ours(d, ch) and not rawget(ch, "buiCard") and not rawget(ch, "ScrollTarget") then
+      local ok, ot = pcall(ch.GetObjectType, ch)
+      ot = ok and ot or "Frame"
+      local nm = ch.GetName and ch:GetName()
+      local k = key .. (nm or tostring(n)) .. ":"
+      if ot == "EditBox" then S.editBox(d, ch, k)
+      elseif rawget(ch, "Track") and (rawget(ch, "Back") or rawget(ch, "Forward")) then S.scrollBar(d, ch, k)
+      elseif ot == "DropdownButton" then S.dropdown(d, ch, k)
+      elseif ot == "Button" and type(rawget(ch, "Left")) == "table" and type(rawget(ch, "Right")) == "table" and rawget(ch, "LeftActive") == nil
+        and rawget(ch, "LeftDisabled") == nil then S.panelButton(d, ch, k)
+      elseif ot ~= "Button" and ot ~= "CheckButton" and ot ~= "StatusBar" and ot ~= "ScrollFrame" then
+        S.chrome(d, ch, k)
+        S.sweep(d, ch, depth + 1, k)
+      end
+    end
+  end
+end
+-- the tabs: the bottom (or side) tabs, the round mode tabs and the row of tabs over the list
+function S.socialTabs(d, f, name)
+  local found = 0
+  for i = 1, 8 do
+    local tn = name .. "Tab" .. i
+    local tab = rawget(_G, tn)
+    if type(tab) == "table" and tab.CreateTexture and not rawget(tab, "buiCard") then
+      S.charTab(d, tab, tn, i)
+      local c = rawget(tab, "buiCard")
+      if c then c.selTex = rawget(tab, "MiddleActive") or rawget(tab, "LeftActive") or false; c.topTab = false; rawset(c, "buiOwn", true); S.hover(tab, c) end
+      found = found + 1
+    end
+  end
+  local mt = rawget(f, "ModeTabs")
+  local tabs = type(mt) == "table" and rawget(mt, "Tabs")
+  if type(tabs) == "table" then
+    for i, tab in ipairs(tabs) do
+      if type(tab) == "table" and tab.CreateTexture and not rawget(tab, "buiCard") then
+        local tn = name .. "ModeTab" .. i
+        for _, k in ipairs({"Background", "TabGlow", "SelectedTexture", "HighlightTexture"}) do S.fade(d, rawget(tab, k), d.key .. tn .. k) end
+        local icon, mask = rawget(tab, "Icon"), rawget(tab, "Mask")
+        if type(icon) == "table" and type(mask) == "table" and icon.RemoveMaskTexture then pcall(icon.RemoveMaskTexture, icon, mask) end
+        S.charTab(d, tab, tn, i)
+        local c = rawget(tab, "buiCard")
+        if c then c.selTex = rawget(tab, "SelectedTexture") or false; c.topTab = false; rawset(c, "buiOwn", true); S.hover(tab, c) end
+        found = found + 1
+      end
+    end
+  end
+  local hdr = rawget(f, "FriendsTabHeader")
+  local sys = type(hdr) == "table" and rawget(hdr, "TabSystem")
+  local top = type(sys) == "table" and (rawget(sys, "tabs") or {sys:GetChildren()}) or {}
+  for i, tab in ipairs(top) do
+    if type(tab) == "table" and tab.CreateTexture and not rawget(tab, "buiCard") then
+      local tn = name .. "TopTab" .. i
+      S.charTab(d, tab, tn, i)
+      local c = rawget(tab, "buiCard")
+      if c then c.selTex = rawget(tab, "MiddleActive") or rawget(tab, "LeftActive") or false; c.topTab = true; rawset(c, "buiOwn", true); S.hover(tab, c) end
+      found = found + 1
+    end
+  end
+  return found
+end
+-- which tab is chosen: the game's own chosen-art (faded, but still shown or hidden by the game), else the window's
+-- selected tab number
+function S.socialTabState(d)
+  if not (d.tabs and S.on and NS.get("skins", d.window)) then return end
+  local f = d.frame
+  local sel = type(f) == "table" and (rawget(f, "selectedTab") or (rawget(_G, "PanelTemplates_GetSelectedTab") and NS.V(PanelTemplates_GetSelectedTab, f)))
+  for _, tab in ipairs(d.tabs) do
+    local c = rawget(tab, "buiCard")
+    if type(c) == "table" and c.sel then
+      local st = c.selTex
+      if type(st) == "table" and st.IsShown then c.sel:SetShown(st:IsShown() and true or false)
+      elseif not c.topTab then c.sel:SetShown(sel == c.index) end
+    end
+  end
+end
+-- a list's rows: their frame art faded (headers get a flat slate bar), the game's highlight and selection kept
+function S.rowsOf(box)
+  local out = {}
+  if type(box) ~= "table" then return out end
+  if box.ForEachFrame then
+    pcall(box.ForEachFrame, box, function(fr) table.insert(out, fr) end)
+    if #out > 0 then return out end
+  end
+  local tgt = rawget(box, "ScrollTarget") or rawget(box, "ScrollChild")
+  if type(tgt) == "table" and tgt.GetChildren then for _, ch in ipairs({tgt:GetChildren()}) do table.insert(out, ch) end end
+  return out
+end
+function S.channelRow(d, row, key)
+  local K = NS.kit
+  if type(row) ~= "table" or not row.GetRegions or rawget(row, "buiRow") then return end
+  rawset(row, "buiRow", true)
+  local header = false
+  for _, k in ipairs({"Left", "Middle", "Right"}) do
+    local t = rawget(row, k)
+    if type(t) == "table" then S.fade(d, t, key .. k); header = true end
+  end
+  for i, r in ipairs({row:GetRegions()}) do
+    if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "Texture" and r.GetDrawLayer and S.LAYERS[r:GetDrawLayer() or ""] then
+      S.fade(d, r, key .. "r" .. i)
+    end
+  end
+  local nt = row.GetNormalTexture and row:GetNormalTexture()
+  if type(nt) == "table" then S.fade(d, nt, key .. "Normal"); header = true end
+  if header and row.CreateTexture then
+    local c = CreateFrame("Frame", nil, row)
+    c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+    c:SetFrameLevel(math.max(0, (row:GetFrameLevel() or 1) - 1))
+    K.dress(c, K.C.card2, 0.9, K.C.edge, 4)
+    rawset(c, "buiOwn", true)
+    table.insert(d.backs, c)
+  end
+end
+function S.channelRows(d)
+  if not (S.on and NS.get("skins", d.window)) then return end
+  local f = d.frame
+  for _, part in ipairs({"ChannelList", "ChannelRoster"}) do
+    local list = rawget(f, part)
+    local box = type(list) == "table" and (rawget(list, "ScrollBox") or list) or nil
+    for i, row in ipairs(S.rowsOf(box)) do
+      if part == "ChannelList" then S.channelRow(d, row, d.key .. part .. ":" .. tostring(row) .. ":") end
+    end
+  end
+end
+-- each time a Social window opens: the faded border faded again, parts the game made since then dressed
+function S.socialRefresh(d)
+  if not (S.on and NS.get("skins", d.window)) then return end
+  for _, b in ipairs(d.bits) do if b[1].SetAlpha and NS.hiddenBits[b[2]] then b[1]:SetAlpha(0) end end
+  d.ownSet = {}
+  for _, c in ipairs(d.backs) do d.ownSet[c] = true end
+  if d.card then d.ownSet[d.card] = true end
+  S.try(S.sweep, d, d.frame, 0, d.key .. "sweep:")
+  S.try(S.socialTabs, d, d.frame, d.name)
+  for _, bn in ipairs(S.SOCIAL_BUTTONS) do S.try(S.panelButton, d, rawget(_G, bn), d.key .. bn .. ":") end
+  for i = 1, 4 do
+    local h = rawget(_G, "WhoFrameColumnHeader" .. i)
+    if h then S.try(S.headerBar, d, h, d.key .. "WhoHeader" .. i .. ":") end
+  end
+  S.try(S.socialTabState, d)
+  S.try(S.channelRows, d)
+end
+function S.social(d, f, name)
+  d.frame, d.name = f, name
+  d.parts = {}
+  d.tabState = S.socialTabState
+  d.refresh = S.socialRefresh
+  local n = S.chrome(d, f, d.key) + S.portrait(d, f, name)
+  table.insert(d.parts, "border and portrait " .. n)
+  local ni = 0
+  for _, ik in ipairs(S.INSETS) do
+    local inset = rawget(f, ik)
+    if type(inset) == "table" then ni = ni + S.chrome(d, inset, d.key .. ik .. ":") end
+  end
+  for _, nm in ipairs(S.SOCIAL_INSETS) do ni = ni + S.chrome(d, rawget(_G, nm), d.key .. nm .. ":") end
+  for _, nm in ipairs(S.SOCIAL_PANES) do
+    local p = rawget(_G, nm)
+    if type(p) == "table" then ni = ni + S.chrome(d, p, d.key .. nm .. ":") end
+  end
+  table.insert(d.parts, "insets " .. ni)
+  local close = rawget(f, "CloseButton") or rawget(_G, name .. "CloseButton")
+  local tc = rawget(f, "TitleContainer")
+  if not close and type(tc) == "table" then close = rawget(tc, "CloseButton") end
+  if S.miniButton(d, close, d.key .. "Close:", "x") then table.insert(d.parts, "close") end
+  -- the Battle.net bar over the friends list (your tag and broadcast): a dark well in place of its art
+  local hdr = rawget(f, "FriendsTabHeader")
+  local bn = (type(hdr) == "table" and rawget(hdr, "BattlenetFrame")) or rawget(_G, "FriendsFrameBattlenetFrame")
+  if type(bn) == "table" and bn.CreateTexture and not rawget(bn, "buiCard") then
+    S.texOf(d, bn, d.key .. "Battlenet:")
+    local c = CreateFrame("Frame", nil, bn)
+    c:SetPoint("TOPLEFT", 0, 0); c:SetPoint("BOTTOMRIGHT", 0, 0)
+    c:SetFrameLevel(math.max(0, (bn:GetFrameLevel() or 1) - 1))
+    NS.kit.dress(c, NS.kit.C.deep, 0.9, NS.kit.C.edge, 4)
+    rawset(c, "buiOwn", true)
+    rawset(bn, "buiCard", c)
+    table.insert(d.backs, c)
+    table.insert(d.parts, "battle.net bar")
+  end
+  local dd = (type(hdr) == "table" and rawget(hdr, "StatusDropdown")) or rawget(_G, "FriendsFrameStatusDropdown")
+  if S.dropdown(d, dd, d.key .. "Status:") then table.insert(d.parts, "status") end
+  -- the Chat Channels window's own buttons
+  for _, k in ipairs({"NewButton", "SettingsButton"}) do
+    if S.panelButton(d, rawget(f, k), d.key .. k .. ":") then table.insert(d.parts, k) end
+  end
+  -- the ignore list opens beside the friends list: its own card
+  local ig = rawget(f, "IgnoreListWindow")
+  if type(ig) == "table" and ig.CreateTexture then
+    S.chrome(d, ig, d.key .. "Ignore:")
+    S.portrait(d, ig, "FriendsFrameIgnoreList")
+    S.sideCard(d, ig, "IgnoreListWindow")
+    local ic = rawget(ig, "buiCard")
+    if type(ic) == "table" then rawset(ic, "buiOwn", true) end
+    table.insert(d.parts, "ignore list")
+  end
+  S.socialRefresh(d)
+  local nb = 0
+  for _, b in ipairs(d.backs) do nb = nb + 1 end
+  table.insert(d.parts, "dressed " .. nb .. ", tabs " .. #(d.tabs or {}))
+  if f.HookScript and not rawget(f, "buiSocial") then
+    rawset(f, "buiSocial", true)
+    f:HookScript("OnShow", function() S.try(S.socialRefresh, d) end)
+  end
+  local hs = rawget(_G, "hooksecurefunc")
+  S.socialHooks = S.socialHooks or {}
+  if hs and rawget(_G, "PanelTemplates_SetTab") and not S.socialHooks.tab then
+    S.socialHooks.tab = true
+    hs("PanelTemplates_SetTab", function(fr)
+      for _, dn in ipairs({"FriendsFrame", "ChannelFrame"}) do
+        local dx = S.done[dn]
+        if dx and fr == dx.frame then S.try(S.socialRefresh, dx) end
+      end
+    end)
+  end
+  -- the channel list is filled again on every change: its new rows dressed after the game's update
+  for _, part in ipairs({"ChannelList", "ChannelRoster"}) do
+    local list = rawget(f, part)
+    if hs and type(list) == "table" and type(list.Update) == "function" and not S.socialHooks[part] then
+      S.socialHooks[part] = true
+      pcall(hs, list, "Update", function() S.try(S.channelRows, d) end)
+    end
+  end
+end
 
 -- (1.36) a friend's row: the name in their class colour and a dot for their status (green online, yellow away, red
 -- busy). Post-hooked after the game fills the row; the game's list, its buttons and clicks stay the game's.
@@ -637,6 +1051,12 @@ function S.classToken(name)
 end
 function S.friendRow(button)
   if not (S.on and NS.get("skins", "friends")) or type(button) ~= "table" then return end
+  -- (1.58) every row (Battle.net friends too): a slate background in place of the game's blue, set after the game's own
+  local bg = rawget(button, "background")
+  if type(bg) == "table" and bg.SetColorTexture then
+    local c = NS.kit.C.card2
+    bg:SetColorTexture(c[1], c[2], c[3], 0.85)
+  end
   local id = rawget(button, "id")
   if rawget(button, "buttonType") ~= nil and rawget(button, "buttonType") ~= rawget(_G, "FRIENDS_BUTTON_TYPE_WOW") then return end
   local get = NS.api("FriendList", "GetFriendInfoByIndex")
