@@ -360,7 +360,7 @@ add("skins", "Game windows", function()
   end
   if cd and cd.parts then table.insert(parts, "character parts: " .. (#cd.parts > 0 and table.concat(cd.parts, ", ") or "none")) end
   -- (1.60.1) the Social windows: what was found and dressed in the friends list and Chat Channels, and any error
-  for _, n in ipairs({"FriendsFrame", "ChannelFrame"}) do
+  for _, n in ipairs({"FriendsFrame", "ChannelFrame", "CommunitiesFrame"}) do
     local sd = S.done[n]
     if sd and sd.parts then table.insert(parts, n .. " parts: " .. (#sd.parts > 0 and table.concat(sd.parts, ", ") or "none")) end
   end
