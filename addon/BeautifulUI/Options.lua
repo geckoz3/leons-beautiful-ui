@@ -253,7 +253,7 @@ function O.control(parent, K, d, x, y, w)
     show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
     tipOn(show, L["Show this bar"], L["On or off for this bar. Out of the box bars 1 and 2 show, the side bars 4 and 5, bars 6 to 8 when the game had them on, and the stance and pet bars."])
     table.insert(c.parts, show)
-    -- (1.46.0) the bar's scale, in place of its Small/Medium/Large; from a bar's own box the card's Scale slider does it
+    -- (1.47.0) the bar's scale, in place of its Small/Medium/Large; from a bar's own box the card's Scale slider does it
     local sz = false
     if d.pick then top = top + 28
     else

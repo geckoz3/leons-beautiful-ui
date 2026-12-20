@@ -72,7 +72,7 @@ function AB.wanted(d)
 end
 function AB.size(d)
   local o = d and AB.own(d)
-  -- (1.46.0) a bar's own size is now its scale (its box in move-frames mode); the old Small/Medium/Large per bar is left out
+  -- (1.47.0) a bar's own size is now its scale (its box in move-frames mode); the old Small/Medium/Large per bar is left out
   local s = AB.SIZE[NS.get("actionbars", "size")] or AB.SIZE.M
   if d and d.small then s = math.floor(s * AB.SMALL + 0.5) end
   return s
@@ -129,7 +129,7 @@ function AB.below(id)
   local h = 0
   for _, e in ipairs(AB.stack()) do
     if e == id then return h end
-    -- (1.46.0) a bar's own scale makes it taller in the stack
+    -- (1.47.0) a bar's own scale makes it taller in the stack
     h = h + AB.height(AB.byId[e]) * NS.ownScale(e) + AB.GAP
   end
   return h

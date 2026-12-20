@@ -251,7 +251,7 @@ end
 -- ---------------------------------------------------------------- scale
 -- Quick > Scale: every frame Beautiful UI draws, not the game's own UI scale
 NS.scaled = {}
--- (1.46.0) a frame's own scale (its box in move-frames mode), on top of Quick > Scale; frames know their id from
+-- (1.47.0) a frame's own scale (its box in move-frames mode), on top of Quick > Scale; frames know their id from
 -- NS.mover.add (NS.scaleId)
 NS.scaleId = NS.scaleId or {}
 NS.SCALE_LO, NS.SCALE_HI = 0.5, 2

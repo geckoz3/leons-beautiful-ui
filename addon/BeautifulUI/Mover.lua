@@ -16,7 +16,7 @@ function MV.add(frame, id, label, mod, opts)
   local e = {frame = frame, id = id, label = label, mod = mod, opts = opts or {}}
   table.insert(MV.list, e)
   MV.byId[id] = e
-  -- (1.46.0) the frame's own scale goes with its id
+  -- (1.47.0) the frame's own scale goes with its id
   NS.scaleId[frame] = id
   if NS.ownScale(id) ~= 1 then NS.LK.safe(nil, function() frame:SetScale(NS.scaleOf(frame)) end) end
   MV.place(id)
@@ -852,7 +852,7 @@ function MV.select(e)
   card.body = body
   local y = K.heading(body, e.label, L["Its settings; Reset position puts it back where the layout has it."], 272)
   local defs = {}
-  -- (1.46.0) a frame's card holds that frame's own settings only: its scale, an action bar's shape, its pin. The
+  -- (1.47.0) a frame's card holds that frame's own settings only: its scale, an action bar's shape, its pin. The
   -- settings its whole part shares are one click away (All settings)
   y = MV.scaleControl(body, K, e, y)
   local bar = e.mod == "actionbars" and NS.bars and NS.bars.byId and NS.bars.byId[e.id]
@@ -880,11 +880,11 @@ function MV.select(e)
   return card
 end
 
--- (1.46.0) the settings page of each part, for All settings on a frame's card
+-- (1.47.0) the settings page of each part, for All settings on a frame's card
 MV.PAGE = {unitframes = "unitframes", party = "party", raid = "party", actionbars = "actionbars", minimap = "minimap",
   infobar = "minimap", tooltips = "tooltips", chat = "tooltips", nameplates = "nameplates", questtracker = "skins",
   skins = "skins", bags = "bags", reminders = "reminders"}
--- (1.46.0) a frame's own scale: a slider from 50% to 200%, on top of Quick > Scale. It applies when you let go (or after
+-- (1.47.0) a frame's own scale: a slider from 50% to 200%, on top of Quick > Scale. It applies when you let go (or after
 -- a short pause), so the frame doesn't jump under the mouse; the box follows.
 function MV.scaleSet(id, v)
   local all = NS.LK.copy(NS.get("mover", "frames") or {})
