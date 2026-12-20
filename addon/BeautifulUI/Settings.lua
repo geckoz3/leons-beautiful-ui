@@ -249,7 +249,7 @@ opt({mod = "chat", key = "copy", kind = "toggle", default = true, card = "Chat",
 opt({mod = "chat", key = "history", kind = "toggle", default = true, card = "Chat", label = "Keep chat after reload",
   tip = "Each window's last 200 lines of player chat come back after Reload UI or logging in again, for a day. Lines the game hides from addons, like chat in a boss fight, aren't kept."})
 opt({mod = "chat", key = "buttons", kind = "toggle", default = false, card = "Chat", label = "Side buttons",
-  tip = "The game's buttons beside the chat: the chat menu, channels, voice and speech. Off keeps the chat clean."})
+  tip = "The game's buttons for friends, channels, voice and the chat menu, in a column inside the chat's left edge. Off hides them."})
 opt({mod = "chat", key = "tabs", kind = "toggle", default = true, card = "Chat", label = "Tabs always shown",
   tip = "The tabs stay readable instead of fading out when the mouse leaves the chat."})
 opt({mod = "chat", key = "fade", kind = "toggle", default = true, card = "Chat", label = "Fade old lines",

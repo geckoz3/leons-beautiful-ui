@@ -205,7 +205,7 @@ local T = {
   ["Back to the newest line"] = "Back to the newest line",
   ["Drag to resize the chat"] = "Drag to resize the chat",
   ["Side buttons"] = "Side buttons",
-  ["The game's buttons beside the chat: the chat menu, channels, voice and speech. Off keeps the chat clean."] = "The game's buttons beside the chat: the chat menu, channels, voice and speech. Off keeps the chat clean.",
+  ["The game's buttons for friends, channels, voice and the chat menu, in a column inside the chat's left edge. Off hides them."] = "The game's buttons for friends, channels, voice and the chat menu, in a column inside the chat's left edge. Off hides them.",
   ["Tabs always shown"] = "Tabs always shown",
   ["The tabs stay readable instead of fading out when the mouse leaves the chat."] = "The tabs stay readable instead of fading out when the mouse leaves the chat.",
   ["Bag buttons"] = "Bag buttons",
@@ -795,7 +795,7 @@ T.GUIDE = {
     {"Target line", "Who the player or creature is targeting (You when it's you)."},
   }},
   {"Chat", "A slim chat (Tooltips and chat page, /bui chat). The windows stay the game's: docking, tabs, channels and its own chat settings.", {
-    {"Look", "One card holds a window's tabs (the chosen one underlined in your theme's colour), its lines and the typing box. Your look's font, small, medium or large. The game's side buttons, scroll bar and window art are hidden (Side buttons gives the buttons back)."},
+    {"Look", "One card holds a window's tabs (the chosen one underlined in your theme's colour), its lines and the typing box. Your look's font, small, medium or large. The game's scroll bar and window art are hidden; with Side buttons on, the friends, channels and chat menu buttons stand in a column inside the card."},
     {"Tabs", "Drawn by Beautiful UI over the game's own tabs, which still take your clicks: left-click to switch, right-click for the game's menu (new window, rename, settings), drag to undock. Tabs always shown keeps them readable."},
     {"Scrolling", "Scroll with the mouse wheel. A slim bar inside the card's right edge shows where you are, and an arrow at the bottom takes you back to the newest line."},
     {"Resize", "Drag the grip at the chat's bottom right corner. The size is kept for your account and comes back at login."},

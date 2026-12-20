@@ -3,6 +3,18 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.44.2 (2026-12-20)
+
+Reload UI is enough.
+
+- **Side buttons** (Chat card): the friends, channels and chat menu buttons now stand in a column inside the chat's
+  left edge, smaller, instead of sticking out beside it. Off hides them as before.
+- **Fixed:** a second card could sit over the chat's tabs (a second copy button showed under the first), so the tabs
+  were hard to read. A window is now counted as docked from the game's own record too (`Chat.lua`, `CH.docked`), and
+  our tabs are kept one layer above the chat every time the game re-levels it. Unchosen tabs are a little brighter.
+- **Fixed:** an error in the chat's watcher stopped it for the rest of the session; it now keeps running and the
+  self-check shows the error.
+
 ## 1.44.1 (2026-12-20)
 
 Reload UI is enough.

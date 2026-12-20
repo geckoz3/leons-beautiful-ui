@@ -25,14 +25,16 @@ CH.EVENTS = {"CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "CHAT_MSG_WHIS
   "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE"}
 CH.TOP = 30 -- the tab strip at the card's top
 -- the game's buttons beside the chat (menu, channels, voice, speech): hidden unless Side buttons is on
-CH.SIDE = {"ChatFrameMenuButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton",
-  "TextToSpeechButton", "QuickJoinToastButton", "FriendsMicroButton"}
+-- (1.44.2) with Side buttons on they stand in a column inside the card's left edge, top to bottom in this order
+CH.SIDE = {"QuickJoinToastButton", "FriendsMicroButton", "ChatFrameChannelButton", "ChatFrameToggleVoiceDeafenButton",
+  "ChatFrameToggleVoiceMuteButton", "TextToSpeechButton", "ChatFrameMenuButton"}
+CH.SIDEW, CH.SIDE_SCALE = 30, 0.8
 CH.LINK = "addon:BeautifulUI:url:"
 CH.MAX_LINES = 300
 CH.KEEP_MAX = 200          -- lines kept per window across Reload UI
 CH.KEEP_FOR = 24 * 3600    -- and for a day
 CH.MIN_W, CH.MIN_H, CH.MAX_W, CH.MAX_H = 260, 100, 1400, 900
-CH.TAB_OFF = {0.72, 0.76, 0.80}
+CH.TAB_OFF = {0.80, 0.83, 0.86}
 
 -- ---------------------------------------------------------------- hiding the game's parts (alpha and mouse only)
 -- a texture the game fades in and out itself (the window's art, on mouse-over) is emptied, not just faded
@@ -96,22 +98,82 @@ function CH.hideParts(i)
   if type(bf) == "table" then CH.blankAll(bf, "chat:" .. name .. ":bf") end
 end
 function CH.side()
-  local show = NS.get("chat", "buttons")
-  if show then CH.unmute("chat:side:"); return end
-  for _, n in ipairs(CH.SIDE) do CH.mute(rawget(_G, n), "chat:side:" .. n) end
+  local show = NS.get("chat", "buttons") and true or false
+  local mine = {}
+  for _, n in ipairs(CH.SIDE) do
+    local b = rawget(_G, n)
+    if type(b) == "table" then
+      mine[b] = true
+      if show then CH.unmute("chat:side:" .. n .. ":") else CH.unseat(n); CH.mute(b, "chat:side:" .. n .. ":") end
+    end
+  end
+  -- the rest of the game's column (scroll buttons on older clients, minimize) stays hidden either way
   for i, cf in pairs(CH.frames) do
     local bf = rawget(cf, "buttonFrame") or rawget(_G, "ChatFrame" .. i .. "ButtonFrame")
     if type(bf) == "table" and bf.GetChildren then
-      for n, k in ipairs({bf:GetChildren()}) do CH.mute(k, "chat:side:" .. i .. ":" .. n) end
+      for n, k in ipairs({bf:GetChildren()}) do if not mine[k] then CH.mute(k, "chat:col:" .. i .. ":" .. n) end end
     end
   end
+  CH.seatSig = nil
+  CH.seat()
+  for i in pairs(CH.frames) do CH.place(i) end
+end
+-- the shown side buttons, stacked in the column inside the card (their places are put back when Side buttons goes off)
+CH.orig = {}
+function CH.seat()
+  local cf = CH.frames[1]
+  if not (cf and NS.get("chat", "buttons")) then return end
+  local list, sig = {}, ""
+  for _, n in ipairs(CH.SIDE) do
+    local b = rawget(_G, n)
+    if type(b) == "table" and b.IsShown and b:IsShown() and b.SetPoint then table.insert(list, {n, b}); sig = sig .. n .. ";" end
+  end
+  local first = list[1] and list[1][2]
+  local _, rel = first and first.GetPoint and first:GetPoint(1)
+  if sig == CH.seatSig and (not first or rel == cf) then return end
+  CH.seatSig = sig
+  NS.LK.safe("chat side", function()
+    local prev
+    local k = CH.SIDE_SCALE
+    for _, e in ipairs(list) do
+      local n, b = e[1], e[2]
+      if not CH.orig[n] then
+        local pts = {}
+        for j = 1, (b.GetNumPoints and b:GetNumPoints() or 1) do pts[j] = {b:GetPoint(j)} end
+        CH.orig[n] = {pts = pts, scale = b.GetScale and b:GetScale() or 1}
+      end
+      if b.SetScale then b:SetScale(k) end
+      b:ClearAllPoints()
+      if prev then b:SetPoint("TOP", prev, "BOTTOM", 0, -2)
+      else b:SetPoint("TOP", cf, "TOPLEFT", -(6 + CH.SIDEW / 2) / k, -2 / k) end
+      prev = b
+    end
+  end)
+end
+function CH.unseat(n)
+  local o, b = CH.orig[n], rawget(_G, n)
+  if not (o and b) then return end
+  CH.orig[n] = nil
+  NS.LK.safe("chat unseat " .. n, function()
+    if b.SetScale then b:SetScale(o.scale or 1) end
+    b:ClearAllPoints()
+    for _, p in ipairs(o.pts) do if p[1] then b:SetPoint(p[1], p[2], p[3], p[4], p[5]) end end
+  end)
 end
 
 -- ---------------------------------------------------------------- the card
 function CH.docked(i)
   if i == 1 then return true end
   local cf = CH.frames[i]
-  return cf and rawget(cf, "isDocked") and true or false
+  if not cf then return false end
+  if rawget(cf, "isDocked") then return true end
+  -- (1.44.2) the game's own record too: name, size, r, g, b, alpha, shown, locked, docked
+  local info = rawget(_G, "GetChatWindowInfo")
+  if info then
+    local r = {pcall(info, i)}
+    if r[1] and r[10] and r[10] ~= 0 then return true end
+  end
+  return false
 end
 -- the window a card follows: a docked window's card covers the whole dock (ChatFrame1's place)
 function CH.base(i) return CH.docked(i) and CH.frames[1] or CH.frames[i] end
@@ -120,6 +182,8 @@ function CH.selected()
   if dock and get then local ok, w = pcall(get, dock); if ok and type(w) == "table" then return w end end
   local gdm = rawget(_G, "GeneralDockManager")
   local w = gdm and rawget(gdm, "selected")
+  if type(w) == "table" then return w end
+  w = rawget(_G, "SELECTED_DOCK_FRAME") or rawget(_G, "SELECTED_CHAT_FRAME")
   return type(w) == "table" and w or CH.frames[1]
 end
 function CH.dress(i)
@@ -161,7 +225,11 @@ function CH.place(i)
   local open = eb and eb.IsShown and eb:IsShown() and true or false
   CH.based[i], CH.open[i] = base, open
   card:ClearAllPoints()
-  card:SetPoint("TOPLEFT", base, "TOPLEFT", -6, CH.TOP)
+  -- (1.44.2) the dock's card is wider by the side buttons' column while they show
+  local side = (CH.docked(i) and NS.get("chat", "buttons")) and CH.SIDEW or 0
+  CH.sided = CH.sided or {}
+  CH.sided[i] = side
+  card:SetPoint("TOPLEFT", base, "TOPLEFT", -6 - side, CH.TOP)
   if open then card:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 2, -4) else card:SetPoint("BOTTOMRIGHT", base, "BOTTOMRIGHT", 6, -6) end
   card.ebRule:ClearAllPoints()
   card.ebRule:SetPoint("TOPLEFT", base, "BOTTOMLEFT", 0, -4); card.ebRule:SetPoint("TOPRIGHT", base, "BOTTOMRIGHT", 0, -4)
@@ -238,12 +306,13 @@ function CH.tabs(over)
   if gdm.GetAlpha and gdm:GetAlpha() ~= 0 then gdm:SetAlpha(0) end
   local shown = gdm.IsShown and gdm:IsShown() and true or false
   if s:IsShown() ~= shown then s:SetShown(shown) end
-  -- one layer above the dock's card
-  local card = CH.cards[1]
-  if card and not CH.layered then
-    CH.layered = true
-    s:SetFrameStrata(card:GetFrameStrata() or "LOW")
-    s:SetFrameLevel((card:GetFrameLevel() or 1) + 10)
+  -- one layer above the chat and its card (checked every time: the game re-levels chat frames)
+  local cf1 = CH.frames[1]
+  if cf1 then
+    local st = cf1:GetFrameStrata() or "LOW"
+    if s:GetFrameStrata() ~= st then s:SetFrameStrata(st) end
+    local lv = (cf1:GetFrameLevel() or 1) + 20
+    if (s:GetFrameLevel() or 0) < lv then s:SetFrameLevel(lv) end
   end
   local sel, K = CH.selected(), NS.kit
   for i, cf in pairs(CH.frames) do
@@ -432,7 +501,12 @@ function CH.replay()
 end
 
 -- ---------------------------------------------------------------- watching (no hooks on the game's chat code)
+-- never lets an error stop the ticker: it's kept for the self-check
 function CH.update()
+  local ok, err = pcall(CH.updateNow)
+  if not ok then CH.err = tostring(err) end
+end
+function CH.updateNow()
   if not CH.on then return end
   local over = false
   local sel = CH.selected()
@@ -441,7 +515,9 @@ function CH.update()
     local open = eb and eb.IsShown and eb:IsShown() and true or false
     if CH.based[i] ~= CH.base(i) or CH.open[i] ~= open then CH.place(i); CH.placeBar(i) elseif not CH.editAt(i) then CH.placeEdit(i) end
     -- in the dock, only the chosen window's card (the others' would stack over the tabs)
-    local want = not CH.docked(i) or sel == cf
+    local want = (not CH.docked(i)) or sel == cf
+    local side = (CH.docked(i) and NS.get("chat", "buttons")) and CH.SIDEW or 0
+    if CH.sided and CH.sided[i] ~= side then CH.place(i) end
     if card:IsShown() ~= want then card:SetShown(want) end
     -- the grip resizes the dock (a window of its own keeps the game's grip)
     if card.grip then card.grip:SetShown(CH.docked(i)) end
@@ -449,6 +525,7 @@ function CH.update()
     over = over or o
     CH.scrollLook(i, o)
   end
+  if NS.get("chat", "buttons") then CH.seat() end
   CH.tabs(over or (CH.stripFrame and CH.stripFrame.IsMouseOver and CH.stripFrame:IsMouseOver()) or false)
 end
 
@@ -601,6 +678,7 @@ NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
   disable = function()
     CH.on = false
     NS.LK.untick("bui chat")
+    for n in pairs(CH.orig) do CH.unseat(n) end
     CH.unmute("chat:"); CH.unblank(); NS.showBits("chat:")
     if CH.gdm and CH.gdm.SetAlpha then CH.gdm:SetAlpha(1) end
     if CH.stripFrame then CH.stripFrame:Hide() end
