@@ -87,6 +87,14 @@ function CH.dress(i)
           CH.settingAlpha = true; self:SetAlpha(1); CH.settingAlpha = false
         end
       end)
+      -- (1.36.2) and the same for the words, which some clients fade apart from the tab
+      if tx and tx.SetAlpha then
+        hooksecurefunc(tx, "SetAlpha", function(self, a)
+          if CH.on and NS.get("chat", "tabs") and not CH.settingAlpha and type(a) == "number" and a < 1 then
+            CH.settingAlpha = true; self:SetAlpha(1); CH.settingAlpha = false
+          end
+        end)
+      end
     end
   end
   local eb = rawget(_G, name .. "EditBox")
@@ -150,12 +158,15 @@ function CH.tabLook()
       tab:SetFrameLevel((card:GetFrameLevel() or 0) + 3)
     end
     local c = on and K.C.text or CH.TAB_OFF
-    if tx and tx.SetTextColor then tx:SetTextColor(c[1], c[2], c[3]) end
+    if tx and tx.SetTextColor then tx:SetTextColor(c[1], c[2], c[3], 1) end
+    -- (1.36.2) the game can fade the tab's words on their own: they stay at full strength too
+    if tx and tx.SetAlpha and NS.get("chat", "tabs") then tx:SetAlpha(1) end
+    if tx and tx.SetShadowOffset then tx:SetShadowOffset(1, -1); tx:SetShadowColor(0, 0, 0, 1) end
     if tab.buiLine then tab.buiLine:SetShown(on) end
     if NS.get("chat", "tabs") and tab.SetAlpha and tab.IsShown and tab:IsShown() then tab:SetAlpha(1) end
   end
 end
-CH.TAB_OFF = {0.74, 0.78, 0.82}
+CH.TAB_OFF = {0.86, 0.89, 0.92}
 CH.STRATA = {BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8}
 function CH.tabText(tab, i)
   local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")

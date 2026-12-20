@@ -1542,6 +1542,22 @@ return over == w, p[2] == w, p[3], q[2] == T.anchor""", ns51)
 check("(1.36.1) with the bag window over the tooltip spot, tooltips sit beside the bags; closed, back at the spot", r == (True, True, "BOTTOMLEFT", True), r)
 check("no errors from the critique fixes", ns51.lastError is None, ns51.lastError)
 
+# ---------------------------------------------------------------- 52. 1.36.2: critique fixes (empty action slots, chat tab words)
+L52, ns52 = boot(saved="{schema = 2, setupDone = true}", before="""__has = {[1] = true}
+function HasAction(a) return __has[a] == true end
+__cur = nil
+function GetCursorInfo() return __cur end""")
+r = lua(L52, """local AB = NS.bars; local b1, b2 = _G.ActionButton1, _G.ActionButton2; b1.action, b2.action = 1, 2
+AB.tintAll(); local a, b = rawget(b1, 'buiBack'):GetAlpha(), rawget(b2, 'buiBack'):GetAlpha()
+__cur = 'spell'; AB.tintAll(); local c = rawget(b2, 'buiBack'):GetAlpha(); __cur = nil; AB.tintAll()
+return a, b, c, rawget(b2, 'buiBack'):GetAlpha()""", ns52)
+check("(1.36.2) an empty action slot is a faint outline; it comes back while you drag something to drop", r == (1, 0.25, 1, 0.25), r)
+r = lua(L52, """local CH = NS.chat; local tab = CH.tabs[1]; local tx = CH.tabText(tab, 1); tx:SetAlpha(0.3); local a = tx:GetAlpha()
+NS.set('chat', 'tabs', false); tx:SetAlpha(0.3); local b = tx:GetAlpha(); NS.set('chat', 'tabs', true)
+return a, b""", ns52)
+check("(1.36.2) a chat tab's words stay at full strength when the game fades them (Tabs always shown)", r == (1, 0.3), r)
+check("no errors from the 1.36.2 fixes", ns52.lastError is None, ns52.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))
