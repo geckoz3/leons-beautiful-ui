@@ -1072,6 +1072,7 @@ function B.build(kind)
   K.dress(w, C.card, 0.97, C.edge, 12)
   NS.skin.lift(w, 12, true)
   NS.skin.header(w, 30, C.line)
+  if NS.skin.backdrop then NS.skin.backdrop(w, 12) end
   w:Hide()
   NS.scaleFrame(w)
   w.title = K.text(w, 14, C.line, K.BOLD)

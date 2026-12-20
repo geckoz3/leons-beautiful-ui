@@ -775,6 +775,14 @@ check("game windows off: every window stays the game's", r == ("off", 1, None), 
 L19, ns19 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {skins = {merchant = false}}, pos = {}}}}")
 r = lua(L19, "return __merchantArt[1]:GetAlpha(), NS.skins.done.MerchantFrame, CharacterFrame.NineSlice:GetAlpha()", ns19)
 check("one window off from the start: that one is left alone, the others restyled", r == (1, None, 0), r)
+r = lua(L17, """local c = NS.skins.done.CharacterFrame.card; local b = c.backArt; local SK = NS.skin
+c:SetSize(380, 420); SK.drawBacks()
+local on = {b ~= nil, b.art:IsShown(), b.shade:IsShown()}
+NS.set('look', 'artAll', false); local off = {b.art:IsShown(), b.shade:IsShown()}
+NS.set('look', 'artAll', true); NS.set('look', 'artLevel', 0); local lv0 = b.art:IsShown()
+NS.set('look', 'artLevel', 3); local _, _, _, a = b.shade:GetVertexColor()
+return on[1], on[2], on[3], off[1], off[2], lv0, b.art:IsShown(), #SK.backs >= 1""", ns17)
+check("(1.41) the theme's picture behind a game window: off with Other windows off or Game art Off, back at Strong", r == (True, True, True, False, False, False, True, True), r)
 
 # ---------------------------------------------------------------- 26. 1.7 and 1.12: bags
 L20, ns20 = boot(saved="{schema = 2, setupDone = true}")

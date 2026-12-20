@@ -13,7 +13,7 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
+NS.BUDGET = {quick = 11, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
   chat = 10, bags = 9, skins = 28}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
@@ -49,11 +49,13 @@ opt({mod = "quick", key = "scale", kind = "slider", default = 1, lo = 0.7, hi = 
   fmt = function(v) return math.floor(v * 100 + 0.5) .. "%" end})
 opt({mod = "look", key = "theme", kind = "theme", default = "class", card = "Look", label = "Theme", reload = true,
   tip = "The colour through every frame and window. Your class: the class you log in on."})
-opt({mod = "look", key = "artPick", kind = "picture", default = nil, card = "Look", label = "Picture behind the settings window",
-  tip = "One of the theme's loading screens from the game, behind the settings window."})
+opt({mod = "look", key = "artPick", kind = "picture", default = nil, card = "Look", label = "Picture behind windows",
+  tip = "One of the theme's loading screens from the game, behind the settings window and (with Other windows on) your bags, bank and the game's windows."})
 opt({mod = "look", key = "artLevel", kind = "choice", default = 2, card = "Look", label = "Game art",
-  tip = "How strongly the picture shows behind the settings window.",
+  tip = "How strongly the picture shows behind the windows. Other windows get a thicker shade, so their text stays easy to read.",
   choices = {{0, "Off"}, {1, "Soft"}, {2, "Medium"}, {3, "Strong"}}})
+opt({mod = "look", key = "artAll", kind = "toggle", default = true, card = "Look", label = "Other windows", more = true,
+  tip = "The picture also shows behind your bags, bank and the game's windows (character, spellbook, mail and the rest). Off: only behind the settings window."})
 opt({mod = "look", key = "edges", kind = "choice", default = "round", card = "Look", label = "Edges", reload = true,
   tip = "Rounded corners (the Soft Slate look) or square corners with 1px outlines, everywhere.",
   choices = {{"round", "Rounded"}, {"square", "Square"}}})

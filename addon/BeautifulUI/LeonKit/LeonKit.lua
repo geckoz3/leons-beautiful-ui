@@ -10,7 +10,7 @@
 -- This file: the library table, safe calls (V, api), each addon's event bus (on, emit), timers, the combat queue,
 -- the shared ticker, and money and time formatting. LK.attach(NS, opts) gives an addon all of it on its NS.
 -- Skin.lua (look), Widgets.lua (kit) and Window.lua (window, guide, self-check runner) load after this file.
-local MAJOR, MINOR = "LeonKit-1", 6
+local MAJOR, MINOR = "LeonKit-1", 7
 
 LeonKit = type(LeonKit) == "table" and LeonKit or {}
 local LK = LeonKit[MAJOR]
