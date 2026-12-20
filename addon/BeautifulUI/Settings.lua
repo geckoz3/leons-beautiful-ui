@@ -146,8 +146,8 @@ opt({mod = "party", key = "range", kind = "toggle", default = true, card = "Heal
 opt({mod = "party", key = "debuffs", kind = "choice", default = "all", card = "Buffs and debuffs", label = "Debuffs",
   tip = "Up to three debuffs beside each party member (two inside each raid frame), edged in their kind's colour (magic, curse, poison, disease).",
   choices = {{"all", "All"}, {"dispel", "You can remove", "Only the ones your spells can take off."}, {"none", "None"}}})
-opt({mod = "party", key = "buffs", kind = "choice", default = "mine", card = "Buffs and debuffs", label = "Buffs",
-  tip = "Up to three buffs after a party member's debuffs, smaller. Raid frames leave buffs off.",
+opt({mod = "party", key = "buffs", kind = "choice", default = "all", card = "Buffs and debuffs", label = "Buffs",
+  tip = "Choose which buffs appear in the compact party and raid rows. Hover over a member to see all effects.",
   choices = {{"mine", "Yours", "Only buffs you cast on them."}, {"all", "All"}, {"none", "None"}}})
 opt({mod = "party", key = "show", kind = "choice", default = "always", card = "Party", label = "Show", choices = SHOW, more = true,
   tip = "When the party and raid frames show while you're in a group."})
