@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.44.1 (2026-12-20)
+
+Reload UI is enough.
+
+- **Each bar:** the button size choice "As all" is now called **Match**: the bar matches the Button size on the Action
+  bars card. Its tooltip says so.
+
 ## 1.44.0 (2026-12-20)
 
 Reload UI is enough.

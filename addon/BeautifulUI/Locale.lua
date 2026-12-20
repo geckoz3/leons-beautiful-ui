@@ -685,8 +685,7 @@ local T = {
   ["Pick a bar, then its own settings: whether it shows, its button size, how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."] = "Pick a bar, then its own settings: whether it shows, its button size, how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden.",
   ["Show this bar"] = "Show this bar",
   ["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."] = "On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden.",
-  ["As all"] = "As all",
-  ["This bar's own button size, or the size every bar has."] = "This bar's own button size, or the size every bar has.",
+  ["Match uses the Button size from the Action bars card; Small, Medium or Large gives this bar its own."] = "Match uses the Button size from the Action bars card; Small, Medium or Large gives this bar its own.",
   ["Rows"] = "Rows",
   ["Columns"] = "Columns",
 }

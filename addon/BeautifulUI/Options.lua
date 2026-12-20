@@ -253,11 +253,11 @@ function O.control(parent, K, d, x, y, w)
     show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
     tipOn(show, L["Show this bar"], L["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."])
     table.insert(c.parts, show)
-    local sz = K.seg(c, {{"same", L["As all"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
+    local sz = K.seg(c, {{"same", L["Match"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
       function() return own()[4] or "same" end, function(v) local n, cols = nc(); put(n, cols, nil, v) end,
       math.min(72, math.floor((w - 18) / 4)))
     sz:SetPoint("TOPLEFT", 0, top - 28)
-    tipOn(sz, L["Button size"], L["This bar's own button size, or the size every bar has."])
+    tipOn(sz, L["Button size"], L["Match uses the Button size from the Action bars card; Small, Medium or Large gives this bar its own."])
     table.insert(c.parts, sz)
     local rows = {
       {"Buttons", function() local n = shape(); return n end, function(v) local _, cols = shape(); put(v, cols) end},
