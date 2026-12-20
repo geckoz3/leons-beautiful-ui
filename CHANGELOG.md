@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.39.0 (2026-12-20)
+
+Every action bar can have its own settings. Reload UI is enough.
+
+- **Action bars, Each bar card** (was Bar shape): pick a bar, then turn it on or off, give it its own button size
+  (or As all) and set its Buttons, Rows and Columns. The Action bars card's choices still go for every bar you leave
+  as it is, and Reset gives every bar back to them.
+- **Extra bars 1 to 3** can now be turned on here even when the game had them hidden, so all eight bars are yours.
+- The bottom bars and extra bars stay together in one stack: a bar you turn off leaves no gap, and the bars above a
+  bigger or taller one move up.
+
 ## 1.38.4 (2026-12-20)
 
 Two action bar fixes from your screenshots. Reload UI is enough.

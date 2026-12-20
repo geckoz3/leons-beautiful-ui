@@ -1603,7 +1603,7 @@ for _, x in ipairs(NS.options.live) do if rawget(x, 'rows') and rawget(x, 'pick'
 c.rows[1][3](10); c.rows[2][3](2); local v = NS.get('actionbars', 'shapes').bar1
 local a, b = v[1], v[2]; c.rows[3][3](10); local r2 = c.rows[2][2](); NS.set('actionbars', 'shapes', nil)
 return fail, a, b, r2, c.rows[1][2]()""", ns53)
-check("(1.37) the Bar shape card: Buttons 10, then Rows 2 makes 5 columns; Columns 10 makes 1 row", r == (None, 10, 5, 1, 12), r)
+check("(1.37) the Each bar card: Buttons 10, then Rows 2 makes 5 columns; Columns 10 makes 1 row", r == (None, 10, 5, 1, 12), r)
 check("no errors from the 1.37 bar shapes", ns53.lastError is None, ns53.lastError)
 L54, ns54 = boot(saved="{schema = 2, setupDone = true}", before="""function IsEquippedAction(a) return a == 3 end""")
 r = lua(L54, """local B = NS.bars.bars; NS.set('actionbars', 'shapes', {bar2 = {12, 3}}); __runTimers()
@@ -1616,6 +1616,24 @@ r = lua(L54, """local AB = NS.bars; ActionButton3.action, ActionButton4.action =
 return ActionButton3.buiEquip:IsShown(), ActionButton4.buiEquip:IsShown(), rawget(ActionButton3, 'Border') and rawget(ActionButton3, 'Border'):GetAlpha()""", ns54)
 check("(1.37.1) an equipped item gets our green outline round the square; the game's own border is faded", r[0] is True and r[1] is False and r[2] in (0, None), r)
 check("no errors from the 1.37.1 fixes", ns54.lastError is None, ns54.lastError)
+
+# ---------------------------------------------------------------- 1.39: each action bar's own settings
+L55, ns55 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L55, """local B = NS.bars.bars; local was = B.bar8.holder:IsShown()
+NS.set('actionbars', 'shapes', {bar8 = {12, 12, true}, bar2 = {12, 12, false}, bar1 = {12, 12, nil, 'L'}}); __runTimers()
+return was, B.bar8.holder:IsShown(), B.bar2.holder:IsShown(), ActionButton1:GetWidth(), MultiBar5Button1:GetWidth(),
+  B.bar6.holder.points[1][5], NS.mover.byId.bar8 ~= nil""", ns55)
+check("(1.39) a bar's own settings: an extra bar the game hid shows, the bottom left one hides, the main bar large on its own; the stack closes up", r == (False, True, False, 42, 36, 64, True), r)
+r = lua(L55, """NS.set('actionbars', 'shapes', nil); NS.ui.open('actionbars'); local fail = NS.ui.pages.actionbars.failed; local c
+for _, x in ipairs(NS.options.live) do if rawget(x, 'show') and rawget(x, 'pick') then c = x end end
+c.pick = 'bar3'; c:Sync(); local before = c.show.get and c.show.get() or NS.bars.wanted(NS.bars.byId.bar3)
+c.show:GetScript('OnClick')(c.show); local on = NS.bars.bars.bar3.holder:IsShown()
+local v = NS.get('actionbars', 'shapes').bar3; NS.set('actionbars', 'shapes', nil)
+return fail, before, on, v[3], NS.bars.bars.bar3.holder:IsShown()""", ns55)
+check("(1.39) the Each bar card turns one bar on (Bottom right, off with 2 bottom bars); Reset gives it back to the Action bars card", r == (None, False, True, True, False), r)
+r = lua(L55, "return NS.profiles.fits(NS.SETTING['actionbars.shapes'], {bar1 = {12, 12, true, 'L'}}), NS.profiles.fits(NS.SETTING['actionbars.shapes'], {bar1 = {12, 12, 'yes'}})", ns55)
+check("(1.39) a bar's own settings go with a shared profile; a wrong one is left out", r == (True, False), r)
+check("no errors from the 1.39 bar settings", ns55.lastError is None, ns55.lastError)
 
 print()
 if FAILS:

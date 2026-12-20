@@ -674,11 +674,15 @@ local T = {
   ["Your class's buffs"] = "Your class's buffs",
   ["Your own buffs that you know: an aura and a blessing, armour, intellect, fortitude, an aspect and the like."] = "Your own buffs that you know: an aura and a blessing, armour, intellect, fortitude, an aspect and the like.",
   -- 1.37: each action bar's buttons, rows and columns
-  ["Bar shape"] = "Bar shape",
+  ["Each bar"] = "Each bar",
+  ["Pick a bar for its own settings. The Action bars card's choices go for every bar you leave as it is."] = "Pick a bar for its own settings. The Action bars card's choices go for every bar you leave as it is.",
+  ["Pick a bar, then its own settings: whether it shows, its button size, how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."] = "Pick a bar, then its own settings: whether it shows, its button size, how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden.",
+  ["Show this bar"] = "Show this bar",
+  ["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."] = "On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden.",
+  ["As all"] = "As all",
+  ["This bar's own button size, or the size every bar has."] = "This bar's own button size, or the size every bar has.",
   ["Rows"] = "Rows",
   ["Columns"] = "Columns",
-  ["How many buttons each bar shows, in how many rows and columns."] = "How many buttons each bar shows, in how many rows and columns.",
-  ["Pick a bar, then how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."] = "Pick a bar, then how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden.",
 }
 NS.L = setmetatable(T, {__index = function(_, k) return k end})
 
@@ -744,7 +748,7 @@ T.GUIDE = {
     {"Group changes", "A member who changes group in a fight keeps their spot until it ends; their frame always shows the right person."},
   }},
   {"Action bars", "Your bars in Beautiful UI's places and look; the buttons, keybinds and paging stay the game's own.", {
-    {"Bottom bars", "The main bar and up to two more stacked at the bottom (the game's bottom left and bottom right bars). Buttons come small, medium or large; the Compact layout picks small. The Bar shape card sets each bar's buttons, rows and columns: leave out the empty ones, or make a bar a block of 2 rows of 6."},
+    {"Bottom bars", "The main bar and up to two more stacked at the bottom (the game's bottom left and bottom right bars). Buttons come small, medium or large; the Compact layout picks small. The Each bar card gives any bar its own settings: shown or not (an extra bar too, even one the game hid), its button size, and its buttons, rows and columns."},
     {"Side bars", "The game's two right-hand bars standing up at the right edge, showing on mouse over unless you turn that off under More."},
     {"Extra bars", "The game's bars 6, 7 and 8, the ones it showed, stacked above the bottom bars. Every game action bar is taken over: none stays on screen."},
     {"Pet and stance bars", "Above the bottom bars: your pet's buttons while you have a pet, and your stances, forms or auras."},

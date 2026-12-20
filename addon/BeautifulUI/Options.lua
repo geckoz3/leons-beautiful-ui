@@ -83,7 +83,7 @@ O.NOTES = {
   ["Buffs and debuffs"] = "Beside each party member, or under them when the block runs across; raid frames show debuffs inside.",
   ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
   ["Buttons"] = "What each button shows, and when the bars show.",
-  ["Bar shape"] = "How many buttons each bar shows, in how many rows and columns.",
+  ["Each bar"] = "Pick a bar for its own settings. The Action bars card's choices go for every bar you leave as it is.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
 }
 
@@ -210,40 +210,58 @@ function O.control(parent, K, d, x, y, w)
     c:SetPoint("TOPLEFT", x, y)
     return y - rows * 24 - 6, c
   elseif d.kind == "shapes" then
-    -- (1.37) one bar at a time: pick it, then its buttons, rows and columns (rows and columns follow each other)
+    -- (1.37) one bar at a time: pick it, then its buttons, rows and columns (rows and columns follow each other);
+    -- (1.39) and whether it shows and its button size, its own or the Action bars card's
     local AB = NS.bars
     c = CreateFrame("Frame", nil, parent)
     c.pick, c.parts = "bar1", {}
     local opts = {}
     for _, b in ipairs(AB.DEF) do table.insert(opts, {b.id, L[b.label]}) end
     local function shape() return AB.shape(AB.byId[c.pick]) end
-    local function put(n, cols)
+    local function put(n, cols, on, size)
       local all = NS.LK.copy(get() or {})
       local b = AB.byId[c.pick]
+      local o = all[c.pick] or {}
+      if on == nil then on = o[3] elseif on == "same" then on = nil end
+      if size == nil then size = o[4] elseif size == "same" then size = nil end
       n = math.max(1, math.min(b.n, n)); cols = math.max(1, math.min(n, cols))
-      if n == b.n and cols == (b.side and 1 or b.n) then all[c.pick] = nil else all[c.pick] = {n, cols} end
+      if n == b.n and cols == (b.side and 1 or b.n) and on == nil and size == nil then all[c.pick] = nil
+      else all[c.pick] = {n, cols, on, size} end
       set(next(all) and all or nil)
     end
+    local function own() return AB.own(AB.byId[c.pick]) or {} end
     local dd = K.dropdown(c, math.min(w, 220), opts, function() return c.pick end, function(v) c.pick = v; c:Sync() end)
     dd:SetPoint("TOPLEFT", 0, 0)
     table.insert(c.parts, dd)
+    local function nc() local n, cols = shape(); return n, cols end
+    local show = K.toggle(c, L["Show this bar"], function() return AB.wanted(AB.byId[c.pick]) end,
+      function(v) local n, cols = nc(); put(n, cols, v and true or false) end)
+    show:SetPoint("TOPLEFT", 0, -32); show:SetWidth(w)
+    tipOn(show, L["Show this bar"], L["On or off for this bar alone, whatever the Action bars card says. An extra bar shows even if the game had it hidden."])
+    table.insert(c.parts, show)
+    local sz = K.seg(c, {{"same", L["As all"]}, {"S", L["Small"]}, {"M", L["Medium"]}, {"L", L["Large"]}},
+      function() return own()[4] or "same" end, function(v) local n, cols = nc(); put(n, cols, nil, v) end,
+      math.min(72, math.floor((w - 18) / 4)))
+    sz:SetPoint("TOPLEFT", 0, -60)
+    tipOn(sz, L["Button size"], L["This bar's own button size, or the size every bar has."])
+    table.insert(c.parts, sz)
     local rows = {
       {"Buttons", function() local n = shape(); return n end, function(v) local _, cols = shape(); put(v, cols) end},
       {"Rows", function() local _, _, r = shape(); return r end, function(v) local n = shape(); put(n, math.ceil(n / v)) end},
       {"Columns", function() local _, cols = shape(); return cols end, function(v) local n = shape(); put(n, v) end},
     }
     for i, r in ipairs(rows) do
-      local t = K.text(c, 12, K.C.text); t:SetPoint("TOPLEFT", 0, -34 - (i - 1) * 28); t:SetText(L[r[1]])
+      local t = K.text(c, 12, K.C.text); t:SetPoint("TOPLEFT", 0, -96 - (i - 1) * 28); t:SetText(L[r[1]])
       local sl = K.slider(c, math.max(120, math.min(w, 300) - 80), 1, 12, 1, r[2], r[3])
-      sl:SetPoint("TOPLEFT", 80, -32 - (i - 1) * 28)
+      sl:SetPoint("TOPLEFT", 80, -94 - (i - 1) * 28)
       tipOn(sl, L[r[1]], tip)
       table.insert(c.parts, sl)
     end
-    c:SetSize(w, 34 + #rows * 28)
+    c:SetSize(w, 96 + #rows * 28)
     function c:Sync() for _, p in ipairs(self.parts) do p:Sync() end end
-    c.rows = rows
+    c.rows, c.show, c.sizes = rows, show, sz
     c:SetPoint("TOPLEFT", x, y)
-    return y - 34 - #rows * 28 - 4, c
+    return y - 96 - #rows * 28 - 4, c
   elseif d.kind == "slider" then
     c = K.slider(parent, math.min(w, 300), d.lo, d.hi, d.step, get, set, d.fmt)
     c:SetPoint("TOPLEFT", x, y - 2)
@@ -567,7 +585,7 @@ UI.addPage("actionbars", L["Action bars"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Action bars", defsOf("actionbars", "Action bars"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"actionbars"}) end},
     {"Buttons", defsOf("actionbars", "Buttons")},
-    {"Bar shape", defsOf("actionbars", "Bar shape")},
+    {"Each bar", defsOf("actionbars", "Each bar")},
   })
 end, function() drawStates() end)
 UI.addPage("minimap", L["Minimap and info bar"], function(pf, K)

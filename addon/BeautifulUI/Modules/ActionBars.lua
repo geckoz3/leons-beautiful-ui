@@ -51,7 +51,18 @@ function AB.modern()
 end
 -- is this bar wanted by the settings
 function AB.rows() return math.max(1, math.min(3, tonumber(NS.get("actionbars", "rows")) or 2)) end
+-- (1.39) a bar's own settings (Each bar card): {buttons, columns, shown, size}; nil where it follows the others
+function AB.own(d)
+  local t = NS.get("actionbars", "shapes")
+  return type(t) == "table" and type(t[d.id]) == "table" and t[d.id] or nil
+end
 function AB.wanted(d)
+  local o = AB.own(d)
+  if o and o[3] ~= nil then
+    -- turned on or off on its own: an extra bar shows even if the game had it hidden (it needs its buttons)
+    if d.extra and #(d.buttons or {}) == 0 then return false end
+    return o[3] and true or false
+  end
   if d.id == "bar1" then return true end
   if d.id == "bar2" then return AB.rows() >= 2 end
   if d.id == "bar3" then return AB.rows() >= 3 end
@@ -60,7 +71,8 @@ function AB.wanted(d)
   return NS.get("actionbars", "petStance") and true or false
 end
 function AB.size(d)
-  local s = AB.SIZE[NS.get("actionbars", "size")] or AB.SIZE.M
+  local o = d and AB.own(d)
+  local s = AB.SIZE[o and o[4] or NS.get("actionbars", "size")] or AB.SIZE.M
   if d and d.small then s = math.floor(s * AB.SMALL + 0.5) end
   return s
 end
@@ -90,8 +102,7 @@ end
 -- Stored as {buttons, columns} per bar; out of the box every bar shows all its buttons in one row, the side bars in
 -- one column.
 function AB.shape(d)
-  local t = NS.get("actionbars", "shapes")
-  local s = type(t) == "table" and type(t[d.id]) == "table" and t[d.id] or nil
+  local s = AB.own(d)
   local n = math.max(1, math.min(d.n, math.floor(tonumber(s and s[1]) or d.n)))
   local cols = math.floor(tonumber(s and s[2]) or (d.side and 1 or d.n))
   cols = math.max(1, math.min(n, cols))
@@ -107,9 +118,8 @@ function AB.height(d)
 end
 -- the bottom bars and the extra bars that show, from the bottom up: they stack, each as tall as its rows
 function AB.stack()
-  local out = {"bar1"}
-  if AB.rows() >= 2 then table.insert(out, "bar2") end
-  if AB.rows() >= 3 then table.insert(out, "bar3") end
+  local out = {}
+  for _, id in ipairs({"bar1", "bar2", "bar3"}) do if AB.wanted(AB.byId[id]) then table.insert(out, id) end end
   for _, e in ipairs(AB.extras()) do table.insert(out, e) end
   return out
 end
