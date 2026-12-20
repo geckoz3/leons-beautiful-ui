@@ -146,8 +146,8 @@ budget = dict(lua(L, "return NS.BUDGET", ns).items())
 over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) or 0)}
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
-# round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: the ceiling is 140
-check("about 140 settings at most in the finished suite", total <= 140, total)
+# round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
+check("settings ceiling including idle chat and whisper alerts", total <= 142, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -1271,6 +1271,24 @@ __chatSel = ChatFrame2; CH.update(); __chatSel = nil
 return a[1], a[2], a[3], a[4], a[5], a[6], a[7], g2.line.shown, CH.cards[2].shown, CH.cards[1].shown""", ns37)
 check("(1.27, 1.44) our chat tabs sit over the card on the game's tabs, named as they are, the chosen one underlined; only the chosen docked window's card shows",
       r == ("General", "Combat Log", True, False, True, True, False, True, True, False), r)
+r = lua(L37, """local CH = NS.chat
+NS.set("chat", "buttons", true)
+local layer = ChatFrameChannelButton:GetFrameStrata()
+NS.set("chat", "buttons", false)
+NS.set("chat", "idle", true)
+CH.lastActive = GetTime()-16
+CH.idle(false)
+local dim = ChatFrame1:GetAlpha()
+CH.idle(true)
+NS.set("chat", "idle", false)
+local old, sounds = PlaySound, {}
+PlaySound = function(id) table.insert(sounds, id) end
+__fire("CHAT_MSG_WHISPER")
+NS.set("chat","whisper","bell"); __fire("CHAT_MSG_WHISPER")
+NS.set("chat","whisper","chime"); __fire("CHAT_MSG_BN_WHISPER")
+NS.set("chat","whisper","off"); PlaySound = old
+return CH.stripFrame:GetFrameStrata(), layer, dim < 0.4, ChatFrame1:GetAlpha(), #sounds, sounds[1] ~= sounds[2]""", ns37)
+check("Chat controls above LOW, idle dim and restore, optional incoming whisper sounds", r == ("MEDIUM","MEDIUM",True,1,2,True),r)
 L37b, ns37b = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {look = {cards = 'slate'}}, pos = {}}}}")
 r = lua(L37b, "local f = NS.uf.frames.player; return NS.skin.glassOn, rawget(f, 'glassy'), f.bg.rgba[1] == NS.kit.C.card[1]", ns37b)
 check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, None, True), r)
@@ -1334,13 +1352,13 @@ return a[1], a[2], a[3], a[4], up, bar, __scroll, c.newest.shown""", ns37)
 check("(1.44) the game's scroll bar, jump button and side column art are hidden; ours shows when you scroll up, and the arrow goes back to the newest line",
       r == (0, 0, None, False, True, True, 0, False), r)
 r = lua(L37, """local CH = NS.chat; local g = CH.cards[1].grip
-g.scripts.OnMouseDown(g); __cursor = {520, 80}; g.scripts.OnUpdate(g); g.scripts.OnMouseUp(g)
+g.scripts.OnDragStart(g); __cursor = {520, 80}; g.scripts.OnUpdate(g); g.scripts.OnDragStop(g)
 local p = ChatFrame1.points
-local a = {p[1][1], p[1][4], p[1][5], p[2][1], p[2][4], p[2][5], BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h}
+local a = {p[1][1], p[1][4], p[1][5], g:GetFrameStrata(), ChatFrame1:GetWidth(), ChatFrame1:GetHeight(), BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h}
 __cursor = {30, 290}; g.scripts.OnMouseDown(g); g.scripts.OnUpdate(g); g.scripts.OnMouseUp(g)
 return a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h""", ns37)
-check("(1.44) the grip resizes the chat by pinning its top left and moving its bottom right (never a set size); kept for the account, with a smallest size",
-      r == ("TOPLEFT", 20, 300, "BOTTOMRIGHT", 520, 80, 500, 220, 260, 100), r)
+check("(1.44) the grip resizes the chat by pinning its top left and setting its dimensions; kept for the account, with a smallest size",
+      r == ("TOPLEFT", 20, 300, "MEDIUM", 500, 220, 500, 220, 260, 100), r)
 r = lua(L37, """local CH = NS.chat; local f = __chatFilters.CHAT_MSG_GUILD
 f(ChatFrame1, 'CHAT_MSG_GUILD', 'hello'); ChatFrame1:AddMessage('[Guild] [Mira]: hello', 0.2, 1, 0.2)
 ChatFrame1:AddMessage('You receive loot: [Linen Cloth]')

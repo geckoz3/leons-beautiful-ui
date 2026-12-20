@@ -3,6 +3,11 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.50.0 (2026-12-20)
+- **Chat** can dim after 15 quiet seconds and play a sound for incoming whispers. Both options are under More.
+- **Fixed:** General, Combat Log and the side buttons now draw above the chat background.
+- **Fixed:** Drag the larger bottom right grip outside combat to resize the chat window.
+
 ## 1.49.0 (2026-12-20)
 - **Target frame** shows debuffs and buffs in separate rows. Hover over an icon for details.
 - **Party and raid frames** show a compact selection of effects. Hover over a member to see all effects the game provides.
