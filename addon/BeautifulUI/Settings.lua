@@ -13,8 +13,8 @@ local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 11, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
-  chat = 10, bags = 9, skins = 28}
+NS.BUDGET = {quick = 11, unitframes = 22, minimap = 14, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
+  chat = 10, bags = 9, skins = 30}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -114,9 +114,9 @@ opt({mod = "unitframes", key = "bosses", kind = "toggle", default = true, card =
 opt({mod = "unitframes", key = "bossSize", kind = "choice", default = "M", card = "Boss frames", label = "Size", choices = SIZES,
   tip = "The boss frames' size."})
 opt({mod = "unitframes", key = "show", kind = "choice", default = "always", card = "Frames", label = "Show", choices = SHOW, more = true,
-  tip = "When your player and pet frames show. The target and focus frames show with their unit."})
+  tip = "Choose when unit frames and their cast bars appear."})
 opt({mod = "unitframes", key = "hide", kind = "flags", default = 0, card = "Frames", label = "Also hide", choices = HIDE, more = true,
-  tip = "Hide your player and pet frames at these times too, whatever Show says. Mouse over still brings them back."})
+  tip = "Hide unit frames and cast bars at these times. Mouse over to reveal them."})
 opt({mod = "unitframes", key = "alerts", kind = "toggle", default = true, card = "Bars", label = "Alerts on frames", more = true,
   tip = "A frame's edge turns red when that unit has the enemy's attention, or the colour of a debuff you can remove (blue magic, purple curse, green poison, brown disease). Party, raid, player and target."})
 opt({mod = "unitframes", key = "level", kind = "toggle", default = true, card = "Frames", label = "Level", more = true,
@@ -203,6 +203,13 @@ opt({mod = "actionbars", key = "hide", kind = "flags", default = 1, card = "Butt
 -- ---------------------------------------------------------------- Minimap and info bar
 opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
   tip = "Beautiful UI's minimap: square or round, in a card, with the addon buttons tidied away."})
+-- Quest combat behaviour and reminder timing stay independent of these extra conditions.
+for _, pair in ipairs({{"minimap", "Minimap"}, {"questtracker", "Quest tracker"}, {"reminders", "Buff reminders"}}) do
+  opt({mod = pair[1], key = "hide", kind = "flags", default = 0, card = pair[2], label = "Also hide", choices = HIDE, more = true,
+    tip = "Hide this frame in the selected situations. Mouse over to reveal it."})
+end
+opt({mod = "minimap", key = "show", kind = "choice", default = "always", card = "Minimap", label = "Show", choices = SHOW, more = true,
+  tip = "Choose when the minimap appears. Its info bar has separate settings."})
 opt({mod = "minimap", key = "shape", kind = "choice", default = "square", card = "Minimap", label = "Shape",
   choices = {{"square", "Square"}, {"round", "Round"}}, tip = "A square map in a card, or a round one."})
 opt({mod = "minimap", key = "size", kind = "choice", default = "M", card = "Minimap", label = "Size", choices = SIZES,

@@ -473,9 +473,9 @@ function MV.ghost(e, on)
     if type(f) == "table" and f.SetAlpha then
       if on and MV.ghosted[f] == nil then
         MV.ghosted[f] = (f.GetAlpha and f:GetAlpha()) or 1
-        f:SetAlpha(0)
+        NS.fader.setAlpha(f, 0)
       elseif not on and MV.ghosted[f] ~= nil then
-        f:SetAlpha(MV.ghosted[f])
+        NS.fader.setAlpha(f, MV.ghosted[f])
         MV.ghosted[f] = nil
       end
     end
@@ -483,7 +483,7 @@ function MV.ghost(e, on)
 end
 function MV.ghostAll(on)
   for _, e in ipairs(MV.list) do MV.ghost(e, on) end
-  for f, a in pairs(MV.ghosted) do if f.SetAlpha then f:SetAlpha(a) end end
+  for f, a in pairs(MV.ghosted) do if f.SetAlpha then NS.fader.setAlpha(f, a) end end
   MV.ghosted = {}
 end
 function MV.isGhost(f) return MV.on and MV.ghosted[f] ~= nil end

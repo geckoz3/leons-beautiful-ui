@@ -332,6 +332,7 @@ NS.module("minimap", {name = "Minimap", order = 2, other = {"Minimap"},
     MM.hideDecor()
     MM.apply()
     MM.wheel()
+    NS.fader.add(MM.holder, function() return NS.get("minimap", "show") end, nil, "minimap")
     NS.mover.add(MM.holder, "minimap", L["Minimap"], "minimap")
     for _, e in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do NS.on(e, MM.zone) end
     for _, t in ipairs({2, 6, 15}) do NS.later(t, MM.gather) end

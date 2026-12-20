@@ -90,7 +90,8 @@ function Q.fight(on)
   Q.fighting = on and true or false
   local a = 1
   if on then a = Q.FIGHT[NS.get("questtracker", "combat")] or 1 end
-  Q.shown():SetAlpha(a)
+  Q.fade.factor = a
+  NS.fader.apply(Q.fade)
   Q.alpha = a
 end
 
@@ -356,6 +357,7 @@ NS.module("questtracker", {name = "Quest tracker", order = 12, other = {"Quest",
     if not f then error("the game's quest tracker wasn't found (" .. table.concat(Q.FRAMES, ", ") .. ")") end
     Q.frame, Q.name, Q.on = f, name, true
     if not (NS.get("questtracker", "grouped") and Q.makeList()) then Q.mode = "game"; Q.dress(f) end
+    Q.fade = NS.fader.add(Q.shown(), function() return "always" end, nil, "questtracker")
     Q.spot = CreateFrame("Frame", "BeautifulUI_QuestSpot", UIParent)
     Q.spot:SetSize(Q.SPOT[1], Q.SPOT[2])
     NS.mover.add(Q.spot, "quests", L["Quest tracker"], "questtracker", {shown = function() return NS.get("questtracker", "place") == "spot" end,

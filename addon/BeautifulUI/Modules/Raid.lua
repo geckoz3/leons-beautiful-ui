@@ -276,6 +276,7 @@ function R.makeTools()
   p:Hide()
   NS.scaleFrame(f)
   R.tools = f
+  NS.fader.add(f, function() return NS.get("party", "show") end, nil, "party")
   NS.mover.add(f, "raidtools", L["Raid tools"], "raid", {shown = function() return NS.get("raid", "tools") and true or false end})
   return f
 end
