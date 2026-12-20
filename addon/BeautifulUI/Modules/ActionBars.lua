@@ -168,6 +168,18 @@ function AB.part(b, key)
   if v == nil then v = rawget(_G, n .. key) end
   return v
 end
+-- The client can recreate or brighten the native equipped art on an action
+-- update. Keep its shown state for clients without an equipped-action query.
+AB.EQUIP_ART = {"Border", "BorderShadow"}
+function AB.muteEquippedArt(b)
+  for _, key in ipairs(AB.EQUIP_ART) do
+    local t = AB.part(b, key)
+    if type(t) == "table" and t.GetAlpha and t.SetAlpha and t:GetAlpha() ~= 0 then
+      local id = "ab:equip:" .. tostring(t)
+      if not NS.hideBit(t, id) then t:SetAlpha(0) end
+    end
+  end
+end
 function AB.dress(b, d)
   local K = NS.kit
   local C = K.C
@@ -199,10 +211,9 @@ function AB.dress(b, d)
   end
   -- (1.37.1) the game's green border for an equipped item (a trinket) is drawn for its own button art, so it glowed
   -- off to one side of our square: it's faded, and a crisp green outline round our square shows instead
-  local bd = AB.part(b, "Border")
-  if type(bd) == "table" then NS.hideBit(bd, "ab:" .. n .. ":border") end
+  AB.muteEquippedArt(b)
   if not rawget(b, "buiEquip") then
-    local o = CreateFrame("Frame", nil, b); o:SetAllPoints()
+    local o = CreateFrame("Frame", nil, b); o:SetAllPoints(b)
     o:SetFrameLevel((b:GetFrameLevel() or 1) + 2)
     NS.skin.lines(o, "OVERLAY", AB.EQUIP, 1); NS.skin.lines(o, "OVERLAY", AB.EQUIP, 0.55, {1, -1, -1, 1})
     o:Hide()
@@ -232,6 +243,7 @@ function AB.fitted(b)
   if type(b.GetCheckedTexture) == "function" then add(b:GetCheckedTexture()) end
   if type(b.GetPushedTexture) == "function" then add(b:GetPushedTexture()) end
   for _, k in ipairs(AB.FIT) do add(AB.part(b, k)) end
+  for _, k in ipairs(AB.EQUIP_ART) do add(AB.part(b, k)) end
   return out
 end
 function AB.fit(b)
@@ -266,7 +278,9 @@ function AB.tintOf(a)
   return "ok"
 end
 function AB.tintAll()
+  if not AB.on then return end
   for b in pairs(AB.mine) do
+    AB.muteEquippedArt(b)
     local icon = rawget(b, "icon") or AB.part(b, "Icon")
     local a = rawget(b, "action")
     if type(a) ~= "number" and b.GetAttribute then a = tonumber(NS.V(b.GetAttribute, b, "action")) end
@@ -288,7 +302,11 @@ AB.EMPTY = 0.25
 AB.EQUIP = {0.35, 0.9, 0.45}
 -- (1.37.1) is the button's action an item you have equipped (the game's own answer, else its border's)
 function AB.equipped(b, a)
-  if type(a) == "number" and IsEquippedAction then return NS.V(IsEquippedAction, a) and true or false end
+  local query = NS.api("ActionBar", "IsEquippedAction") or IsEquippedAction
+  if type(a) == "number" and query then
+    local equipped = NS.V(query, a)
+    if equipped ~= nil then return equipped and true or false end
+  end
   local bd = AB.part(b, "Border")
   return type(bd) == "table" and bd.IsShown and bd:IsShown() and true or false
 end
@@ -857,6 +875,10 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
     for _, p in ipairs(AB.PAGERS) do NS.giveBack(p) end
     NS.showBits("abart:")
     NS.showBits("ab:")
+    for b in pairs(AB.mine) do
+      local eq = rawget(b, "buiEquip")
+      if eq then eq:Hide() end
+    end
     AB.giveMenus()
   end,
 })

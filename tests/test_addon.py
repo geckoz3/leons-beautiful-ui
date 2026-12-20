@@ -1923,6 +1923,32 @@ check("(1.37.1) a button the game puts back in its old row inside our bar goes t
 r = lua(L54, """local AB = NS.bars; ActionButton3.action, ActionButton4.action = 3, 4; AB.tintAll()
 return ActionButton3.buiEquip:IsShown(), ActionButton4.buiEquip:IsShown(), rawget(ActionButton3, 'Border') and rawget(ActionButton3, 'Border'):GetAlpha()""", ns54)
 check("(1.37.1) an equipped item gets our green outline round the square; the game's own border is faded", r[0] is True and r[1] is False and r[2] in (0, None), r)
+r = lua(L54, """local AB = NS.bars
+local first, second = MultiBarBottomLeftButton7, MultiBarBottomLeftButton8
+local old = C_ActionBar
+C_ActionBar = {IsEquippedAction = function(a) return a == 67 or a == 68 end}
+first.action, second.action = 67, 68
+first:GetParent():SetScale(1.2)
+for _, b in ipairs({first,second}) do
+  for _, key in ipairs({"Border","BorderShadow"}) do
+    local t = b:CreateTexture(); t:SetSize(48,48); t:SetPoint("TOPLEFT",b,"TOPLEFT",5,-5)
+    t:Show(); b[key] = t
+  end
+  AB.fit(b)
+end
+AB.tintAll()
+local ok = true
+for _, b in ipairs({first,second}) do
+  ok = ok and b.buiEquip:IsShown() and b.buiEquip._all == b and AB.misfit(b) == 0
+  b.Border:SetAlpha(1); b.BorderShadow:SetAlpha(1)
+end
+second.action = 69
+AB.tintAll()
+C_ActionBar = old
+return ok,first.Border:GetAlpha(),first.BorderShadow:GetAlpha(),second.Border:GetAlpha(),
+  second.BorderShadow:GetAlpha(),first.buiEquip:IsShown(),second.buiEquip:IsShown()""",ns54)
+check("Adjacent trinkets at 120% keep one fitted outline after border refresh and unequip",r == (True,0,0,0,0,True,False),r)
+
 check("no errors from the 1.37.1 fixes", ns54.lastError is None, ns54.lastError)
 
 # ---------------------------------------------------------------- 1.39: each action bar's own settings
