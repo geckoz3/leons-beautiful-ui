@@ -120,6 +120,10 @@ add("unitframes", "Player, target, target-of-target, focus and pet frames", func
   for _, n in pairs(UF.GAME_OWN) do if NS.taken[n] then table.insert(hid, n) end end
   table.sort(hid)
   if #miss > 0 then return "fail", "missing: " .. table.concat(miss, ", ") end
+  local player = UF.frames.player
+  if player:GetAlpha() == 0 and player.port and player.port.model and player.port.model:IsShown() then
+    return "fail", "the hidden player frame still shows its 3D portrait"
+  end
   local hp = NS.raw(UnitHealth, "player")
   return "pass", string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
     #hid > 0 and table.concat(hid, ", ") or "none", hp == nil and "no" or (NS.issecret(hp) and "hidden" or "yes"), UF.sawHidden or 0)

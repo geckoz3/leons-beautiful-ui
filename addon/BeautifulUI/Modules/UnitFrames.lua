@@ -357,7 +357,7 @@ function UF.layout(f)
     if ps > 0 then
       UF.portraitFrame(f, ps)
       if f.side == "right" then x1 = -(3 + ps + 4) else x0 = 3 + ps + 4 end
-    elseif f.port then f.port:Hide() end
+    elseif f.port then f.port:Hide(); if f.port.model then f.port.model:Hide() end end
     f.portGuid = false
     local top = head and -(3 + UF.HEAD) or -3
     f.health:ClearAllPoints()
@@ -450,7 +450,7 @@ function UF.portraitUpdate(f, r, g, b)
     end)
     if not ok then three = false end
   end
-  if m then m:SetShown(three) end
+  if m then m:SetShown(three and f:GetAlpha() > 0) end
   p.tex:SetShown(not three)
   if not three then
     local sp = rawget(_G, "SetPortraitTexture")
@@ -1035,8 +1035,9 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     UF.setCast()
     for _, id in ipairs({"tot", "focus", "pet"}) do UF.setWatch(id) end
     local show = function() return NS.get("unitframes", "show") end
-    NS.fader.add(UF.frames.player, show, nil, "unitframes")
-    NS.fader.add(UF.frames.pet, show, nil, "unitframes")
+    for _, f in pairs(UF.frames) do NS.fader.add(f, show, nil, "unitframes") end
+    NS.fader.add(UF.cast, show, nil, "unitframes")
+    NS.fader.add(UF.bossHolder, show, nil, "unitframes")
     NS.on("PLAYER_TARGET_CHANGED", targetChanged)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
     NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)

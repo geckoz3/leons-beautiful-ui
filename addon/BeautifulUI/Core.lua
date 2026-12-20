@@ -333,12 +333,23 @@ function FD.want(e)
   if mode == "ooc" then return fight and 0 or 1 end
   return 0
 end
+-- The client can render a PlayerModel even through a fully transparent parent.
+function FD.setAlpha(frame, alpha)
+  frame:SetAlpha(alpha)
+  local portrait = rawget(frame, "port")
+  if type(portrait) == "table" and portrait.model then
+    portrait.model:SetShown(alpha > 0 and portrait:IsShown() and frame.portKind == "3d")
+  end
+end
+function FD.apply(e)
+  FD.setAlpha(e.frame, e.alpha * (e.factor or 1))
+end
 function FD.tick()
   for _, e in ipairs(FD.list) do
     local want = FD.want(e)
     if e.alpha ~= want then
       if want > e.alpha then e.alpha = math.min(want, e.alpha + FD.STEP * 2) else e.alpha = math.max(want, e.alpha - FD.STEP) end
-      e.frame:SetAlpha(e.alpha)
+      FD.apply(e)
     end
   end
 end
@@ -349,12 +360,12 @@ function FD.sync()
   if any then LK.tick("bui-fade", 0.05, FD.tick); FD.tick()
   else
     LK.untick("bui-fade")
-    for _, e in ipairs(FD.list) do if e.alpha ~= 1 then e.alpha = 1; e.frame:SetAlpha(1) end end
+    for _, e in ipairs(FD.list) do if e.alpha ~= 1 then e.alpha = 1; FD.apply(e) end end
   end
 end
 -- jump straight to the right alpha (after login, after move-frames mode)
 function FD.snap()
-  for _, e in ipairs(FD.list) do e.alpha = FD.want(e); e.frame:SetAlpha(e.alpha) end
+  for _, e in ipairs(FD.list) do e.alpha = FD.want(e); FD.apply(e) end
 end
 NS.on("BUI_SET", function(mod, key) if key == "show" or key == "sideHover" or key == "hide" then FD.sync() end end)
 

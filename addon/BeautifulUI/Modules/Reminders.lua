@@ -253,6 +253,7 @@ NS.module("reminders", {name = "Buff reminders", order = 13, other = {"Reminder"
     R.frame = CreateFrame("Frame", "BeautifulUI_Reminders", UIParent)
     R.frame:SetSize(240, 60)
     NS.scaleFrame(R.frame)
+    NS.fader.add(R.frame, function() return "always" end, nil, "reminders")
     NS.mover.add(R.frame, "reminders", L["Buff reminders"], "reminders")
     NS.on("UNIT_AURA", function(u) if u == "player" then R.update() end end)
     for _, e in ipairs({"PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "SPELLS_CHANGED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_UNGHOST", "PLAYER_ALIVE"}) do

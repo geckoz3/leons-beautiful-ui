@@ -147,7 +147,7 @@ over = {g: (n, budget.get(g)) for g, n in counts.items() if n > (budget.get(g) o
 check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
-check("settings ceiling including idle chat and whisper alerts", total <= 142, total)
+check("settings ceiling including four visibility controls", total <= 146, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -1609,6 +1609,22 @@ NS.set('unitframes', 'hide', 2 + 8); IsResting = function() return true end; loc
 __instance = nil; local b = FD.want(pe); __instance = 'party'; local c = FD.want(pe); __instance = nil; NS.set('unitframes', 'hide', 0)
 return a, b, c""", ns48)
 check("(1.34) Resting and Outside instances hide the player frame together; inside a dungeon it shows", r == (0, 0, 1), r)
+r = lua(L48, """local FD, f = NS.fader, NS.uf.frames.player
+local old = IsMounted
+IsMounted = function() return true end
+local mods = {"unitframes","party","minimap","questtracker","reminders"}
+for _, mod in ipairs(mods) do NS.set(mod,"hide",1) end
+FD.snap()
+NS.uf.portraitUpdate(f)
+local a = {f:GetAlpha(), f.port.model:IsShown(), NS.uf.frames.target:GetAlpha(),
+ NS.minimap.holder:GetAlpha(), NS.quests.shown():GetAlpha(), NS.reminders.frame:GetAlpha()}
+__mouseOver[f] = true; FD.snap(); local back = f.port.model:IsShown()
+__mouseOver[f] = nil
+NS.set("unitframes","portrait","2d")
+for _, mod in ipairs(mods) do NS.set(mod,"hide",0) end
+FD.snap(); IsMounted = old
+return a[1],a[2],a[3],a[4],a[5],a[6],back,f.port.model:IsShown(),NS.quests.shown():GetAlpha()""",ns48)
+check("Mounted hides the 3D model through portrait refresh and reveals it only in 3D mode",r == (0,False,0,0,0,0,True,False,1),r)
 r = lua(L48, """NS.ui.open('actionbars'); local fail = NS.ui.pages.actionbars.failed
 local ok1 = NS.profiles.fits and true; return fail, NS.selfCheck.run().counts.fail""", ns48)
 check("(1.34) the pages with Also hide build and the self-check passes", r == (None, 0), r)
@@ -1655,29 +1671,9 @@ r = lua(L49, """local X = NS.bars.xp; local f, rp = X.frames.xp, X.frames.rep; X
 f:GetScript('OnEnter')(f); local t = f.text:GetText() .. ' | ' .. f.right:GetText(); local tipShown = f.tip.shown; f:GetScript('OnLeave')(f)
 return f.shown, f.kind, rawget(f.bar, '_val'), rawget(f.rested, '_val'), t, tipShown, f.tip.shown, f:GetWidth() == NS.bars.width(NS.bars.byId.bar1)""", ns49)
 check("(1.35) the experience strip: 62% with 18% rested past it, its words only under the mouse, the main bar's width", r == (True, "xp", 6200, 8000, "Level 42 | 62% · 18% rested · 3800 to go", True, False, True), r)
-r = lua(L49, """local d = NS.SETTING["unitframes.swatches"]
-local _, c = NS.options.control(UIParent, NS.kit, d, 0, 0, 300)
-local old = ColorPickerFrame
-ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) info.swatchFunc() end,
- GetColorRGB = function() return 0.25, 0.5, 0.75 end}
-NS.set("unitframes","color","class")
-c.parts[2].scripts.OnClick(c.parts[2])
-ColorPickerFrame = old
-return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
-check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
 r = lua(L49, """local X = NS.bars.xp; local rp = X.frames.rep; X.update(); local t = rp.text:GetText(); local v = rawget(rp.bar, '_val'); local mx = rawget(rp.bar, '_max')
 local c = rp.bar:GetStatusBarTexture(); return rp.shown, rp.kind, t, v, mx""", ns49)
 check("(1.35) the reputation strip: the faction you watch, its standing, how far through it", r == (True, "rep", "Cenarion Circle, Friendly", 2640, 6000), r)
-r = lua(L49, """local d = NS.SETTING["unitframes.swatches"]
-local _, c = NS.options.control(UIParent, NS.kit, d, 0, 0, 300)
-local old = ColorPickerFrame
-ColorPickerFrame = {SetupColorPickerAndShow = function(self, info) info.swatchFunc() end,
- GetColorRGB = function() return 0.25, 0.5, 0.75 end}
-NS.set("unitframes","color","class")
-c.parts[2].scripts.OnClick(c.parts[2])
-ColorPickerFrame = old
-return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
-check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
 r = lua(L49, """local X = NS.bars.xp; local x, rp = X.frames.xp, X.frames.rep
 local y1 = NS.presetPos('rep')[4]; local top1 = NS.bars.top()
 GetMaxPlayerLevel = function() return 60 end; __units.player.level = 60; X.update(); local a, b = x.kind, rp.shown

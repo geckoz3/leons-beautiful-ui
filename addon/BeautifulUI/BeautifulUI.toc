@@ -2,7 +2,7 @@
 ## Title: |cff8fb8ffLeon's Beautiful UI|r
 ## Notes: A clean, modern UI for WoW: Forever: unit, party and raid frames, action bars, minimap, info bar, tooltips, chat, nameplates, bags, the quest tracker, the game's windows and buff reminders, with move-frames mode and profiles (/bui).
 ## Author: geckoz3
-## Version: 1.51.1
+## Version: 1.52.0
 ## SavedVariables: BeautifulUIDB, BeautifulUICheckDB
 ## X-Curse-Project-ID: 1886858
 ## IconTexture: Interface\Icons\INV_Misc_Gem_Pearl_04
