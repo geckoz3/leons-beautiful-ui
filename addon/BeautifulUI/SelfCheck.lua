@@ -403,12 +403,13 @@ add("actionbars", "Action bars", function()
   local parts, empty = {}, {}
   for _, d in ipairs(AB.DEF) do
     local n = #(d.buttons or {})
-    table.insert(parts, d.id .. " " .. n .. "/" .. d.n)
+    local shown, cols, rows = AB.shape(d)
+    table.insert(parts, d.id .. " " .. n .. "/" .. d.n .. " (" .. shown .. " in " .. rows .. "x" .. cols .. ")")
     if n == 0 and (d.id == "bar1") then table.insert(empty, d.id) end
   end
   if #empty > 0 then return "fail", "no buttons found for the main bar (ActionButton1 to 12)" end
   local wrong = 0
-  for b, d in pairs(AB.mine) do if b:GetParent() ~= d.holder then wrong = wrong + 1 end end
+  for b, d in pairs(AB.mine) do local p = b:GetParent(); if p ~= d.holder and p ~= d.spare then wrong = wrong + 1 end end
   local shownByGame = {}
   for _, d in ipairs(AB.DEF) do if d.extra and AB.gameShown[d.id] then table.insert(shownByGame, d.id) end end
   local info = string.format("buttons: %s; game bits hidden: %s; extra bars the game showed: %s; client: %s; keybind hook: %s; " ..

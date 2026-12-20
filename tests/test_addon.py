@@ -1558,6 +1558,30 @@ return a, b""", ns52)
 check("(1.36.2) a chat tab's words stay at full strength when the game fades them (Tabs always shown)", r == (1, 0.3), r)
 check("no errors from the 1.36.2 fixes", ns52.lastError is None, ns52.lastError)
 
+# ---------------------------------------------------------------- 1.37: each action bar's buttons, rows and columns
+L53, ns53 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L53, """local B = NS.bars.bars; NS.set('actionbars', 'shapes', {bar1 = {8, 4}})
+local h = B.bar1.holder; local p5 = ActionButton5.points[1]
+return h:GetWidth(), h:GetHeight(), p5[4], p5[5], ActionButton9:GetParent() == B.bar1.spare, ActionButton9:IsVisible(),
+  B.bar2.holder.points[1][5], NS.bars.stillShown()[1]""", ns53)
+check("(1.37) a bar of 8 in 4 columns: 2 rows (156 x 76), the 4 left out hidden, the next bar stacks above it", r == (156, 76, 0, -40, True, False, 98, None), r)
+r = lua(L53, """local B = NS.bars.bars; NS.set('actionbars', 'shapes', {bar4 = {12, 2}})
+local a, b = B.bar4.holder:GetWidth(), B.bar4.holder:GetHeight(); local x5 = NS.posFor.bar5()[3]
+NS.undo.undo(); local c = ActionButton9:GetParent() == B.bar1.holder and B.bar1.holder:GetWidth()
+NS.set('actionbars', 'shapes', nil); return a, b, x5, c, B.bar1.holder:GetWidth(), B.bar4.holder:GetWidth()""", ns53)
+check("(1.37) a side bar in 2 columns pushes the second one left; undo (one step for the card) and reset give every bar its full row back", r == (76, 236, -88, 476, 476, 36), r)
+r = lua(L53, """NS.set('actionbars', 'shapes', {bar2 = {6, 3}}); local s = NS.profiles.export(); NS.set('actionbars', 'shapes', nil)
+local ok = NS.profiles.import(s); local v = NS.get('actionbars', 'shapes'); NS.set('actionbars', 'shapes', nil)
+return ok, v and v.bar2 and v.bar2[1], v and v.bar2 and v.bar2[2], NS.profiles.fits(NS.SETTING['actionbars.shapes'], {bar2 = {20, 1}})""", ns53)
+check("(1.37) a bar's shape goes with a shared profile; one out of range is left out", r == (True, 6, 3, False), r)
+r = lua(L53, """NS.ui.open('actionbars'); local fail = NS.ui.pages.actionbars.failed; local c
+for _, x in ipairs(NS.options.live) do if rawget(x, 'rows') and rawget(x, 'pick') then c = x end end
+c.rows[1][3](10); c.rows[2][3](2); local v = NS.get('actionbars', 'shapes').bar1
+local a, b = v[1], v[2]; c.rows[3][3](10); local r2 = c.rows[2][2](); NS.set('actionbars', 'shapes', nil)
+return fail, a, b, r2, c.rows[1][2]()""", ns53)
+check("(1.37) the Bar shape card: Buttons 10, then Rows 2 makes 5 columns; Columns 10 makes 1 row", r == (None, 10, 5, 1, 12), r)
+check("no errors from the 1.37 bar shapes", ns53.lastError is None, ns53.lastError)
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

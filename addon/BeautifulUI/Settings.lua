@@ -5,14 +5,15 @@
 -- A setting: {mod, key, kind, default, label, tip, card, choices = {{value, label, tip}}, lo, hi, step, fmt,
 --   more = true (behind the card's More), reload = true (applies after Reload UI), account = true (saved for the
 --   whole account, not per profile)}
--- kinds: toggle, choice (buttons for up to 4, a dropdown for more), slider, theme, picture
+-- kinds: toggle, choice (buttons for up to 4, a dropdown for more), slider, theme, picture, shapes (the action bars'
+--   buttons, rows and columns, one bar at a time)
 local _, NS = ...
 NS = NS or {}
 local L = NS.L
 
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
-NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 14, nameplates = 15,
+NS.BUDGET = {quick = 10, unitframes = 22, minimap = 12, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
   chat = 10, bags = 9, skins = 28}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
@@ -178,6 +179,8 @@ opt({mod = "actionbars", key = "size", kind = "choice", default = "M", card = "A
   tip = "Small, medium or large buttons on every bar."})
 opt({mod = "actionbars", key = "menus", kind = "toggle", default = true, card = "Action bars", label = "Menu and bag bars",
   tip = "The game's menu buttons and bag buttons in slate cards of their own, placed in move-frames mode. Off gives them back to the game."})
+opt({mod = "actionbars", key = "shapes", kind = "shapes", default = nil, card = "Bar shape", label = "Bar shape",
+  tip = "Pick a bar, then how many of its buttons show and how many rows or columns they make. The buttons you leave out stay the game's, just hidden."})
 opt({mod = "actionbars", key = "keybinds", kind = "toggle", default = true, card = "Buttons", label = "Keybind text",
   tip = "The key for each button, shortened (S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4)."})
 opt({mod = "actionbars", key = "macros", kind = "toggle", default = true, card = "Buttons", label = "Macro names",
@@ -398,7 +401,7 @@ function NS.set(mod, key, v)
   local d = NS.SETTING[mod .. "." .. key]
   if d then
     local old = NS.get(mod, key)
-    if old ~= v then NS.undo.push({kind = "set", mod = mod, key = key, old = old, label = L[d.label], merge = (d.kind == "slider" or d.kind == "swatches") and d.id or nil}) end
+    if old ~= v then NS.undo.push({kind = "set", mod = mod, key = key, old = old, label = L[d.label], merge = (d.kind == "slider" or d.kind == "swatches" or d.kind == "shapes") and d.id or nil}) end
   end
   if d and d.account then NS.DB()[key] = v
   elseif mod == "look" then NS.look()[key] = v
