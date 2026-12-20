@@ -401,7 +401,7 @@ add("bags", "Bags", function()
     NS.api("NewItems", "IsNewItem") and "the game's flags" or "since you last closed your bags", tostring(B.tipHow), nchars, free, total,
     tostring(B.reagentBag()), rf, rt, tostring(B.bankHow), table.concat(bank, " "), #loud > 0 and table.concat(loud, ", ") or "none found", #(B.win.bags and B.win.bags.sideRows or {}), sorts)
 end)
--- (1.59) equipment set strips: the Equipment Manager's sets read, and how many of your slots carry a strip
+-- (1.60) equipment set strips: the Equipment Manager's sets read, and how many of your slots carry a strip
 add("bagsets", "Equipment set colours in bags", function()
   local B = NS.bags
   need(B and B.on and B.readSets, "not in this build")
@@ -467,6 +467,18 @@ add("extras", "Cursor ring, raid tools and friends list", function()
     RD and RD.tools and "built" or "no", RD and RD.leads and tostring(RD.leads()) or "?", fn("SetRaidTarget"), fn("DoReadyCheck"), fn("InitiateRolePoll"),
     NS.api("PartyInfo", "LeaveParty") and "C_PartyInfo" or fn("LeaveParty"),
     NS.api("PartyInfo", "DoCountdown") and "the game's" or "chat", NS.taken and NS.taken.CompactRaidFrameManager and "yes" or "no", S and S.friendsHooked and "yes" or "no", NS.api("FriendList", "GetFriendInfoByIndex") and "yes" or "no")
+end)
+-- (1.60) your buffs and debuffs: the game's secure header or our plain icons, what's showing, the game's frames hidden
+add("playerauras", "Your buffs and debuffs", function()
+  need(NS.auras and NS.auras.on, "buffs and debuffs are off")
+  local A = NS.auras
+  local b, d = A.frames.buffs, A.frames.debuffs
+  local first = b and b.kids and b.kids[1]
+  return (b and d) and "pass" or "fail", string.format("mode: %s; buffs showing: %d; debuffs showing: %d; buff 1 index %s filter %s; game's frames hidden: %s; GetAuraDuration: %s; GetAuraApplicationDisplayCount: %s; GetWeaponEnchantInfo: %s",
+    A.secure and "secure header (right-click cancels)" or "plain icons (no right-click)", #A.shownOf("buffs"), #A.shownOf("debuffs"),
+    tostring(first and first.aIndex), tostring(first and first.aFilter), #A.hidden > 0 and table.concat(A.hidden, ", ") or "none found",
+    NS.api("UnitAuras", "GetAuraDuration") and "yes" or "no", NS.api("UnitAuras", "GetAuraApplicationDisplayCount") and "yes" or "no",
+    NS.LK.fn("GetWeaponEnchantInfo") and "yes" or "no")
 end)
 add("reminders", "Buff reminders", function()
   need(NS.reminders and NS.reminders.on, "buff reminders are off")
