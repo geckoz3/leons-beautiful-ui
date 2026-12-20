@@ -307,6 +307,10 @@ add("skins", "Game windows", function()
         tostring(t.GetFrameLevel and t:GetFrameLevel()), table.concat(ls, " ")))
     end
   end
+  -- (1.41) the theme's picture behind the windows: how many have one, and how many show it now
+  local SK, nb, shown = NS.skin, 0, 0
+  for _, f in ipairs(SK.backs or {}) do nb = nb + 1; if f.backArt.art:IsShown() then shown = shown + 1 end end
+  table.insert(parts, string.format("pictures behind windows: %d, showing %d (Game art %d, Other windows %s)", nb, shown, SK.level and SK.level() or -1, tostring(SK.backsOn and SK.backsOn())))
   return "pass", "restyled: " .. table.concat(parts, "; ") .. "; character tabs: " .. (#tabs > 0 and table.concat(tabs, "; ") or "none") .. "; frames left alone (not pictures): " .. (function() local o = {}; for k in pairs(S.skipped or {}) do table.insert(o, (k:gsub("^skin:[^:]*:[^:]*:", ""))) end; table.sort(o); return #o > 0 and table.concat(o, ", ") or "none" end)() .. "; not found yet (load-on-demand windows dress when opened): " .. (#missing > 0 and table.concat(missing, "; ") or "none")
 end)
 add("bags", "Bags", function()

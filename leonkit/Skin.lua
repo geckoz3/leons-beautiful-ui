@@ -477,7 +477,7 @@ function LK.installSkin(NS)
   end
   -- the window's picture: called when the window is built, and again when the picture or the strength changes
   function SK.drawArt()
-    if not (SK.art and SK.win) then return end
+    if not (SK.art and SK.win) then return SK.drawBacks and SK.drawBacks() end
     local p
     if SK.level() > 0 then
       p = SK.picFor(SK.theme, SK.art)
@@ -486,6 +486,50 @@ function LK.installSkin(NS)
     if p then NS.themeArt.fit(SK.art, p, SK.win:GetWidth() - 4, SK.win:GetHeight() - 4, true) end
     SK.art:SetShown(p and true or false)
     SK.applyLevel()
+    SK.drawBacks()
+  end
+  -- (LeonKit 7) the picture behind other windows too (bags, bank, the game's windows): SK.backdrop(f, r) puts the
+  -- theme's picture inside f's card, under a shade thicker than the settings window's, since text there sits straight
+  -- on it with no cards between. It follows Game art at once; the addon's look says whether it's on (artAll, nil: on).
+  -- f's own fill moves down to sublevel -6 so the picture (-5) and shade (-4) sit over it and under everything else.
+  SK.backs = {}
+  SK.LEVEL.wshade = {0.80, 0.66, 0.50}
+  function SK.backsOn() return SK.level() > 0 and cfg().artAll ~= false end
+  local function drawBack(f)
+    local b = rawget(f, "backArt")
+    if not b then return end
+    local p = SK.backsOn() and SK.picFor(SK.theme, b.art) or nil
+    local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+    if p and w > 2 * b.inset and h > 2 * b.inset then
+      NS.themeArt.fit(b.art, p, w - 2 * b.inset, h - 2 * b.inset, true)
+      local C = SK.C
+      if C then b.shade:SetColorTexture(C.bg[1], C.bg[2], C.bg[3], SK.LEVEL.wshade[SK.level()]) end
+      b.art:Show(); b.shade:Show()
+    else
+      b.art:Hide(); b.shade:Hide()
+    end
+  end
+  function SK.drawBacks() for _, f in ipairs(SK.backs) do drawBack(f) end end
+  function SK.backdrop(f, r)
+    if not f or rawget(f, "backArt") then return end
+    local bg = rawget(f, "bg")
+    if bg and bg.SetDrawLayer then bg:SetDrawLayer("BACKGROUND", -6) end
+    -- inside the rounded corners: a corner of radius r keeps a point 0.3r in from both edges
+    local inset = SK.square and 1 or math.max(2, math.ceil((r or 12) * 0.3))
+    local b = {inset = inset}
+    b.art = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+    b.art:Hide()
+    b.shade = f:CreateTexture(nil, "BACKGROUND", nil, -4)
+    b.shade:SetPoint("TOPLEFT", inset, -inset); b.shade:SetPoint("BOTTOMRIGHT", -inset, inset)
+    b.shade:Hide()
+    f.backArt = b
+    table.insert(SK.backs, f)
+    if f.HookScript then
+      f:HookScript("OnSizeChanged", function() drawBack(f) end)
+      f:HookScript("OnShow", function() drawBack(f) end)
+    end
+    drawBack(f)
+    return b
   end
 
   -- a small picture in a box (cropped to fill it), or the theme's tint when it has none

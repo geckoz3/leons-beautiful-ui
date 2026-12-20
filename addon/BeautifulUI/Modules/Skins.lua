@@ -206,6 +206,7 @@ function S.sideCard(d, p, n)
   c:SetPoint("TOPLEFT", 0, 0); c:SetPoint("BOTTOMRIGHT", 0, 0)
   K.dress(c, K.C.card, 0.96, K.C.edge, 12)
   NS.skin.lift(c, 12, true)
+  if NS.skin.backdrop then NS.skin.backdrop(c, 12) end
   c:SetFrameLevel(math.max(0, (p:GetFrameLevel() or 1) - 1))
   if p.HookScript then p:HookScript("OnShow", function() c:SetFrameLevel(math.max(0, (p:GetFrameLevel() or 1) - 1)) end) end
   rawset(p, "buiCard", c)
@@ -248,6 +249,7 @@ function S.dress(w, name, f)
   card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
   K.dress(card, K.C.card, 0.96, K.C.edge, 12)
   NS.skin.lift(card, 12, true)
+  if NS.skin.backdrop then NS.skin.backdrop(card, 12) end
   card:SetFrameLevel(math.max(0, (f:GetFrameLevel() or 1) - 1))
   -- a thin line in the theme's colour under the title
   card.line = card:CreateTexture(nil, "ARTWORK")

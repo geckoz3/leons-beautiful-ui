@@ -547,7 +547,7 @@ UI.addPage("look", L["Look"], function(pf, K)
     {"Example", nil, noReset = true, build = function(c, K2, y, w) return O.lookPreview(c, y, w) end}})
 end, function() O.syncControls() end)
 NS.on("BUI_SET", function(mod, key)
-  if mod == "look" and (key == "artLevel" or key == "artPick") and NS.skin.drawArt then NS.skin.drawArt() end
+  if mod == "look" and (key == "artLevel" or key == "artPick" or key == "artAll") and NS.skin.drawArt then NS.skin.drawArt() end
   if mod == "look" and O.lookArgs and (key == "edges" or key == "font" or key == "bars" or key == "cards" or key == "depth") then
     O.lookPreview(O.lookArgs[1], O.lookArgs[2], O.lookArgs[3])
   end

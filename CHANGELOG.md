@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.41.0 (2026-12-20)
+
+Reload UI is enough.
+
+- **New:** the theme's picture now shows behind your bags, your bank and the game's windows (character, spellbook,
+  talents, mail, merchant, friends, game menu), not just the settings window. It follows Look > Game art at once, under
+  a thicker shade than the settings window so text stays easy to read. Look > More > Other windows turns it off there.
+  The quest tracker, tooltips and chat stay as they were.
+
 ## 1.40.6 (2026-12-20)
 
 Reload UI is enough.
