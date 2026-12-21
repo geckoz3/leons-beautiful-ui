@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.61.2 (2026-12-20)
+- **Overall damage and healing** keep their last complete readings across pulls. Threat ranks by points and compares everyone with the unit holding aggro.
+
 ## 1.61.1 (2026-12-20)
 - **Chat tabs** now show the selected name in dark lettering on a bright theme colour. Other tabs have brighter text.
 

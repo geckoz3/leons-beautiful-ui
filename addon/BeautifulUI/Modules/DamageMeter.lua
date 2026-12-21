@@ -15,10 +15,10 @@ local function short(n)
   if n >= 1000 then return string.format("%.1fk", n / 1000) end
   return string.format("%.0f", n)
 end
-local function session(rows, mode)
+local function session(rows, mode, period)
   local E = rawget(_G, "Enum") or {}
   local kind = E.DamageMeterType and E.DamageMeterType[mode]
-  local scope = E.DamageMeterSessionType and E.DamageMeterSessionType[M.scope]
+  local scope = E.DamageMeterSessionType and E.DamageMeterSessionType[period]
   local get = NS.api("DamageMeter", "GetCombatSessionFromType")
   if not (get and kind and scope) then return L["Combat sessions unavailable"] end
   local data = NS.V(get, scope, kind)
@@ -37,20 +37,48 @@ local function session(rows, mode)
     end
   end
   if hidden then return L["Some combat data is hidden"] end
-  return L["Waiting for combat data"]
+  return L["Waiting for combat data"], #rows > 0
+end
+
+-- Overall can temporarily return empty, partial or restricted data on a new
+-- pull. Retain complete display rows, never add Current to Overall ourselves.
+local overall = {}
+local function results(mode, period)
+  local rows = {}
+  local ok, message, complete = pcall(session, rows, mode, period)
+  if not ok then rows, message = {}, L["Some combat data is hidden"] end
+  if period == "Overall" then
+    local previous = overall[mode]
+    local total = 0
+    for _, row in ipairs(rows) do total = total + row.value end
+    if previous and (not complete or total < previous.total or #rows < #previous.rows) then
+      return previous.rows, message, true
+    end
+    if complete then overall[mode] = {rows = rows, total = total} end
+  end
+  return rows, message
+end
+
+local function snapshot()
+  results("DamageDone", "Overall")
+  results("HealingDone", "Overall")
 end
 local function threat(rows)
   if not UnitDetailedThreatSituation then return L["Threat unavailable"] end
   if not NS.V(UnitCanAttack, "player", "target") then return L["Select a hostile target"] end
+  local holder
   local function add(unit)
-    local tank, _, scaled, raw, points = NS.V(UnitDetailedThreatSituation, unit, "target")
-    local pct = amount(raw) or amount(scaled)
-    local name = NS.V(UnitName, unit)
-    if not (pct and name) then return end
-    local _, class = NS.V(UnitClass, unit)
+    -- A restricted pull percentage must not discard otherwise readable points.
+    local ok, tank, _, _, raw, points = pcall(UnitDetailedThreatSituation, unit, "target")
+    if not ok then return end
     local value = amount(points)
-    rows[#rows+1] = {name = name, class = class, value = pct,
-      text = (tank and "* " or "") .. (value and short(value) .. "   " or "") .. string.format("%.0f%%", pct)}
+    if not value or value == 0 then return end
+    local name = NS.V(UnitName, unit)
+    if not name then return end
+    local _, class = NS.V(UnitClass, unit)
+    tank = readable(tank)
+    if tank then holder = value end
+    rows[#rows+1] = {name = name, class = class, value = value, tank = tank, raw = amount(raw)}
   end
   local raid = NS.V(IsInRaid)
   if not raid then add("player"); if NS.V(UnitExists, "pet") then add("pet") end end
@@ -60,14 +88,21 @@ local function threat(rows)
     add(prefix .. i)
     if NS.V(UnitExists, prefix .. "pet" .. i) then add(prefix .. "pet" .. i) end
   end
+  -- Raw percentage can stop updating for the holder. Scaled percentage
+  -- measures distance to pulling aggro and is not comparable across units.
+  for _, row in ipairs(rows) do
+    local pct = holder and (100 * row.value / holder) or row.raw
+    row.text = (row.tank and "* " or "") .. short(row.value) ..
+      (pct and string.format("   %.0f%%", pct) or "")
+  end
   return L["No threat on this target"]
 end
 
 function M.refresh()
   local rows = {}
   local mode = M.mode
-  local empty
-  if mode == "Threat" then empty = threat(rows) else empty = session(rows, mode) end
+  local empty, saved
+  if mode == "Threat" then empty = threat(rows) else rows, empty, saved = results(mode, M.scope) end
   table.sort(rows, function(a,b)
     if a.value == b.value then return a.name < b.name end
     return a.value > b.value
@@ -90,7 +125,7 @@ function M.refresh()
   M.empty:SetText(#rows == 0 and empty or "")
   M.scopeButton:SetShown(mode ~= "Threat")
   M.scopeButton.t:SetText(M.scope == "Current" and L["Current"] or L["Overall"])
-  M.caption:SetText(mode == "Threat" and (NS.V(UnitName, "target") or L["Threat"]) or
+  M.caption:SetText(saved and L["Last known"] or mode == "Threat" and (NS.V(UnitName, "target") or L["Threat"]) or
     (mode == "DamageDone" and L["Damage and DPS"] or L["Healing and HPS"]))
   local range = #rows > M.visible and string.format("%d-%d/%d", M.offset+1, M.offset+M.visible, #rows) or ""
   M.range:SetText(range)
@@ -159,9 +194,26 @@ end
 NS.module("meter", {name = "Combat meters", order = 15, other = {"DamageMeters"},
   enable = function()
     build()
+    NS.on("DAMAGE_METER_RESET", function()
+      overall = {}
+      if M.mode ~= "Threat" then
+        M.offset = 0
+        for _, line in ipairs(M.rows) do line:Hide() end
+        M.range:SetText("")
+        M.empty:SetText(L["Waiting for combat data"])
+        M.caption:SetText("")
+      end
+    end)
+    NS.on("PLAYER_ENTERING_WORLD", snapshot)
+    NS.on("PLAYER_REGEN_DISABLED", snapshot)
+    NS.on("PLAYER_REGEN_ENABLED", snapshot)
+    -- Prime both tabs between pulls, including when a different tab is open.
+    NS.LK.tick("bui-overall", 3, function()
+      if not NS.LK.inCombat() then snapshot() end
+    end)
     NS.on("PLAYER_TARGET_CHANGED", function() if M.mode == "Threat" then M.select("Threat") end end)
     NS.LK.tick("bui-meter", .5, function()
       if M.frame:IsShown() and M.frame:GetAlpha() > 0 then M.refresh() end
     end)
   end,
-  disable = function() NS.LK.untick("bui-meter"); M.frame:Hide() end})
+  disable = function() NS.LK.untick("bui-overall"); NS.LK.untick("bui-meter"); M.frame:Hide() end})
