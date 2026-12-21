@@ -857,7 +857,61 @@ function XP.update()
   for _, f in pairs(XP.frames) do XP.layout(f); XP.fill(f) end
   NS.mover.placeAll()
 end
+-- Both tracking slots can change purpose. Keep their parent intact:
+-- the game calls GetParent() to find its tracking manager.
+local tracking = {"MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer"}
+local legacy = {"MainMenuExpBar", "ReputationWatchBar"}
+local watched, suppressed = {}, {}
+local function syncTracking(frame)
+  if not AB.on then return end
+  NS.LK.safe("tracking " .. watched[frame], function()
+    if not AB.on then return end
+    local info = rawget(_G, "StatusTrackingBarInfo")
+    local types = info and info.BarsEnum
+    local index = rawget(frame, "shownBarIndex")
+    local bar = NS.V(frame.GetShownBar, frame)
+    local ours = (types and index and (index == types.Experience or index == types.Reputation))
+      or (type(bar) == "table" and (bar.isExpBar or bar.isReputationBar))
+    if ours then
+      if frame:IsShown() then
+        suppressed[frame] = true
+        frame:Hide()
+      end
+    else
+      suppressed[frame] = nil
+    end
+  end)
+end
+function XP.takeOver()
+  if not AB.on then return end
+  for _, name in ipairs(tracking) do
+    local frame = rawget(_G, name)
+    if frame then
+      if not watched[frame] then
+        watched[frame] = name
+        frame:HookScript("OnShow", syncTracking)
+        if frame.UpdateShownState then hooksecurefunc(frame, "UpdateShownState", syncTracking) end
+      end
+      syncTracking(frame)
+    end
+  end
+  for _, name in ipairs(legacy) do
+    if NS.hideGame(name) then table.insert(AB.hidden, name) end
+  end
+end
+function XP.restore()
+  for _, name in ipairs(legacy) do NS.giveBack(name) end
+  for frame in pairs(suppressed) do
+    if frame.UpdateShownState then frame:UpdateShownState() else frame:Show() end
+    suppressed[frame] = nil
+  end
+end
 function XP.build()
+  XP.takeOver()
+  NS.on("ADDON_LOADED", function(name)
+    if name == "Blizzard_StatusTrackingBar" then XP.takeOver() end
+  end)
+  NS.on("PLAYER_ENTERING_WORLD", XP.takeOver)
   XP.make("xp", "Experience bar")
   XP.make("rep", "Reputation bar")
   for _, e in ipairs({"PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_LEVEL_UP", "UPDATE_FACTION", "PLAYER_ENTERING_WORLD"}) do
@@ -886,6 +940,7 @@ NS.module("actionbars", {name = "Action bars", order = 5, other = {"ActionBar"},
   disable = function()
     AB.on = false
     NS.LK.safe("ab give back", function()
+      XP.restore()
       for b, t in pairs(AB.taken) do
         b:SetParent(t.parent or UIParent)
         b:ClearAllPoints()

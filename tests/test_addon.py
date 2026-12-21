@@ -2112,6 +2112,36 @@ c.parts[2].scripts.OnClick(c.parts[2])
 ColorPickerFrame = old
 return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
 check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
+Ltrack, nstrack = boot(saved="{schema=2,setupDone=true}",before="""
+StatusTrackingBarInfo={BarsEnum={Experience=4, Reputation=1, Honor=2}}
+StatusTrackingBarManager=CreateFrame("Frame",nil,UIParent)
+function makeTracking(name, index)
+ local f=CreateFrame("Frame",name,StatusTrackingBarManager)
+ f.shownBarIndex=index
+ function f:UpdateShownState() self:SetShown(self.shownBarIndex~=0) end
+ f:UpdateShownState()
+ return f
+end
+MainStatusTrackingBarContainer=makeTracking("MainStatusTrackingBarContainer",4)
+__units.player.level=1
+""")
+r = lua(Ltrack, """local X=NS.bars.xp
+local first=MainStatusTrackingBarContainer
+local initial=not first:IsShown() and X.frames.xp:IsShown() and first:GetParent()==StatusTrackingBarManager
+SecondaryStatusTrackingBarContainer=makeTracking("SecondaryStatusTrackingBarContainer",1)
+local second=SecondaryStatusTrackingBarContainer
+__fire("ADDON_LOADED","Blizzard_StatusTrackingBar")
+local joined=not second:IsShown()
+NS.mover.unlock(); first:UpdateShownState(); local moving=not first:IsShown(); NS.mover.lock()
+first.shownBarIndex=2; first:UpdateShownState()
+local honor=first:IsShown()
+second.shownBarIndex=4; second:UpdateShownState(); __fire("PLAYER_LEVEL_UP",2)
+local swapped=not second:IsShown()
+NS.set("actionbars","xp",false); second:UpdateShownState()
+local off=not second:IsShown() and not X.frames.xp:IsShown()
+NS.modules.actionbars.disable()
+return initial,joined,moving,honor,swapped,off,second:IsShown()""",nstrack)
+check("One XP strip at login, in move mode and after slot changes. Honor and module restoration work.",r==(True,)*7,r)
 r = lua(L49, """local X = NS.bars.xp; local f, rp = X.frames.xp, X.frames.rep; X.update()
 f:GetScript('OnEnter')(f); local t = f.text:GetText() .. ' | ' .. f.right:GetText(); local tipShown = f.tip.shown; f:GetScript('OnLeave')(f)
 return f.shown, f.kind, rawget(f.bar, '_val'), rawget(f.rested, '_val'), t, tipShown, f.tip.shown, f:GetWidth() == NS.bars.width(NS.bars.byId.bar1)""", ns49)
