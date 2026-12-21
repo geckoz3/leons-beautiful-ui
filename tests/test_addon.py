@@ -1562,6 +1562,14 @@ check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channe
 r = lua(L37, """local CH = NS.chat; CH.update(); local C = NS.kit.C; local t1, t2 = CH.ghosts[1].tile, CH.ghosts[2].tile
 return t1.edge.rgba[1] == C.line[1], t2.edge.rgba[1] == C.edge[1], t1.bg ~= nil, CH.cards[1].points[1][5]""", ns37)
 check("(1.60.4) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
+r = lua(L37, """local CH = NS.chat; local a,b = CH.ghosts[1],CH.ghosts[2]
+local old = CH.selected
+local bright = a.tile.bg.rgba[2] > .42 and b.tile.bg.rgba[2] < .42
+CH.selected = function() return ChatFrame2 end; CH.update()
+local switched = b.tile.bg.rgba[2] > .42 and a.tile.bg.rgba[2] < .42
+CH.selected = old; CH.update()
+return a.text:GetParent()==a.tile, CH.dots[4]:GetParent()==CH.ghosts[4].tile, bright, switched""", ns37)
+check("Chat labels and unread dots draw above the fill and the bright tile follows selection", r == (True, True, True, True), r)
 r = lua(L37, """local CH = NS.chat
 local sf = CreateFrame('ScrollFrame', nil, GeneralDockManager); GeneralDockManager.scrollFrame = sf; sf.child = CreateFrame('Frame', nil, sf)
 function sf:GetLeft() return 100 end; function sf:GetRight() return 300 end
