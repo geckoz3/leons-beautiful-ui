@@ -462,6 +462,12 @@ r = lua(L, "NS.set('minimap', 'shape', 'round'); local m = __mask; NS.set('minim
 check("round and large", r == ("Interface\\CharacterFrame\\TempPortraitAlphaMask", 230), r)
 r = lua(L, "local z = __zoom; Minimap.scripts.OnMouseWheel(Minimap, 1); return __zoom - z", ns)
 check("the mouse wheel zooms the map", r == 1, r)
+r = lua(L, """Minimap.ZoomIn = CreateFrame("Button",nil,Minimap)
+Minimap.ZoomOut = CreateFrame("Button",nil,Minimap)
+Minimap.ZoomHitArea = CreateFrame("Frame",nil,Minimap)
+NS.set("minimap","size","L"); NS.set("minimap","size","M")
+return Minimap.ZoomIn.points[1][5], Minimap.ZoomOut.points[1][5], Minimap.ZoomHitArea.points[1][5]""", ns)
+check("Zoom controls clear the calendar", r == (52,37,34), r)
 r = lua(L, "return NS.minimap.holder.zone:GetText()", ns)
 check("the zone's name across the map", r == "Elwynn Forest", r)
 r = lua(L, "local IB = NS.infobar; IB.frame:Show(); IB.update(); return IB.cells.gold.t:GetText(), IB.cells.dura.t:GetText(), IB.cells.clock.t:GetText() ~= ''", ns)
@@ -1206,7 +1212,7 @@ local ok = not w.search:IsShown() and not w.freeTile and not w.reagTile and w.pi
 local labels = w.free:GetText()
 local width = w:GetWidth()
 for _, button in ipairs({w.smallBtn,w.sort,w.bank}) do
-  ok = ok and not button.t:IsShown() and button.icon:GetTexture() ~= nil and button.tip ~= nil and button.points[1][1] == "TOPRIGHT"
+  ok = ok and not button.t:IsShown() and ((button == w.bank and button.icon:GetTexture() ~= nil) or (button ~= w.bank and #button.strokes >= 3)) and button.tip ~= nil and button.points[1][1] == "TOPRIGHT"
 end
 for _, mode in ipairs({"grid","sections"}) do
   NS.set("bags","view",mode); B.draw(w)
@@ -1755,6 +1761,8 @@ for i = 5, 6 do
   CH.dress(i)
 end
 ChatFrame2Tab.Text:SetText(''); CH.update()
+local item = CH.plus.menu.hiddenTabs[1]
+assert(item.index == 6 and item.t:GetText() == "T6")
 local r = {CH.ghosts[5].shown, CH.ghosts[6].shown, CH.moreTile.shown, CH.moreTile.text:GetText(), CH.ghosts[2].text:GetText()}
 GeneralDockManager.scrollFrame, GeneralDockManager.overflowButton = nil, nil; ChatFrame2Tab.Text:SetText('Combat Log')
 return unpack(r)""", ns37)
@@ -2508,6 +2516,15 @@ kids(FriendsFrame, FriendsFrame.NineSlice, FriendsFrame.Inset, __list); kids(__l
 FriendsFrameTab1 = CreateFrame('Button', 'FriendsFrameTab1', FriendsFrame); FriendsFrameTab1:SetSize(40, 40)
 FriendsFrameTab1.Background = FriendsFrameTab1:CreateTexture(nil, 'BACKGROUND'); FriendsFrame.selectedTab = 1
 function FriendsFrame_UpdateFriendButton(b) end""")
+r = lua(L59, """SocialUIFrame = CreateFrame("Frame","SocialUIFrame",UIParent)
+SocialUIFrame.NineSlice = CreateFrame("Frame",nil,SocialUIFrame)
+local row=CreateFrame("Button",nil,SocialUIFrame)
+row.Background=row:CreateTexture();row.TextHolder={};row.PresenceHolder={}
+function SocialUIFrame:GetChildren() return row end
+__fire("ADDON_LOADED","Blizzard_SocialUI")
+local d=NS.skins.done.SocialUIFrame
+return d and d.socialOk, row.Background:GetAlpha()""",ns59)
+check("Late Forever social window and friend cards use the Friends skin",r==(True,0),r)
 r = lua(L59, """local d = NS.skins.done.FriendsFrame
 local a = {FriendsFrame.NineSlice:GetAlpha(), FriendsFrame.NineSlice.TopEdge:GetAlpha(), __ring:GetAlpha(), FriendsFrame.Inset.Bg:GetAlpha(),
   FriendsFrameAddFriendButton.Left:GetAlpha(), rawget(FriendsFrameAddFriendButton, 'buiCard') ~= nil, FriendsFrameAddFriendButton.fs.color[1] == NS.kit.C.text[1],
