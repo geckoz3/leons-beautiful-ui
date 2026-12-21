@@ -5,6 +5,11 @@ for fixes and restyles.
 
 ## 1.66.10 (2026-12-21)
 - **Nameplates** use matching target and focus updates for your debuffs and enemy casts. Cast bars are taller.
+- **Chat** has a dotted handle for moving the window outside combat. General includes conversations from dedicated tabs. Click the count at the end of the tab row to see the rest.
+- **Nameplates** refresh when your party changes and mark elite and rare enemies. The Nameplates page shows whether WoW has friendly plates enabled.
+- **Buffs and debuffs** use the game's combat display when available. Dimmed unit frame icons show the last known effects.
+- **Bags and menus** use secure clicks for food, drinks and menu shortcuts. Quick now opens directly to Layout and Modules.
+- **Action bars and minimap** have improved selection outlines, experience bar replacement and map marker tooltips.
 
 ## 1.66.9 (2026-12-21)
 - **Chat** has a dotted grip to move the dock outside combat. Quick now opens directly to Layout and Modules.
