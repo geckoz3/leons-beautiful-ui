@@ -590,7 +590,16 @@ function S.dress(w, name, f)
   rawset(card, "buiOwn", true)
   d.card = card
   if w.key == "character" then S.character(d, f) end
-  if w.key == "friends" then S.try(S.social, d, f, name) end
+  -- (1.60.5) the friends list, mail, the merchant and the game menu all get the full dressing (border, portrait,
+  -- buttons, tabs, scroll bars); a window whose dressing failed tries again the next time it opens
+  if S.MODERN[w.key] then
+    d.socialOk = S.try(S.social, d, f, name)
+    if f.HookScript then
+      f:HookScript("OnShow", function()
+        if not d.socialOk and S.on and NS.get("skins", d.window) then d.socialOk = S.try(S.social, d, f, name) end
+      end)
+    end
+  end
   d.card, d.faded = card, #d.bits
   S.done[name] = d
   S.found[w.key] = S.found[w.key] or {}
@@ -652,6 +661,19 @@ S.SOCIAL_BUTTONS = {"FriendsFrameAddFriendButton", "FriendsFrameSendMessageButto
   "GuildFrameControlButton"}
 S.SOCIAL_INSETS = {"FriendsFrameInset", "WhoFrameListInset", "WhoFrameEditBoxInset", "RaidFrameInset"}
 S.SOCIAL_PANES = {"FriendsListFrame", "WhoFrame", "GuildFrame", "RaidFrame", "IgnoreListFrame", "RecruitAFriendFrame"}
+S.MODERN = {friends = true, mail = true, merchant = true, menu = true}
+-- (1.60.5) each window's own pictures and buttons the game names (classic-style frames keep their art under names)
+S.EXTRA = {
+  MailFrame = {fade = {"MailFrameBg", "InboxFrameBg", "SendStationeryBackgroundLeft", "SendStationeryBackgroundRight",
+    "SendMailHorizontalBarLeft", "SendMailHorizontalBarLeft2", "SendMailMoneyBg", "SendMailMoneyInset"},
+    panes = {"InboxFrame", "SendMailFrame"},
+    buttons = {"OpenAllMail", "SendMailMailButton", "SendMailCancelButton"},
+    edits = {"SendMailNameEditBox", "SendMailSubjectEditBox"}},
+  OpenMailFrame = {fade = {"OpenMailFrameBg", "OpenStationeryBackgroundLeft", "OpenStationeryBackgroundRight", "OpenMailHorizontalBarLeft"},
+    buttons = {"OpenMailReplyButton", "OpenMailDeleteButton", "OpenMailCancelButton", "OpenMailReportSpamButton"}},
+  MerchantFrame = {fade = {"MerchantFrameBg", "MerchantFrameInset", "BuybackBG", "MerchantExtraCurrencyInset", "MerchantMoneyInset", "MerchantMoneyBg"},
+    buttons = {"MerchantSellAllJunkButton", "MerchantBuyBackItemItemButton"}},
+}
 S.COMM_TABS = {"ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab"}
 S.COMM_DROPS = {"StreamDropdown", "CommunitiesListDropdown", "GuildMemberListDropdown", "CommunityMemberListDropdown"}
 S.BTN_ART = {"Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparator"}
@@ -659,7 +681,11 @@ S.BTN_ART = {"Left", "Middle", "Right", "Center", "LeftSeparator", "RightSeparat
 -- (1.60.1) run one dressing step; an error is kept for the self-check and never stops the module (1.43 crashed on one)
 function S.try(fn, ...)
   local ok, err = pcall(fn, ...)
-  if not ok then S.err = tostring(err) end
+  if not ok then
+    S.err = tostring(err)
+    S.errs = S.errs or {}
+    if #S.errs < 6 then table.insert(S.errs, S.err) end
+  end
   return ok
 end
 function S.chrome(d, obj, key)
@@ -963,11 +989,13 @@ end
 function S.socialRefresh(d)
   if not (S.on and NS.get("skins", d.window)) then return end
   for _, b in ipairs(d.bits) do if b[1].SetAlpha and NS.hiddenBits[b[2]] then b[1]:SetAlpha(0) end end
+  for _, t in ipairs(d.hid or {}) do t:Hide() end
   d.ownSet = {}
   for _, c in ipairs(d.backs) do d.ownSet[c] = true end
   if d.card then d.ownSet[d.card] = true end
   S.try(S.sweep, d, d.frame, 0, d.key .. "sweep:")
   S.try(S.socialTabs, d, d.frame, d.name)
+  if d.name ~= "FriendsFrame" then S.try(S.socialTabState, d); S.try(S.channelRows, d); return end
   for _, bn in ipairs(S.SOCIAL_BUTTONS) do S.try(S.panelButton, d, rawget(_G, bn), d.key .. bn .. ":") end
   for i = 1, 4 do
     local h = rawget(_G, "WhoFrameColumnHeader" .. i)
@@ -983,6 +1011,30 @@ function S.social(d, f, name)
   d.refresh = S.socialRefresh
   local n = S.chrome(d, f, d.key) + S.portrait(d, f, name)
   table.insert(d.parts, "border and portrait " .. n)
+  -- the border and portrait holders are hidden too (kept hidden on each open): on the friends list fading alone
+  -- didn't hold, the game showed its border again
+  for _, k in ipairs({"NineSlice", "PortraitContainer"}) do
+    local h = rawget(f, k)
+    if type(h) == "table" and h.Hide and not (h.IsProtected and h:IsProtected()) then S.hideKeep(d, h) end
+  end
+  local ex = S.EXTRA[name]
+  if ex then
+    local ne = 0
+    for _, nm in ipairs(ex.fade or {}) do
+      local t = rawget(_G, nm)
+      if type(t) == "table" then
+        if t.GetObjectType and t:GetObjectType() == "Texture" then S.fade(d, t, d.key .. nm) else S.chrome(d, t, d.key .. nm .. ":"); S.texOf(d, t, d.key .. nm .. ":r") end
+        ne = ne + 1
+      end
+    end
+    for _, nm in ipairs(ex.panes or {}) do
+      local p = rawget(_G, nm)
+      if type(p) == "table" and p.GetRegions then S.pane(d, p, nm); ne = ne + 1 end
+    end
+    for _, nm in ipairs(ex.buttons or {}) do if S.panelButton(d, rawget(_G, nm), d.key .. nm .. ":") then ne = ne + 1 end end
+    for _, nm in ipairs(ex.edits or {}) do if S.editBox(d, rawget(_G, nm), d.key .. nm .. ":") then ne = ne + 1 end end
+    table.insert(d.parts, "named parts " .. ne)
+  end
   local ni = 0
   for _, ik in ipairs(S.INSETS) do
     local inset = rawget(f, ik)
@@ -1045,18 +1097,31 @@ function S.social(d, f, name)
   table.insert(d.parts, "dressed " .. nb .. ", tabs " .. #(d.tabs or {}))
   if f.HookScript and not rawget(f, "buiSocial") then
     rawset(f, "buiSocial", true)
-    f:HookScript("OnShow", function() S.try(S.socialRefresh, d) end)
+    f:HookScript("OnShow", function()
+      S.try(S.socialRefresh, d)
+      -- the game may lay its border out again after its own show: once more a moment later
+      NS.LK.later(0.05, function() if f.IsShown and f:IsShown() then S.try(S.socialRefresh, d) end end)
+    end)
   end
   local hs = rawget(_G, "hooksecurefunc")
   S.socialHooks = S.socialHooks or {}
   if hs and rawget(_G, "PanelTemplates_SetTab") and not S.socialHooks.tab then
     S.socialHooks.tab = true
     hs("PanelTemplates_SetTab", function(fr)
-      for _, dn in ipairs({"FriendsFrame", "ChannelFrame", "CommunitiesFrame"}) do
-        local dx = S.done[dn]
-        if dx and fr == dx.frame then S.try(S.socialRefresh, dx) end
+      for _, dx in pairs(S.done) do
+        if dx.refresh and fr == dx.frame then S.try(S.socialRefresh, dx) end
       end
     end)
+  end
+  for _, fn in ipairs({"FriendsFrame_Update", "InboxFrame_Update", "OpenMail_Update", "MerchantFrame_Update"}) do
+    if hs and rawget(_G, fn) and not S.socialHooks[fn] then
+      S.socialHooks[fn] = true
+      hs(fn, function()
+        for _, dx in pairs(S.done) do
+          if dx.refresh and dx.frame and dx.frame.IsShown and dx.frame:IsShown() then S.try(S.socialRefresh, dx) end
+        end
+      end)
+    end
   end
   -- the channel list is filled again on every change: its new rows dressed after the game's update
   for _, part in ipairs({"ChannelList", "ChannelRoster"}) do
