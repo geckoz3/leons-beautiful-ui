@@ -377,6 +377,11 @@ function NP.plateOf(unit)
 end
 -- friendly plates join only with Friendly plates on
 function NP.wanted(unit)
+  -- Gathering objects can receive a plate token without being a unit.
+  local guid = NS.V(UnitGUID, unit)
+  if type(guid) == "string" and guid:match("^GameObject%-") then return false end
+  if NS.V(UnitIsPlayer, unit) == false and NS.V(UnitIsConnected, unit) == false
+      and not NS.V(UnitName, unit) and (NS.V(UnitHealthMax, unit) or 0) == 0 then return false end
   if NS.get("nameplates", "friendly") then return true end
   return NS.V(UnitCanAttack, "player", unit) and true or false
 end

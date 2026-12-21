@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.65.3 (2026-12-21)
+- **Combat** keeps last known aura pictures dimmed when all lookups go blank. Mining nodes keep their game markers.
+
 ## 1.65.2 (2026-12-21)
 - **Action bars** use a fitted outline when a skill is selected, pressed or highlighted.
 

@@ -2550,7 +2550,9 @@ api.GetAuraDataByAuraInstanceID=function(u,id)
  return {icon=id+100,auraInstanceID=id,applications=__secret(2)}
 end
 __combat=true; A.tick()
-local buff, debuff=h.display.kids[2].icon.file,d.display.kids[1].icon.file
+-- Weapon enchant, recovered first buff, then the second live buff.
+assert(h.display.kids[2].icon.file==135987)
+local buff, debuff=h.display.kids[3].icon.file,d.display.kids[1].icon.file
 api.GetUnitAuraInstanceIDs=nil
 __fire('UNIT_AURA','player',{removedAuraInstanceIDs={33},addedAuras={{isHelpful=true,auraInstanceID=34}}})
 A.tick()
@@ -2564,6 +2566,33 @@ __combat=false; A.update()
 return buff,debuff,changed,running""", ns61)
 check("Combat player rows use live instance IDs, skip holes, follow removals and survive a failed tick", r == (132,133,True,True),r)
 check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastError)
+r = lua(L14, """local np,orig=NS.plates,UnitGUID
+UnitGUID=function(u) if u=="nameplate1" then return "GameObject-1-2" end return orig(u) end
+np.added("nameplate1")
+local skipped=not np.byUnit.nameplate1 and NamePlate1.UnitFrame:GetAlpha()==1
+UnitGUID=orig; np.added("nameplate1")
+return skipped and np.byUnit.nameplate1~=nil""",ns14)
+check("Mining objects keep native markers and their plate can return to a creature",r,r)
+Lblank, nsblank = boot(saved="{schema=2, setupDone=true}",before=AURAS)
+r = lua(Lblank, """local A,F=NS.auras,NS.uf.frames
+__mainEnchant=false
+for _,u in ipairs({"player","target","focus"}) do
+ __units[u]=__units.player; __auras[u]=__auras.player; F[u]:Show(); NS.uf.auraUpdate(F[u])
+end
+A.update()
+C_UnitAuras.GetAuraDataByIndex=function() end
+C_UnitAuras.GetUnitAuraInstanceIDs=function() return {} end
+__combat=true; __fire("PLAYER_REGEN_DISABLED"); A.tick()
+local held=F.player.auraCount==3 and F.target.auraCount==3 and F.focus.auraCount==3 and #A.shownOf("buffs")==2 and #A.shownOf("debuffs")==1
+__fire("PLAYER_TARGET_CHANGED")
+__fire("UNIT_AURA","player",{addedAuras={{auraInstanceID=34,icon=777,isHelpful=true}}})
+A.tick()
+assert(F.player.auraCount==4 and #A.shownOf("buffs")==3)
+GetTime=function() return 1010 end
+__fire("UNIT_AURA","player",{removedAuraInstanceIDs={31,34}})
+A.tick()
+return held,F.target.auraCount,F.player.auraCount,#A.shownOf("buffs"),#A.shownOf("debuffs")""",nsblank)
+check("Blank combat scans keep dimmed pictures through repeated ticks until swap, expiry or removal",r==(True,0,1,1,0),r)
 Lslots, nsslots = boot(saved="{schema=2, setupDone=true}",before=AURAS)
 r = lua(Lslots, """local api,A,F = C_UnitAuras,NS.auras,NS.uf.frames
 __mainEnchant=false
