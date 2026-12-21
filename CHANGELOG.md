@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.6 (2026-12-21)
+- **Game menu** buttons now forward clicks through WoW’s secure controls to prevent blocked actions.
+
 ## 1.66.5 (2026-12-21)
 - **Bags** use a secure right click for food and drinks outside combat.
 

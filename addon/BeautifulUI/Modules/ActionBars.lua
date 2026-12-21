@@ -598,7 +598,9 @@ end
 -- one of our buttons: the icon greyed and dimmed until the mouse is over it
 function AB.menuButton(h, icon, label, game, onClick)
   local K = NS.kit
-  local b = CreateFrame("Button", nil, h)
+  local template
+  if not onClick then template = "SecureActionButtonTemplate" end
+  local b = CreateFrame("Button", nil, h, template)
   b:SetSize(AB.MBTN, AB.MBTN)
   K.dress(b, K.C.deep, 1, K.C.edge, 4)
   b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -615,7 +617,14 @@ function AB.menuButton(h, icon, label, game, onClick)
   end
   b:Quiet(true)
   b:RegisterForClicks("AnyUp")
-  b:SetScript("OnClick", function(self, btn) onClick(self, btn) end)
+  if onClick then
+    b:SetScript("OnClick", onClick)
+  else
+    -- Let the game forward the hardware click to its own menu button.
+    b:SetAttribute("useOnKeyDown", false)
+    b:SetAttribute("type", "click")
+    b:SetAttribute("clickbutton", game)
+  end
   b:SetScript("OnEnter", function(self)
     self:Quiet(false)
     if not GameTooltip then return end
@@ -669,7 +678,7 @@ function AB.buildMenus()
           local gb
           for _, n in ipairs(d[1]) do gb = gb or rawget(_G, n) end
           if type(gb) == "table" and gb.Click then
-            table.insert(m.buttons, AB.menuButton(h, d[2], d[3], gb, function(self, btn) self.game:Click(btn) end))
+            table.insert(m.buttons, AB.menuButton(h, d[2], d[3], gb))
           end
         end
       else
