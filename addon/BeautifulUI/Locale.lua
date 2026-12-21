@@ -6,6 +6,15 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["Lock meters"] = "Lock meters",
+  ["Show quest tracker"] = "Show quest tracker",
+  ["show or hide the quest tracker"] = "show or hide the quest tracker",
+  ["Hide or restore the tracker without changing watched quests. You can also type /bui tracker."] = "Hide or restore the tracker without changing watched quests. You can also type /bui tracker.",
+  ["Unlock to drag the meter by its heading outside combat. Move frames still works when locked."] = "Unlock to drag the meter by its heading outside combat. Move frames still works when locked.",
+  ["Hide quests. Type /bui tracker to bring them back."] = "Hide quests. Type /bui tracker to bring them back.",
+  ["Unlock to drag the meter by its heading outside combat."] = "Unlock to drag the meter by its heading outside combat.",
+  ["Drag the heading to move the meter. Click to lock it."] = "Drag the heading to move the meter. Click to lock it.",
+
   ["Last known"] = "Last known",
   ["Choose when the combat meters appear."] = "Choose when the combat meters appear.",
   ["Combat meters"] = "Combat meters",
@@ -895,7 +904,7 @@ T.GUIDE = {
     {"One at a time", "Each window turns on or off on its own, at once: off gives it the game's look back."},
     {"Later windows", "The spellbook and talents can load only when first opened: they get the look then."},
   }},
-  {"Quest tracker", "Your quests by zone, in Beautiful UI's look (Windows and quests page, /bui quests).", {
+  {"Quest tracker", "Click the minus button to hide the tracker. Type /bui tracker to toggle it or use Show quest tracker under Windows and quests.", {
     {"Group by zone", "Your quests under their zone's header. The zone you're in is open and the others are folded, with a dot per quest in its level's colour; click a zone to open or fold it. Quests ready to hand in come first, marked Turn in. Click a quest to open it in the quest log, shift-click to link it in chat."},
     {"Level colours", "Each quest's level before its name, in the game's difficulty colours: red too hard, orange hard, yellow even, green easy, grey no experience."},
     {"Finished steps", "Steps you've done are ticked and dimmed so the open ones lead (Dim), or left out (Hide). A step under way has a thin bar under it."},
@@ -911,7 +920,7 @@ T.GUIDE = {
     {"Move and size", "In move-frames mode drag each frame, and click it for its Scale, icon size, icons per row and which way rows fill."},
     {"Show", "Always, in combat, out of combat or on mouse over (under More)."},
   }},
-  {"Combat meters", "Open /bui meters for visibility settings. Use Move frames to place and scale the panel.", {
+  {"Combat meters", "Click the padlock to unlock, drag the heading below the tabs outside combat, then click again to lock. Use /bui meters for settings.", {
     {"Damage and healing", "Click Current or Overall to switch combat sessions. Each row shows a total and its rate per second. Scroll for more players. Last known means the game has temporarily stopped providing complete totals."},
     {"Threat", "Players and pets are ranked by threat points. The unit holding aggro is marked with an asterisk and counts as 100%. Another player can exceed 100% before pulling aggro."},
   }},

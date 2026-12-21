@@ -153,6 +153,18 @@ UnitName, UnitCanAttack, UnitDetailedThreatSituation, GetNumSubgroupMembers, IsI
 m.select('DamageDone')
 return top,second""",ns)
 check("Threat sorts by points and uses the aggro holder as 100 percent", r == ("550   110%","* 500   100%"), r)
+r = lua(L, """local m=NS.meter; local grip=m.grip
+local start,stop=grip.scripts.OnDragStart,grip.scripts.OnDragStop
+start(); local locked=not m.dragging
+m.lock.scripts.OnClick(); __combat=true; start(); local safe=not m.dragging; __combat=false
+start(); local moved=m.dragging
+m.frame:ClearAllPoints(); m.frame:SetPoint('CENTER',UIParent,'CENTER',43,-11); stop()
+local pos=NS.profile().pos.meter
+m.lock.scripts.OnClick(); start()
+local result={locked,safe,moved,pos[3],pos[4],NS.get('meter','locked'),not m.dragging}
+NS.mover.reset('meter')
+return unpack(result)""",ns)
+check("Meter unlock, drag, save, relock and combat guard", r == (True,True,True,43,-11,True,True),r)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -218,7 +230,7 @@ check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
 # (1.60) buffs and debuffs: a part of their own, 7 more
-check("settings ceiling including three combat meter controls", total <= 157, total)
+check("settings ceiling including tracker visibility and meter lock", total <= 159, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -1163,6 +1175,9 @@ check("when the game places the tracker again, it goes back to its spot", r == (
 r = lua(L22, """__combat = true; __gameLayout(); local inFight = ObjectiveTrackerFrame.points[1][2] == UIParent; __combat = false; NS.LK.flush()
 return inFight, ObjectiveTrackerFrame.points[1][2] == NS.quests.spot""", ns22)
 check("in a fight it waits: the game's place until the fight ends, then its spot", r == (True, True), r)
+r = lua(L22, """NS.slash('tracker'); local hidden=ObjectiveTrackerFrame:GetParent()==NS.hidden
+NS.slash('tracker'); return hidden,ObjectiveTrackerFrame:GetParent()~=NS.hidden""",ns22)
+check("Tracker command hides and restores the game tracker",r==(True,True),r)
 r = lua(L22, """__fire('PLAYER_REGEN_DISABLED'); local a = ObjectiveTrackerFrame:GetAlpha(); NS.set('questtracker', 'combat', 'hide'); local b = ObjectiveTrackerFrame:GetAlpha()
 NS.set('questtracker', 'combat', 'show'); local c = ObjectiveTrackerFrame:GetAlpha(); NS.set('questtracker', 'combat', 'fade'); __fire('PLAYER_REGEN_ENABLED'); return a, b, c, ObjectiveTrackerFrame:GetAlpha()""", ns22)
 check("In a fight: Fade (the default) makes it faint, Hide hides it, Show leaves it; back after the fight", r == (0.3, 0, 1, 1), r)
@@ -1678,6 +1693,11 @@ def qrows(Lr, nsr):
   local t = r.t:GetText() or ''; if r.kind == 'quest' then t = r.lvl:GetText() .. ' ' .. t end
   if (r.right:GetText() or '') ~= '' then t = t .. ' [' .. r.right:GetText() .. ']' end
   table.insert(out, r.kind .. ':' .. t) end return table.concat(out, ' | ')""", nsr)
+r = lua(L45, """local Q=NS.quests; Q.card.collapse.scripts.OnClick()
+__fire('QUEST_LOG_UPDATE'); __fire('PLAYER_REGEN_ENABLED')
+local hidden=not Q.list:IsShown(); NS.slash('tracker')
+return hidden,Q.list:IsShown(),ObjectiveTrackerFrame:GetParent()==NS.hidden""",ns45)
+check("Tracker minus hides the grouped list across updates and the command restores only that list",r==(True,True,True),r)
 r = lua(L45, """local Q = NS.quests; return Q.mode, Q.src, ObjectiveTrackerFrame:GetParent() == NS.hidden, Q.list.points[1][2] == Q.spot, Q.card:GetParent() == Q.list, NS.lastError""", ns45)
 check("(1.31) Group by zone: our own list from the quest log at the tracker's spot, on its card; the game's tracker hidden", r == ("ours", "GetQuestLogTitle", True, True, True, None), r)
 r = lua(L45, """ObjectiveTrackerFrame:SetParent(UIParent); local a = ObjectiveTrackerFrame:GetParent() == NS.hidden

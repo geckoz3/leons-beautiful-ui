@@ -136,23 +136,64 @@ function M.select(mode)
   for key, button in pairs(M.tabs) do button:SetOn(key == mode) end
   M.refresh()
 end
+-- Direct dragging uses the same profile position, scale and undo as Move frames.
+local function stopDrag()
+  if not M.dragging then return end
+  M.dragging = false
+  M.frame:StopMovingOrSizing()
+  local x, y = NS.mover.centreOf(M.frame)
+  NS.mover.save("meter", x, y, true)
+end
+local function syncLock()
+  local locked = NS.get("meter", "locked")
+  if locked then stopDrag() end
+  M.grip:EnableMouse(not locked)
+  M.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+  M.lock.tip = locked and L["Unlock to drag the meter by its heading outside combat."] or L["Drag the heading to move the meter. Click to lock it."]
+end
+NS.on("BUI_SET", function(mod, key)
+  if mod == "meter" and key == "locked" and M.lock then syncLock() end
+end)
 local function build()
   local K = NS.kit
   local f = CreateFrame("Frame", "BeautifulUI_CombatMeters", UIParent)
   M.frame = f
   f:SetSize(284, 186)
   K.dress(f, K.C.card, .92, K.C.line, 8)
+  f:SetMovable(true)
+  f:SetClampedToScreen(true)
+  M.lock = K.button(f, "", 22, 23)
+  M.lock:SetPoint("TOPRIGHT", -8, -7)
+  M.lock.icon = M.lock:CreateTexture(nil, "OVERLAY")
+  M.lock.icon:SetSize(15, 15)
+  M.lock.icon:SetPoint("CENTER")
+  M.lock:SetScript("OnClick", function()
+    NS.set("meter", "locked", not NS.get("meter", "locked"))
+    if NS.options then NS.options.syncAll() end
+  end)
+  M.grip = CreateFrame("Frame", nil, f)
+  M.grip:SetPoint("TOPLEFT", 6, -31)
+  M.grip:SetSize(192, 24)
+  M.grip:RegisterForDrag("LeftButton")
+  M.grip:SetScript("OnDragStart", function()
+    if NS.get("meter", "locked") or NS.LK.inCombat() or NS.mover.on then return end
+    M.dragging = true
+    f:StartMoving()
+  end)
+  M.grip:SetScript("OnDragStop", stopDrag)
+  NS.on("PLAYER_REGEN_DISABLED", stopDrag)
+  syncLock()
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(_, delta) M.offset = M.offset - delta; M.refresh() end)
   local function tab(mode, label, x)
-    local b = K.button(f, label, 88, 23)
+    local b = K.button(f, label, 80, 23)
     b:SetPoint("TOPLEFT", x, -7)
     b:SetScript("OnClick", function() M.select(mode) end)
     M.tabs[mode] = b
   end
   tab("DamageDone", L["Damage"], 8)
-  tab("Threat", L["Threat"], 98)
-  tab("HealingDone", L["Healing"], 188)
+  tab("Threat", L["Threat"], 90)
+  tab("HealingDone", L["Healing"], 172)
   M.scope = "Current"
   M.scopeButton = K.button(f, L["Current"], 75, 20)
   M.scopeButton:SetPoint("TOPRIGHT", -8, -33)

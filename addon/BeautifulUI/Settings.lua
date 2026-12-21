@@ -14,7 +14,7 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 11, unitframes = 22, minimap = 14, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
-  chat = 10, bags = 10, skins = 30, auras = 7, meter = 3}
+  chat = 10, bags = 10, skins = 31, auras = 7, meter = 4}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
   questtracker = "skins", reminders = "skins", cooldowns = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
@@ -326,6 +326,8 @@ opt({mod = "skins", key = "menu", kind = "toggle", default = true, card = "Game 
 -- ---------------------------------------------------------------- Quest tracker (1.8)
 opt({mod = "questtracker", key = "enabled", kind = "toggle", default = true, card = "Quest tracker", label = "Quest tracker", reload = true,
   tip = "Your quests on a card in Beautiful UI's look, at a spot of its own: by zone, or the game's own tracker."})
+opt({mod = "questtracker", key = "visible", kind = "toggle", default = true, card = "Quest tracker", label = "Show quest tracker",
+  tip = "Hide or restore the tracker without changing watched quests. You can also type /bui tracker."})
 opt({mod = "questtracker", key = "place", kind = "choice", default = "spot", card = "Quest tracker", label = "Where",
   tip = "At its own spot under the minimap (move-frames mode moves it), or where the game puts it (from the game's next layout change, or after Reload UI).",
   choices = {{"spot", "Its own spot"}, {"game", "The game's place"}}})
@@ -343,6 +345,8 @@ opt({mod = "questtracker", key = "steps", kind = "choice", default = "dim", card
 
 opt({mod = "meter", key = "enabled", kind = "toggle", default = true, card = "Combat meters", label = "Combat meters", reload = true,
   tip = "Show damage, threat and healing in one movable window."})
+opt({mod = "meter", key = "locked", kind = "toggle", default = true, card = "Combat meters", label = "Lock meters",
+  tip = "Unlock to drag the meter by its heading outside combat. Move frames still works when locked."})
 opt({mod = "meter", key = "show", kind = "choice", default = "always", card = "Combat meters", label = "Show", choices = SHOW,
   tip = "Choose when the combat meters appear."})
 

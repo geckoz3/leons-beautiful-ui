@@ -49,10 +49,14 @@ function Q.dress(f, own)
   -- (1.18) how many quests you have of the most you can hold, at the card's top right
   card.count = NS.unitText(card, 11)
   local m = K.C.mute; card.count:SetTextColor(m[1], m[2], m[3])
-  card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -8); card.count:SetJustifyH("RIGHT")
+  card.count:SetPoint("TOPRIGHT", card, "TOPRIGHT", -33, -8); card.count:SetJustifyH("RIGHT")
   card.title = K.text(card, 12, K.C.line, K.BOLD)
   card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -8)
   card.title:SetText(L["Quests"])
+  card.collapse = K.button(card, "-", 19, 18)
+  card.collapse:SetPoint("TOPRIGHT", -6, -5)
+  card.collapse.tip = L["Hide quests. Type /bui tracker to bring them back."]
+  card.collapse:SetScript("OnClick", function() Q.toggle() end)
   Q.count()
   Q.cardShow()
 end
@@ -67,6 +71,23 @@ function Q.count()
   if max == nil then max = rawget(_G, "MAX_QUESTLOG_QUESTS") end
   if type(n) == "number" and type(max) == "number" then c:SetText(n .. "/" .. max) else c:SetText("") end
 end
+function Q.toggle()
+  NS.set("questtracker", "visible", not NS.get("questtracker", "visible"))
+  if NS.options then NS.options.syncAll() end
+end
+
+function Q.visibility()
+  local visible = NS.get("questtracker", "visible")
+  if Q.mode == "ours" then
+    Q.list:SetShown(visible)
+  elseif visible then
+    if NS.taken[Q.name] then NS.giveBack(Q.name); Q.place() end
+  else
+    NS.hideGame(Q.name)
+  end
+  Q.fight(Q.fighting)
+end
+
 function Q.cardShow() if Q.card then Q.card:SetShown(NS.get("questtracker", "card") and true or false) end end
 -- the frame on screen: our list, or the game's tracker
 function Q.shown() return Q.mode == "ours" and Q.list or Q.frame end
@@ -90,6 +111,7 @@ function Q.fight(on)
   Q.fighting = on and true or false
   local a = 1
   if on then a = Q.FIGHT[NS.get("questtracker", "combat")] or 1 end
+  if not NS.get("questtracker", "visible") then a = 0 end
   Q.fade.factor = a
   NS.fader.apply(Q.fade)
   Q.alpha = a
@@ -364,6 +386,7 @@ NS.module("questtracker", {name = "Quest tracker", order = 12, other = {"Quest",
       real = function() return {Q.shown()} end})
     hooksecurefunc(f, "SetPoint", function() if not Q.placing then Q.place() end end)
     Q.place()
+    Q.visibility()
     NS.on("QUEST_LOG_UPDATE", function() if Q.mode == "ours" then Q.draw() else Q.count() end end)
     NS.on("UNIT_QUEST_LOG_CHANGED", function() Q.draw() end)
     NS.on("ZONE_CHANGED_NEW_AREA", function() Q.fold = {}; Q.draw() end)
@@ -371,11 +394,12 @@ NS.module("questtracker", {name = "Quest tracker", order = 12, other = {"Quest",
     NS.on("PLAYER_REGEN_DISABLED", function() Q.fight(true) end)
     NS.on("PLAYER_REGEN_ENABLED", function() Q.fight(false) end)
   end,
-  disable = function() NS.showBits("quest:"); if Q.mode == "ours" then NS.giveBack(Q.name) end end,
+  disable = function() NS.showBits("quest:"); if NS.taken[Q.name] then NS.giveBack(Q.name) end end,
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "questtracker" or not Q.on then return end
-  if key == "card" then Q.cardShow()
+  if key == "visible" then Q.visibility()
+  elseif key == "card" then Q.cardShow()
   elseif key == "place" then
     if NS.mover and NS.mover.on then NS.mover.syncBoxes() end
     Q.place()
