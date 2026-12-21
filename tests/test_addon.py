@@ -1617,14 +1617,20 @@ CharacterBag0Slot = CreateFrame('Button', 'CharacterBag0Slot', BagsBar); functio
 r = lua(L33, """local AB = NS.bars; local m, b = AB.menus.micro, AB.menus.bagbar
 local hidden = MicroMenuContainer:GetParent() == NS.hidden and BagsBar:GetParent() == NS.hidden
 local nm, nb = #m.buttons, #b.buttons
-m.buttons[1].scripts.OnClick(m.buttons[1], 'LeftButton'); local clicked = __microClicked
+local clicked = true
+for _, button in ipairs(m.buttons) do
+  clicked = clicked and button._template == 'SecureActionButtonTemplate' and not button.scripts.OnClick
+    and button:GetAttribute('useOnKeyDown') == false and button:GetAttribute('type') == 'click'
+    and button:GetAttribute('clickbutton') == button.game
+end
+clicked = clicked and m.buttons[2].game == MainMenuMicroButton
 b.buttons[2].scripts.OnClick(b.buttons[2], 'RightButton'); local bagRight = __bagClicked
 local moved = NS.mover.byId.micro ~= nil and NS.mover.byId.bagbar ~= nil
 local quiet = m.buttons[1].icon.rgba and m.buttons[1].icon.rgba[1]
 NS.set('actionbars', 'menus', false); local given = MicroMenuContainer:GetParent() == UIParent and AB.menus.micro == nil
 return hidden, nm, nb, clicked, bagRight, moved, quiet, given, NS.lastError""", ns33)
 check("(1.29) our own menu and bag buttons replace the game's (hidden): each clicks the game's own, greyed until the mouse is over it; off gives the game's back",
-      r == (True, 2, 2, "LeftButton", True, True, 0.78, True, None), r)
+      r == (True, 2, 2, True, True, True, 0.78, True, None), r)
 r = lua(L33, """local b = NS.minimap.buiBtn; local was = NS.mover.on and true or false
 b.scripts.OnClick(b, 'RightButton'); local on = NS.mover.on; NS.mover.toggle()
 return was, on, NS.ui.frame and NS.ui.frame:IsShown() or false""", ns33)
