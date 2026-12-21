@@ -284,6 +284,11 @@ function CH.place(i)
   local side = (CH.docked(i) and NS.get("chat", "buttons")) and CH.SIDEW or 0
   CH.sided = CH.sided or {}
   CH.sided[i] = side
+  if card.moveGrip then
+    card.moveGrip:ClearAllPoints()
+    if side > 0 then card.moveGrip:SetPoint("TOPLEFT", card, "TOPLEFT", 5, -7)
+    else card.moveGrip:SetPoint("RIGHT", card.grip, "LEFT", -2, 0) end
+  end
   card:SetPoint("TOPLEFT", base, "TOPLEFT", -6 - side, CH.TOP)
   if open then card:SetPoint("BOTTOMRIGHT", eb, "BOTTOMRIGHT", 2, -4) else card:SetPoint("BOTTOMRIGHT", base, "BOTTOMRIGHT", 6, -6) end
   card.ebRule:ClearAllPoints()
@@ -797,6 +802,29 @@ function CH.grip(i, card)
   b:SetScript("OnHide", function(self) if CH.sizing and CH.sizing.btn == self then CH.stopSize(self) end end)
   b:SetScript("OnMouseUp", function(self) CH.stopSize(self) end)
   card.grip = b
+  local move = CreateFrame("Button", nil, card)
+  card.moveGrip = move
+  move:SetSize(22, 22)
+  move:SetFrameStrata("MEDIUM")
+  move:SetFrameLevel(50)
+  move:RegisterForDrag("LeftButton")
+  for x = -3, 3, 6 do
+    for y = -5, 5, 5 do
+      local dot = move:CreateTexture(nil, "ARTWORK")
+      dot:SetSize(3, 3)
+      dot:SetPoint("CENTER", x, y)
+      dot:SetColorTexture(1, 1, 1, 1)
+    end
+  end
+  move:SetAlpha(0.35)
+  move:SetScript("OnEnter", function(self)
+    self:SetAlpha(1)
+    if GameTooltip then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(L["Drag to move chat outside combat"]); GameTooltip:Show() end
+  end)
+  move:SetScript("OnLeave", b:GetScript("OnLeave"))
+  move:SetScript("OnDragStart", function(self) CH.startSize(self, true) end)
+  move:SetScript("OnDragStop", CH.stopSize)
+  move:SetScript("OnHide", CH.stopSize)
 end
 function CH.clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 function CH.setSize(cf, l, t, w, h)
@@ -806,7 +834,17 @@ function CH.setSize(cf, l, t, w, h)
   cf:SetSize(w, h)
   return w, h
 end
-function CH.startSize(btn)
+function CH.position(cf, l, t, w, h)
+  local scale = UIParent:GetEffectiveScale() / cf:GetEffectiveScale()
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  local left = 6 + (NS.get("chat", "buttons") and CH.SIDEW or 0)
+  if sw and sw > 0 then l = CH.clamp(l, left, sw * scale - w - 6) end
+  if sh and sh > 0 then t = math.min(sh * scale - CH.TOP, math.max(h + 6, t)) end
+  cf:ClearAllPoints()
+  cf:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, t)
+  return l, t
+end
+function CH.startSize(btn, moving)
   if CH.sizing then return end
   local cf = CH.frames[1]
   if NS.LK.inCombat() or not cf or not cf.GetLeft then return end
@@ -814,6 +852,10 @@ function CH.startSize(btn)
   if not (l and t) then return end
   if GameTooltip then GameTooltip:Hide() end
   CH.sizing = {btn = btn, cf = cf, l = l, t = t, s = (cf.GetEffectiveScale and cf:GetEffectiveScale()) or 1, w = cf:GetWidth(), h = cf:GetHeight()}
+  if moving then
+    local x, y = GetCursorPosition()
+    CH.sizing.dx, CH.sizing.dy = l - x / CH.sizing.s, t - y / CH.sizing.s
+  end
   btn:SetScript("OnUpdate", function() CH.sizeTo() end)
 end
 function CH.sizeTo(x, y)
@@ -825,6 +867,10 @@ function CH.sizeTo(x, y)
     if not (gx and gy) then return end
     x, y = gx / z.s, gy / z.s
   end
+  if z.dx then
+    z.l, z.t = CH.position(z.cf, x + z.dx, y + z.dy, z.w, z.h)
+    return
+  end
   z.w, z.h = CH.setSize(z.cf, z.l, z.t, x - z.l, z.t - y)
 end
 function CH.stopSize(btn)
@@ -832,6 +878,9 @@ function CH.stopSize(btn)
   if not z or z.btn ~= btn then return end
   btn:SetScript("OnUpdate", nil); btn:SetAlpha(0.35)
   CH.sizing = nil
+  if z.dx and type(BeautifulUIDB) == "table" then
+    BeautifulUIDB.chatPosition = {left = z.l, top = z.t}
+  end
   if type(BeautifulUIDB) == "table" and z.w and z.h then BeautifulUIDB.chatSize = {w = math.floor(z.w + 0.5), h = math.floor(z.h + 0.5)} end
   for i in pairs(CH.frames) do CH.place(i); CH.placeBar(i) end
 end
@@ -842,7 +891,12 @@ function CH.applySize()
   if type(sz) ~= "table" or not (cf and cf.GetLeft) or NS.LK.inCombat() then return end
   local l, t = cf:GetLeft(), cf:GetTop()
   if not (l and t and tonumber(sz.w) and tonumber(sz.h)) then return end
-  CH.setSize(cf, l, t, sz.w, sz.h)
+  if CH.sizing then return end
+  local w, h = CH.setSize(cf, l, t, sz.w, sz.h)
+  local pos = BeautifulUIDB.chatPosition
+  if type(pos) == "table" and tonumber(pos.left) and tonumber(pos.top) then
+    CH.position(cf, tonumber(pos.left), tonumber(pos.top), w, h)
+  end
 end
 
 -- ---------------------------------------------------------------- kept across Reload UI
@@ -916,7 +970,7 @@ function CH.updateNow()
     if CH.sided and CH.sided[i] ~= side then CH.place(i) end
     if card:IsShown() ~= want then card:SetShown(want) end
     -- the grip resizes the dock (a window of its own keeps the game's grip)
-    if card.grip then card.grip:SetShown(CH.docked(i)) end
+    if card.grip then card.grip:SetShown(CH.docked(i)); card.moveGrip:SetShown(CH.docked(i)) end
     local o = want and card.IsMouseOver and card:IsMouseOver() and true or false
     over = over or o or open
     CH.scrollLook(i, o)

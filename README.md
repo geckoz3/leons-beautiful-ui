@@ -25,7 +25,7 @@ moved by dragging it.
 | Quest tracker | The game's quest tracker on a card at its own spot under the minimap, faint or hidden in a fight |
 | Buff reminders | Icons in the middle of the screen for your class's missing buffs, a weapon poison or imbue, and Well Fed in dungeons, out of a fight |
 | Move frames | Each frame shows a preview of itself (sample unit frames, filled bars, a cast, a tooltip, quests and bags at their real size); drag, snap to a grid, nudge with the arrow keys, click a frame for its settings beside it |
-| Layouts | Centred, Classic and Compact: every frame's place and size in one click, or three setup questions that pick one |
+| Layouts | Centred, Classic and Compact: every frame's place and size in one click |
 | Show | Always, in combat, out of combat or on mouse over, for the unit frames, party, action bars and info bar |
 | Profiles | One shared layout, or one per character or per talent spec, shared with others as a line of text |
 | Undo | Takes back your last change: a setting, a layout, a frame move, a card's Reset or a profile reset |
