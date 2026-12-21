@@ -270,6 +270,89 @@ function B.store()
   e.class = cls or e.class
   return e, key
 end
+-- Forever exposes set membership by item ID. Keep a character's last known
+-- sets alongside their inventory so the bank and other characters agree.
+function B.readSets()
+  local e = B.store()
+  local ids = NS.V(NS.api("EquipmentSet", "GetEquipmentSetIDs"))
+  if not e or type(ids) ~= "table" then return end
+  local info = NS.api("EquipmentSet", "GetEquipmentSetInfo")
+  local items = NS.api("EquipmentSet", "GetItemIDs")
+  local sets = {}
+  for _, id in ipairs(ids) do
+    local name, gear = NS.V(info, id), NS.V(items, id)
+    if type(name) ~= "string" or type(gear) ~= "table" then return end
+    local set = {id = id, name = name, items = {}}
+    for _, item in pairs(gear) do
+      if not NS.issecret(item) and type(item) == "number" and item > 0 then set.items[item] = true end
+    end
+    sets[#sets+1] = set
+  end
+  table.sort(sets, function(a,b) return a.id < b.id end)
+  e.sets = sets
+end
+
+-- Spread successive set IDs around the colour wheel, independent of list order.
+local function setColour(id)
+  local h = (id * .618033989 + .49) % 1 * 6
+  local i, t = math.floor(h), h % 1
+  local up, down = .2 + .8*t, 1 - .8*t
+  if i == 0 then return 1, up, .2 end
+  if i == 1 then return down, 1, .2 end
+  if i == 2 then return .2, 1, up end
+  if i == 3 then return .2, down, 1 end
+  if i == 4 then return up, .2, 1 end
+  return 1, .2, down
+end
+
+function B.setMarks(btn, d, id, char)
+  local e = B.inv()[char or B.me() or ""]
+  local n = 0
+  if id and e and e.sets then
+    for _, set in ipairs(e.sets) do
+      if set.items[id] then
+        if not d.marks then
+          d.marks = {}
+          d.band = btn:CreateTexture(nil, "OVERLAY", nil, 5)
+          d.band:SetColorTexture(0, 0, 0, .95)
+          d.band:SetPoint("BOTTOMLEFT", 1, 1)
+          d.band:SetPoint("BOTTOMRIGHT", -1, 1)
+          d.band:SetHeight(6)
+          if btn.HookScript then
+            btn:HookScript("OnEnter", function()
+              if not GameTooltip or not GameTooltip:IsOwned(btn) or not d.band:IsShown() then return end
+              for _, m in ipairs(d.marks) do
+                if m:IsShown() then GameTooltip:AddLine(m.setName, setColour(m.setID)) end
+              end
+              GameTooltip:Show()
+            end)
+          end
+        end
+        n = n + 1
+        local m = d.marks[n]
+        if not m then
+          m = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+          d.marks[n] = m
+        end
+        m.setName, m.setID = set.name, set.id
+        local r, g, b = setColour(set.id)
+        m:SetColorTexture(r, g, b, 1)
+      end
+    end
+  end
+  if not d.marks then return end
+  d.band:SetShown(n > 0)
+  for i, m in ipairs(d.marks) do
+    m:SetShown(i <= n)
+    if i <= n then
+      local step = (btn:GetWidth() - 3) / n
+      m:ClearAllPoints()
+      m:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 2 + (i-1)*step, 2)
+      m:SetSize(math.max(1, step-1), 4)
+    end
+  end
+end
+
 function B.snap(which)
   local e, key = B.store()
   if not e then return end
@@ -526,6 +609,7 @@ function B.fill(btn, it, live, w)
   local d = btn.bui
   local K = NS.kit
   btn.item = it
+  B.setMarks(btn, d, it and it.id, w and rawget(w, "char"))
   d.icon:SetTexture(it and it.icon or nil)
   if d.own then d.icon:SetShown(it ~= nil) end
   local n = it and it.count or 0
@@ -741,8 +825,8 @@ function B.draw(w)
     if w.live then btn = B.button(e.bag, e.slot, w.content)
     else pics = pics + 1; btn = B.picture(w, pics) end
     if not btn then return end
-    B.fill(btn, e.it, w.live, w)
     btn:SetSize(S, S)
+    B.fill(btn, e.it, w.live, w)
     btn:ClearAllPoints()
     btn:SetPoint("TOPLEFT", w.content, "TOPLEFT", col * (S + G), y)
     btn.buiMatch = B.matches(e.it, q)
@@ -1502,18 +1586,20 @@ function B.slot(btn)
   B.slots[btn] = s
   return s
 end
-function B.quality(btn)
+function B.quality(btn, bankSlot)
   local bag = btn.GetBagID and btn:GetBagID() or (btn.GetParent and btn:GetParent() and btn:GetParent():GetID())
   local slot = btn.GetID and btn:GetID()
+  if bankSlot then bag, slot = -1, bankSlot end
   if type(bag) ~= "number" or type(slot) ~= "number" then return nil end
   local info = NS.V(fn("Container", "GetContainerItemInfo"), bag, slot)
-  if type(info) == "table" then return info.quality end
+  if type(info) == "table" then return info.quality, info.itemID or B.itemID(info.hyperlink) end
   return nil
 end
-function B.paint(btn)
+function B.paint(btn, bankSlot)
   local s = B.slot(btn)
   local K = NS.kit
-  local q = B.quality(btn)
+  local q, id = B.quality(btn, bankSlot)
+  B.setMarks(btn, s, id)
   local r, g, b = K.C.edge[1], K.C.edge[2], K.C.edge[3]
   if NS.get("bags", "quality") and type(q) == "number" and q >= 2 then
     local c = rawget(_G, "ITEM_QUALITY_COLORS") and ITEM_QUALITY_COLORS[q]
@@ -1603,7 +1689,7 @@ function B.bankRestyle()
   for i = 1, 28 do
     local btn = rawget(_G, "BankFrameItem" .. i)
     if not btn then break end
-    B.paint(btn)
+    B.paint(btn, i)
   end
   if not B.bankSort then
     local K = NS.kit
@@ -1668,6 +1754,15 @@ NS.module("bags", {name = "Bags", order = 11, other = {"Bag", "Inventory"},
       B.hookRestyle()
     end
     B.hookTips()
+    local function setsChanged()
+      B.readSets()
+      B.dirty()
+      if B.mode == "restyle" and B.atBank then B.bankRestyle() end
+    end
+    B.readSets()
+    NS.on("PLAYER_ENTERING_WORLD", setsChanged)
+    NS.on("EQUIPMENT_SETS_CHANGED", setsChanged)
+    NS.on("EQUIPMENT_SWAP_FINISHED", setsChanged)
     NS.on("BAG_UPDATE_DELAYED", B.dirty)
     NS.on("BAG_UPDATE", B.dirty)
     NS.on("ITEM_LOCK_CHANGED", B.dirty)

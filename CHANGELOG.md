@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.58.0 (2026-12-20)
+- **Bags and bank** now show a coloured strip for each equipment set an item belongs to. Hover to see the set names.
+
 ## 1.57.0 (2026-12-20)
 - **Player nameplates** now show first and last names with the guild underneath when available.
 

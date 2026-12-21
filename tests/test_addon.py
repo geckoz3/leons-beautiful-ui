@@ -941,6 +941,19 @@ r = lua(L20, """__fire('BANKFRAME_OPENED'); local B = NS.bags; local w = B.win.b
 local e = NS.DB().inv['Leon - Forever']; return w:IsShown(), w.live, rawget(ring, '_template'), ring.bui.edge.rgba[2], __bankSorted, e.bank[-1][1][1] == __links[1006], w.points[1][2] == B.win.bags""", ns20)
 check("the bank opens in a window of the same kind beside the bags, live, with Sort; what's in it is remembered",
       r == (True, True, "BankItemButtonGenericTemplate", 1, 1, True, True), r)
+r = lua(L20, """local B = NS.bags; local old = C_EquipmentSet
+local chest, ring = B.btns[0][1], B.btns[-1][1]
+C_EquipmentSet = {GetEquipmentSetIDs = function() return {4, 0} end,
+ GetEquipmentSetInfo = function(id) return id == 0 and 'Prot' or 'Holy' end,
+ GetItemIDs = function(id) return {[1]=chest.item.id, [11]=id == 0 and 1006 or 0, [12]=chest.item.id} end}
+__fire('EQUIPMENT_SETS_CHANGED'); B.refresh()
+local a, b = chest.bui.marks, ring.bui.marks
+local count, first, second = #a, a[1].setName, a[2].setName
+local same, diff = a[1].rgba[1] == b[1].rgba[1], a[1].rgba[1] ~= a[2].rgba[1]
+C_EquipmentSet.GetEquipmentSetIDs = function() return {} end
+__fire('EQUIPMENT_SETS_CHANGED'); B.refresh(); C_EquipmentSet = old
+return count, first, second, #b, same, diff, chest.bui.band:IsShown(), b[1]:IsShown()""", ns20)
+check("Set colours agree in bags and bank, split shared gear and clear deleted sets", r == (2, "Prot", "Holy", 1, True, True, False, False), r)
 r = lua(L20, """__fire('BANKFRAME_CLOSED'); local B = NS.bags; local w = B.win.bank; local gone = not w:IsShown(); B.win.bags.bank.scripts.OnClick(B.win.bags.bank)
 return gone, w:IsShown(), w.live, w.pics[1]:IsShown(), w.pics[1].bui.ilvl:GetText(), w.free:GetText(), w.sort:IsEnabled()""", ns20)
 check("away from the bank, the Bank button shows it as you left it (pictures of the items, not sortable)", r == (True, True, False, True, "58", "Seen just now", False), r)
