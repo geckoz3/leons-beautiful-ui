@@ -390,6 +390,7 @@ function UF.make(unit, id, label, o)
     f.auraIDs = {buffs = {}, debuffs = {}}
     UF.auras(f, {max = 0, grid = true})
     f.auraRow.pool = f.auraIcons
+    UF.prepareCombatRow(f)
   end
   UF.frames[id] = f
   UF.layout(f)
@@ -403,6 +404,8 @@ function UF.layout(f)
   NS.LK.safe("uf layout " .. f.id, function()
     local w, h = f.dims()
     f:SetSize(w, h)
+    local native = rawget(f, "combatAuras")
+    if native then pcall(native.SetFlowLayoutMaximumLineSize, native, w) end
     if rawget(f, "readyIcon") then
       local size = math.min(32, math.floor(math.min(w, h) * .72))
       f.readyIcon:SetSize(size, size)
@@ -1014,6 +1017,64 @@ local function auraGap(f, height)
   end
   return 4
 end
+-- The game can draw effects that it cannot return to Lua during combat.
+-- Give each token its own native container before lockdown. Only its
+-- public layout methods are used. The top-right player rows are separate.
+local function refreshNativeRow(f)
+  local a = rawget(f, "combatAuras")
+  if not a then return end
+  pcall(a.SetTargetIsFriendly, a, f.unit == "player" or NS.V(UnitIsFriend, "player", f.unit) == true)
+  pcall(a.UpdateAllAuras, a)
+end
+
+function UF.prepareCombatRow(f)
+  if not RegisterStateDriver or NS.LK.inCombat() then return end
+  local host = CreateFrame("Frame", nil, f, "SecureHandlerStateTemplate")
+  host:SetAllPoints(f)
+  host:Hide()
+  local stage = "template"
+  local ok, row = pcall(function()
+    local a = CreateFrame("AuraContainer", nil, host, "TargetFrameAuraContainerTemplate")
+    stage = "unit"
+    a:SetUnit(f.unit)
+    if a:GetUnit() ~= f.unit then return end
+    stage = "layout"
+    a:SetSmallAuraSize(22)
+    a:SetLargeAuraSize(22)
+    a:SetFlowLayoutSpacing(2, 2)
+    a:SetFlowLayoutMaximumLineSize((f.dims()))
+    a:SetNumConstrainedFlowLayoutLines(0)
+    a:SetFlowLayoutMirroredVertically(true)
+    a:SetShowAuraCount(true)
+    a:SetPlayerIsTarget(f.unit == "player")
+    a:SetTargetIsFriendly(f.unit == "player" or NS.V(UnitIsFriend, "player", f.unit) == true)
+    a:ClearAllPoints()
+    a:SetPoint("BOTTOMLEFT", host, "TOPLEFT", 0, 4)
+    a:Show()
+    stage = "refresh"
+    a:UpdateAllAuras()
+    stage = "visibility"
+    RegisterStateDriver(host, "visibility", "[combat] show; hide")
+    return a
+  end)
+  if ok and row then
+    f.combatAuras = row
+    host:HookScript("OnShow", function() refreshNativeRow(f) end)
+    f.auraSource = "native ready"
+  else
+    host:Hide()
+    f.auraSource = "custom (" .. stage .. ")"
+  end
+end
+
+local function nativeRowActive(f)
+  local a = rawget(f, "combatAuras")
+  if not a or not NS.LK.inCombat() then return false end
+  local lines = NS.V(a.GetNumVisibleFlowLayoutLines, a)
+  f.auraSource = "native " .. (type(lines) == "number" and tostring(lines) or "?")
+  return lines ~= 0
+end
+
 -- Unit frames and the shared group inspection grid pool only icons actually seen.
 function UF.grid(f, row, inspect)
   local icons, n, lines = row.pool, 0, 0
@@ -1077,6 +1138,11 @@ function UF.auraUpdate(f)
   local o, icons = f.auraOpts, f.auraIcons
   if not (o and icons) then return end
   if o.grid then
+    if nativeRowActive(f) then
+      f.auraRow:Hide()
+      f.auraCount = 0
+      return
+    end
     UF.grid(f, f.auraRow, false)
     f.auraCount = f.auraRow.total
     return
@@ -1339,6 +1405,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     NS.fader.add(UF.bossHolder, show, nil, "unitframes")
     NS.on("PLAYER_TARGET_CHANGED", function()
       UF.frames.target.auraIDs = {buffs = {}, debuffs = {}}
+      refreshNativeRow(UF.frames.target)
       targetChanged()
     end)
     local function refreshRows()
@@ -1359,6 +1426,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     NS.on("PLAYER_FOCUS_CHANGED", function()
       local f = UF.frames.focus
       f.auraIDs = {buffs = {}, debuffs = {}}
+      refreshNativeRow(f)
       if f:IsShown() then UF.update(f) end
     end)
     NS.on("UNIT_PET", function(u) local f = UF.frames.pet; if u == "player" and f and f:IsShown() then UF.update(f) end end)

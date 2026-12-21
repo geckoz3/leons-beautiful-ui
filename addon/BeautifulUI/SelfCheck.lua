@@ -125,7 +125,11 @@ add("unitframes", "Player, target, target-of-target, focus and pet frames", func
     return "fail", "the hidden player frame still shows its 3D portrait"
   end
   local hp = NS.raw(UnitHealth, "player")
-  return "pass", string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
+  local rows = {}
+  for _, unit in ipairs({"player", "target", "focus"}) do
+    rows[#rows+1] = unit .. " " .. (rawget(UF.frames[unit], "auraSource") or "custom")
+  end
+  return "pass", table.concat(rows, ", ") .. ". " .. string.format("game frames hidden: %s; player health read: %s; hidden values seen: %d",
     #hid > 0 and table.concat(hid, ", ") or "none", hp == nil and "no" or (NS.issecret(hp) and "hidden" or "yes"), UF.sawHidden or 0)
 end)
 -- (1.13) portraits: does the 3D model take the unit, or did it fall back to the flat picture
