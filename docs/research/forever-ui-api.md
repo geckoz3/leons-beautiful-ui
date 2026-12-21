@@ -68,6 +68,8 @@ The self-check also saves every Lua error that mentions the addon's folder while
 
 ## Combat meters (1.63.3)
 
+The [Forever aura API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitAuraDocumentation.lua) exposes instance IDs separately from details. An ID list does not guarantee that every detail lookup will succeed. GetAuraSlots returns a continuation token followed by slots, including when the token is nil. Check both player displays and target changes when testing in combat.
+
 The [Forever session window](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterSessionWindow.lua) reads Current or Overall by session type. Updates arrive in pairs. The typed view uses the unnumbered update and resets its scroll position only for a new Current session or a reset.
 
 The same Forever session API lists fights through GetAvailableCombatSessions. Use the session ID for both the ranking and the spell breakdown. Current and Overall use the type instead. Preserve the source GUID and optional creature ID. ResetAllCombatSessions clears the entire history. The API supplies no cross-log percentile distribution. The comparison uses player-supplied rates, with half weight for ties.

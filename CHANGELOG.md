@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.65.1 (2026-12-21)
+- **Buffs and debuffs** now retry missing combat icons in the top-right rows and on player, target and focus frames. A confirmed active effect can keep its picture when its timer and stacks are unavailable.
+
 ## 1.65.0 (2026-12-21)
 - **Chat** shows extra tabs above the main row when the window gets narrow. The + count keeps any tabs that cannot fit on screen.
 
