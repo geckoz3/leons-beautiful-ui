@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.61.1 (2026-12-20)
+- **Chat tabs** now show the selected name in dark lettering on a bright theme colour. Other tabs have brighter text.
+
 ## 1.61.0 (2026-12-20)
 - **Combat meters** show damage, healing and target threat in one movable window.
 

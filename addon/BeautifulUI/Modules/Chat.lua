@@ -34,7 +34,8 @@ CH.MAX_LINES = 300
 CH.KEEP_MAX = 200          -- lines kept per window across Reload UI
 CH.KEEP_FOR = 24 * 3600    -- and for a day
 CH.MIN_W, CH.MIN_H, CH.MAX_W, CH.MAX_H = 260, 100, 1400, 900
-CH.TAB_OFF = {0.80, 0.83, 0.86}
+CH.TAB_OFF = {0.92, 0.94, 0.96}
+CH.TAB_INK = {0.035, 0.045, 0.055}
 
 -- ---------------------------------------------------------------- hiding the game's parts (alpha and mouse only)
 -- a texture the game fades in and out itself (the window's art, on mouse-over) is emptied, not just faded
@@ -510,16 +511,21 @@ function CH.ghost(i, tab)
   g.tile = CreateFrame("Frame", nil, g)
   g.tile:SetPoint("TOPLEFT", 1, -2); g.tile:SetPoint("BOTTOMRIGHT", -1, 1)
   K.dress(g.tile, K.C.card, 0.55, K.C.edge, 4)
-  g.hover = g:CreateTexture(nil, "BACKGROUND")
+  -- A child frame paints over every layer of its parent. Keep the label and
+  -- indicators on the tile itself so its opaque fill cannot cover them.
+  g.hover = g.tile:CreateTexture(nil, "ARTWORK")
   g.hover:SetPoint("BOTTOMLEFT", 8, 3); g.hover:SetPoint("BOTTOMRIGHT", -8, 3); g.hover:SetHeight(2)
   g.hover:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 0.5); g.hover:Hide()
-  g.text = K.text(g, 11, K.C.text, K.BOLD)
+  g.text = K.text(g.tile, 11, K.C.text, K.BOLD)
   g.text:SetPoint("LEFT", 4, 1); g.text:SetPoint("RIGHT", -4, 1); g.text:SetJustifyH("CENTER")
   if g.text.SetShadowOffset then g.text:SetShadowOffset(1, -1); g.text:SetShadowColor(0, 0, 0, 1) end
-  g.line = g:CreateTexture(nil, "OVERLAY")
+  g.line = g.tile:CreateTexture(nil, "OVERLAY")
   g.line:SetPoint("BOTTOMLEFT", 8, 3); g.line:SetPoint("BOTTOMRIGHT", -8, 3); g.line:SetHeight(2)
   local c = K.C.line
-  g.line:SetColorTexture(c[1], c[2], c[3], 1); g.line:Hide()
+  g.line:SetColorTexture(0, 0, 0, .42); g.line:Hide()
+  -- Lift dark accents towards white for legible black text on every theme.
+  g.activeFill = {.42 + .58*c[1], .42 + .58*c[2], .42 + .58*c[3]}
+  g.unreadText = {.58 + .42*c[1], .58 + .42*c[2], .58 + .42*c[3]}
   CH.ghosts[i] = g
   return g
 end
@@ -605,11 +611,12 @@ function CH.tabs(over)
         g.text:SetText(CH.tabName(i, tab) or "")
         local on = sel == cf
         if on then CH.unread[i] = nil end
-        local c = on and K.C.text or (CH.unread[i] and K.C.line) or CH.TAB_OFF
+        local c = on and CH.TAB_INK or (CH.unread[i] and g.unreadText) or CH.TAB_OFF
+        if g.text.SetShadowOffset then g.text:SetShadowOffset(on and 0 or 1, on and 0 or -1) end
         g.text:SetTextColor(c[1], c[2], c[3], 1)
         local dot = CH.dots[i]
         if not dot then
-          dot = g:CreateTexture(nil, "OVERLAY"); dot:SetSize(5, 5); dot:SetPoint("TOPRIGHT", -4, -6)
+          dot = g.tile:CreateTexture(nil, "OVERLAY"); dot:SetSize(5, 5); dot:SetPoint("TOPRIGHT", -3, -4)
           dot:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 1)
           CH.dots[i] = dot
         end
@@ -617,7 +624,8 @@ function CH.tabs(over)
         local hot = tab.IsMouseOver and tab:IsMouseOver()
         local e = on and K.C.line or (hot and K.C.mute) or K.C.edge
         if g.tile.edge and g.tile.edge.SetVertexColor then g.tile.edge:SetVertexColor(e[1], e[2], e[3], 1) end
-        if g.tile.bg and g.tile.bg.SetAlpha then g.tile.bg:SetAlpha(on and 1 or 0.55) end
+        local fill = on and g.activeFill or K.C.deep
+        g.tile.bg:SetColorTexture(fill[1], fill[2], fill[3], on and 1 or .92)
         g.line:SetShown(on)
         g.hover:SetShown(not on and tab.IsMouseOver and tab:IsMouseOver() and true or false)
       end
