@@ -1244,6 +1244,15 @@ B.filter.bags = "gear"
 B.setSmall(true)
 B.setCols(6)
 local ok = not w.search:IsShown() and not w.freeTile and not w.reagTile and w.pick == "all"
+assert(w.smallBtn.mark == "expand" and w.sort.mark == "sort")
+local lock = w.lock
+local old = B.locked()
+B.setLocked(false)
+local shackle = lock.strokes[11]
+local x = shackle.toPoint[3]
+B.setLocked(true)
+assert(lock.strokes[11] == shackle and x ~= shackle.toPoint[3])
+B.setLocked(old)
 local labels = w.free:GetText()
 local width = w:GetWidth()
 for _, button in ipairs({w.smallBtn,w.sort,w.bank}) do
@@ -1597,6 +1606,9 @@ local bg = f.bg.rgba; local q = NS.quests.card
 return NS.skin.glassOn, bg[1] == C.bg[1], bg[4], rawget(f, 'glassy') ~= nil, rawget(q, 'glassy') ~= nil, rawget(c, 'glassy')""", ns37)
 check("(1.27) Look > Cards Glass by default: frames out in the world get the deep fill and a sheen; the settings window's cards don't", r == (True, True, 0.86, True, True, None), r)
 r = lua(L37, """local CH = NS.chat; CH.update(); local g1, g2 = CH.ghosts[1], CH.ghosts[2]
+g1:SetScale(.65); g2:SetScale(1.25); CH.update()
+assert(g1.text.fontSize == 11 and g2.text.fontSize == 11)
+g1:SetScale(1); g2:SetScale(1); CH.update()
 local over = CH.stripFrame:GetFrameLevel() > CH.cards[1]:GetFrameLevel()
 local a = {g1.text:GetText(), g2.text:GetText(), g1.line.shown, g2.line.shown, g1.points[1][2] == ChatFrame1Tab, over, CH.cards[2].shown}
 __chatSel = ChatFrame2; CH.update(); __chatSel = nil

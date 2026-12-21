@@ -1224,28 +1224,34 @@ function B.setSmall(on)
   for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
 end
 -- moving the bag window: by dragging it anywhere but its slots, out of a fight, while unlocked
--- Small header symbols built from solid strokes, independent of game art.
+-- Draw the toolbar in a 16-unit square centred on each button. The
+-- rounded lock body and keyhole stay put when the shackle opens.
+local body = {-4,1, 4,1, 5,0, 5,-5, 4,-6, -4,-6, -5,-5, -5,0, -4,1}
+local keyhole = {0,-1.5, 0,-3.5}
 local marks = {
-  sort = {{0,2,14,2},{0,6,10,2},{0,10,6,2}},
-  locked = {{2,6,10,8},{3,1,8,2},{3,2,2,4},{9,2,2,4}},
-  unlocked = {{2,6,10,8},{3,0,9,2},{3,1,2,5},{10,1,2,2}},
-  compact = {{0,4,6,2},{4,0,2,6},{8,4,6,2},{8,0,2,6},{0,8,6,2},{4,8,2,6},{8,8,6,2},{8,8,2,6}},
-  expand = {{0,0,6,2},{0,0,2,6},{8,0,6,2},{12,0,2,6},{0,8,2,6},{0,12,6,2},{12,8,2,6},{8,12,6,2}},
+  locked = {body, keyhole, {-3,1, -3,4, -2,5.5, 0,6, 2,5.5, 3,4, 3,1}},
+  unlocked = {body, keyhole, {-3,1, -3,4, -4,5.5, -5.5,6, -7,5.5, -8,4, -8,2.5}},
+  sort = {{-4,5, -4,-5}, {-7,-2, -4,-5, -1,-2}, {0,4, 7,4}, {0,0, 5,0}, {0,-4, 3,-4}},
+  compact = {{-6,-6, -1,-1}, {-6,-1, -1,-1, -1,-6}, {6,6, 1,1}, {6,1, 1,1, 1,6}},
+  expand = {{-1,-1, -6,-6}, {-6,-1, -6,-6, -1,-6}, {1,1, 6,6}, {6,1, 6,6, 1,6}},
 }
 function NS.headerMark(b, name)
   if rawget(b, "mark") == name then return end
-  b.mark, b.strokes = name, rawget(b, "strokes") or {}
-  local c = NS.kit.C.line
-  for i, rect in ipairs(marks[name]) do
-    local t = b.strokes[i] or b:CreateTexture(nil, "OVERLAY")
-    b.strokes[i] = t
-    t:ClearAllPoints()
-    t:SetPoint("TOPLEFT", b, "CENTER", rect[1]-7, 7-rect[2])
-    t:SetSize(rect[3], rect[4])
-    t:SetColorTexture(c[1], c[2], c[3], 1)
-    t:Show()
+  local strokes, n = rawget(b, "strokes") or {}, 0
+  for _, path in ipairs(marks[name]) do
+    for i = 1, #path-2, 2 do
+      n = n + 1
+      local line = strokes[n] or b:CreateLine(nil, "OVERLAY")
+      strokes[n] = line
+      line:SetThickness(1.5)
+      line:SetColorTexture(1, .84, .49, 1)
+      line:SetStartPoint("CENTER", b, path[i], path[i+1])
+      line:SetEndPoint("CENTER", b, path[i+2], path[i+3])
+      line:Show()
+    end
   end
-  for i = #marks[name]+1, #b.strokes do b.strokes[i]:Hide() end
+  for i = n+1, #strokes do strokes[i]:Hide() end
+  b.mark, b.strokes = name, strokes
 end
 function B.locked() return NS.DB().bagLock == true end
 function B.setLocked(on)
@@ -1349,10 +1355,12 @@ function B.build(kind)
     t:SetSize(22, 22)
     t:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -4, 0)
     t.t:Hide()
-    t.icon = t:CreateTexture(nil, "ARTWORK")
-    t.icon:SetSize(18, 18)
-    t.icon:SetPoint("CENTER")
-    if rawget(t, "art") then t.icon:SetTexture(t.art) end
+    if rawget(t, "art") then
+      t.icon = t:CreateTexture(nil, "ARTWORK")
+      t.icon:SetSize(18, 18)
+      t.icon:SetPoint("CENTER")
+      t.icon:SetTexture(t.art)
+    end
     anchor = t
   end
   -- row three: the bag bar, and free slots

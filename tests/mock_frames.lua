@@ -55,7 +55,7 @@ function Obj:GetAlpha() return rawget(self, "_a") or 1 end
 -- frame levels: unset is 1, so a frame that must sit above another has to say so (a later frame wins a tie in game)
 function Obj:SetFrameLevel(v) rawset(self, "_lvl", v) end
 -- (3.10.1) remember the font a font string was given (the gold tracker test checks which one draws the total)
-function Obj:SetFont(f, size, flags) rawset(self, "_font", f); return true end
+function Obj:SetFont(f, size, flags) self.fontSize = size; rawset(self, "_font", f); return true end
 function Obj:GetFont() return rawget(self, "_font"), 12, "" end
 function Obj:GetFrameLevel() return rawget(self, "_lvl") or 1 end
 -- layers (strata): set, or the parent's, or MEDIUM

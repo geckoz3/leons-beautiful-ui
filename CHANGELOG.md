@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.64.1 (2026-12-21)
+- **Chat tabs** keep the same small lettering at every width. Bags, bank and meters use fine gold icons for sorting, changing layout and locking.
+
 ## 1.64.0 (2026-12-21)
 - **Combat meters** let you select saved fights, confirm a full reset and click a player after combat for spell totals. Paste rates from comparable logs to see a sample percentile.
 
