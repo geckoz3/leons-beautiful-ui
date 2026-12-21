@@ -248,7 +248,7 @@ opt({mod = "tooltips", key = "health", kind = "toggle", default = true, card = "
 opt({mod = "tooltips", key = "target", kind = "toggle", default = true, card = "Tooltips", label = "Target line",
   tip = "A line saying who the player or creature is targeting."})
 opt({mod = "chat", key = "enabled", kind = "toggle", default = true, card = "Chat", label = "Chat", reload = true,
-  tip = "The game's chat windows in Beautiful UI's look: one card holds a window's tabs, lines and typing box, with a slim scroll bar and a grip to resize. Docking, tabs and channels stay the game's."})
+  tip = "General includes conversations from the dedicated tabs. Resize the window to fit more tabs or click the final count to see the rest."})
 opt({mod = "chat", key = "size", kind = "choice", default = "M", card = "Chat", label = "Text size",
   tip = "Small, medium or large chat text, in your look's font.", choices = SIZES})
 opt({mod = "chat", key = "links", kind = "toggle", default = true, card = "Chat", label = "Web links",
@@ -278,7 +278,7 @@ opt({mod = "nameplates", key = "healthText", kind = "choice", default = "percent
   tip = "What a plate's health bar says. Small plates leave it out.",
   choices = {{"percent", "Percent"}, {"value", "Health"}, {"both", "Both"}, {"none", "None"}}})
 opt({mod = "nameplates", key = "friendly", kind = "toggle", default = true, card = "Nameplates", label = "Friendly plates",
-  tip = "Players show their full name and guild. Party members keep full plates even when this is off. Other friends show names only when enabled. In dungeons the game keeps friendly plates to itself."})
+  tip = "Shift+V toggles friendly plates in WoW. This switch styles other friends with names and guilds only. Party members keep full health bars where WoW allows customization."})
 opt({mod = "nameplates", key = "targetSize", kind = "choice", default = 125, card = "Nameplates", label = "Target size",
   tip = "How much bigger your target's plate is than the others.",
   choices = {{100, "100%"}, {115, "115%"}, {125, "125%"}, {140, "140%"}}})
@@ -302,8 +302,8 @@ opt({mod = "nameplates", key = "refresh", kind = "choice", default = 30, card = 
   choices = {{0, "Off"}, {20, "20%"}, {30, "30%"}, {50, "50%"}}})
 opt({mod = "nameplates", key = "auraPlace", kind = "choice", default = "above", card = "Threat and casts", label = "Aura place",
   tip = "Your debuffs above the name or under the plate.", choices = {{"above", "Above"}, {"below", "Below"}}})
-opt({mod = "nameplates", key = "kinds", kind = "toggle", default = true, card = "Threat and casts", label = "Casters and elites",
-  tip = "Creatures that cast have violet names; elites are edged in gold. Your target keeps your theme's edge."})
+opt({mod = "nameplates", key = "kinds", kind = "toggle", default = true, card = "Threat and casts", label = "Casters, elites and rares",
+  tip = "Casters have violet names. A gold + marks elites, a silver * marks rares and *+ marks rare elites."})
 
 -- ---------------------------------------------------------------- Game windows (1.6): each window on or off at once
 opt({mod = "skins", key = "enabled", kind = "toggle", default = true, card = "Game windows", label = "Game windows", reload = true,
@@ -344,7 +344,7 @@ opt({mod = "questtracker", key = "steps", kind = "choice", default = "dim", card
   tip = "Steps you've done, ticked and dimmed so the open ones lead, or hidden.", choices = {{"dim", "Dim"}, {"hide", "Hide"}}})
 
 opt({mod = "meter", key = "enabled", kind = "toggle", default = true, card = "Combat meters", label = "Combat meters", reload = true,
-  tip = "Show damage, threat and healing in one movable window."})
+  tip = "Select Current, Overall or a past fight. After combat, click a player to inspect spells or compare DPS or HPS with values you paste."})
 opt({mod = "meter", key = "locked", kind = "toggle", default = true, card = "Combat meters", label = "Lock meters",
   tip = "Unlock to drag the meter by its heading outside combat. Move frames still works when locked."})
 opt({mod = "meter", key = "show", kind = "choice", default = "always", card = "Combat meters", label = "Show", choices = SHOW,
@@ -374,7 +374,7 @@ opt({mod = "reminders", key = "size", kind = "choice", default = "M", card = "Bu
 -- frames = the Move frames boxes whose card shows the setting (beside Scale and the pin)
 local AURA_FRAMES = {buffs = true, debuffs = true}
 opt({mod = "auras", key = "enabled", kind = "toggle", default = true, card = "Buffs and debuffs", label = "Buffs and debuffs", reload = true,
-  tip = "Your buffs and debuffs in Beautiful UI's look, in two frames of their own in place of the game's icons. Right-click a buff to cancel it."})
+  tip = "Move each row separately in Move frames. With Always or In combat selected, WoW displays its own rows during combat."})
 opt({mod = "auras", key = "size", kind = "slider", default = 32, lo = 20, hi = 48, step = 2, card = "Buffs and debuffs", label = "Icon size",
   tip = "How big each icon is, buffs and debuffs both. Each frame's Scale in move-frames mode sizes one on its own.", frames = AURA_FRAMES,
   fmt = function(v) return tostring(v) end})
@@ -392,7 +392,7 @@ opt({mod = "auras", key = "show", kind = "choice", default = "always", card = "B
 
 -- ---------------------------------------------------------------- Bags (1.7, our own window from 1.12)
 opt({mod = "bags", key = "enabled", kind = "toggle", default = true, card = "Bags", label = "Bags", reload = true,
-  tip = "Beautiful UI's own bag window in place of the game's. The item buttons are the game's own: clicking, using, moving and selling items work as before."})
+  tip = "Right-click food or drinks outside combat. At a merchant, right-click sells the item."})
 opt({mod = "bags", key = "view", kind = "choice", default = "sections", card = "Bags", label = "View",
   tip = "Your items in sections (new items, gear, consumables, trade goods, quest items, junk, other), or every slot in one big grid. The switch in the bag window's header does the same.",
   choices = {{"sections", "Sections"}, {"grid", "One grid"}}})
