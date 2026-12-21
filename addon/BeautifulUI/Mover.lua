@@ -887,7 +887,7 @@ end
 -- (1.47.0) the settings page of each part, for All settings on a frame's card
 MV.PAGE = {unitframes = "unitframes", party = "party", raid = "party", actionbars = "actionbars", minimap = "minimap",
   infobar = "minimap", tooltips = "tooltips", chat = "tooltips", nameplates = "nameplates", questtracker = "skins",
-  skins = "skins", bags = "bags", reminders = "reminders", auras = "reminders"}
+  skins = "skins", bags = "bags", meter = "meter", reminders = "reminders", auras = "reminders"}
 -- (1.47.0) a frame's own scale: a slider from 50% to 200%, on top of Quick > Scale. It applies when you let go (or after
 -- a short pause), so the frame doesn't jump under the mouse; the box follows.
 function MV.scaleSet(id, v)

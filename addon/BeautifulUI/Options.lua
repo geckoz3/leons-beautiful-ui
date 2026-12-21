@@ -684,6 +684,12 @@ UI.addPage("bags", L["Bags"], function(pf, K)
   })
 end, function() drawStates() end)
 
+UI.addPage("meter", L["Combat meters"], function(pf, K)
+  O.cardsPage(pf, K, {
+    {"Combat meters", defsOf("meter"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"meter"}) end},
+  })
+end, function() drawStates() end)
+
 UI.addPage("reminders", L["Buffs and reminders"], function(pf, K)
   O.cardsPage(pf, K, {
     {"Buffs and debuffs", defsOf("auras"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"auras"}) end},

@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.61.0 (2026-12-20)
+- **Combat meters** show damage, healing and target threat in one movable window.
+
 ## 1.60.6 (2026-12-21)
 - **Fixed: chat tabs drew on top of each other** when there were more than fit. Tabs the game slides out of the row no
   longer leave their tile behind (`CH.inDock`); the game's more button shows as a tile with how many are hidden (+3),
