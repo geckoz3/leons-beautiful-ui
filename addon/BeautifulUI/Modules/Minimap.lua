@@ -45,7 +45,31 @@ local function keep(obj, key)
   MM.saved[key] = {obj = obj, parent = obj.GetParent and obj:GetParent(), pts = pts,
     w = obj.GetWidth and obj:GetWidth(), h = obj.GetHeight and obj:GetHeight(), scale = obj.GetScale and obj:GetScale()}
 end
+-- Invisible native controls still intercept mouse motion over quest pins.
+local blocked = {}
+local function passThrough(o)
+  if type(o) ~= "table" or blocked[o] or not o.EnableMouse or not o.IsMouseEnabled or not o:IsMouseEnabled() then return end
+  blocked[o] = true
+  o:EnableMouse(false)
+end
+function MM.clearOverlay()
+  if not MM.on then return end
+  local cluster = rawget(_G, "MinimapCluster")
+  -- The map has moved out of both original wrappers. Keep the map
+  -- and its pins as the mouse targets, even at the old map position.
+  passThrough(cluster)
+  passThrough(cluster and rawget(cluster, "MinimapContainer"))
+  local sun = cluster and rawget(cluster, "DielFrame")
+  if sun then
+    NS.hideBit(sun, "minimap:daynight")
+    sun:SetAlpha(0)
+    passThrough(sun)
+  end
+  for _, n in ipairs(MM.DECOR_CLUSTER) do passThrough(cluster and rawget(cluster,n)) end
+  for _, n in ipairs(MM.DECOR) do passThrough(rawget(_G,n)) end
+end
 function MM.restore()
+  MM.on = false
   NS.LK.safe("minimap restore", function()
     for key, s in pairs(MM.saved) do
       local o = s.obj
@@ -57,6 +81,7 @@ function MM.restore()
     end
     if Minimap and Minimap.SetMaskTexture then pcall(Minimap.SetMaskTexture, Minimap, "Textures\\MinimapMask") end
     if Minimap and MM.oldWheel ~= nil then Minimap:SetScript("OnMouseWheel", MM.oldWheel or nil) end
+    for o in pairs(blocked) do o:EnableMouse(true); blocked[o] = nil end
     NS.showBits("minimap:")
   end)
 end
@@ -73,6 +98,7 @@ function MM.build()
   -- (1.33.1) the zone's name and your coordinates on a layer of their own over the map: as the holder's own text they
   -- were drawn under the map and never showed. A dark strip behind them keeps them readable on any map.
   h.top = CreateFrame("Frame", nil, h)
+  h.top:EnableMouse(false)
   h.top:SetPoint("TOPLEFT", 0, 0); h.top:SetPoint("TOPRIGHT", 0, 0); h.top:SetHeight(40)
   h.strip = h.top:CreateTexture(nil, "BACKGROUND")
   h.strip:SetColorTexture(0, 0, 0, 0.55)
@@ -133,6 +159,8 @@ function MM.apply()
     if h.edge then h.edge:SetAlpha(round and 0 or 1) end
     keep(Minimap, "Minimap")
     Minimap:SetParent(h)
+    Minimap:EnableMouse(true)
+    if Minimap.EnableMouseMotion then Minimap:EnableMouseMotion(true) end
     Minimap:ClearAllPoints()
     Minimap:SetPoint("CENTER", h, "CENTER", 0, 0)
     Minimap:SetSize(s, s)
@@ -347,6 +375,9 @@ NS.module("minimap", {name = "Minimap", order = 2, other = {"Minimap"},
     for _, e in ipairs({"ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD"}) do NS.on(e, MM.zone) end
     for _, t in ipairs({2, 6, 15}) do NS.later(t, MM.gather) end
     MM.on = true
+    MM.clearOverlay()
+    NS.on("PLAYER_ENTERING_WORLD", function() NS.later(0, MM.clearOverlay) end)
+    NS.later(2, MM.clearOverlay)
   end,
   disable = function() MM.restore() end,
 })

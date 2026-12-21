@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.4 (2026-12-21)
+- **Minimap and windows** hide the floating sun, clear invisible mouse targets and inset close buttons. Enemy plates show names with a gold + for elites and a silver * for rares.
+
 ## 1.66.3 (2026-12-21)
 - **Unit frames** use the game’s aura display for the player, target and focus in combat when available.
 

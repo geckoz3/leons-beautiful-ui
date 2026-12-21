@@ -2147,6 +2147,43 @@ c.parts[2].scripts.OnClick(c.parts[2])
 ColorPickerFrame = old
 return not d.more, #c.parts, NS.uf.own(), NS.uf.swatch("health")[6]""", ns49)
 check("Six visible swatches activate My own and edit the selected end", r == (True,6,True,0.75),r)
+r=lua(L14, """local NP=NS.plates
+local f=NP.byUnit.nameplate1
+local old=UnitName
+local hidden=__secret("Enemy")
+UnitName=function() return hidden end
+NP.identity(f)
+local passed=f.name:GetText()==hidden
+UnitName=old
+function UnitClassification(u) return __units[u].classification end
+local ranks={}
+for _,kind in ipairs({"elite","rare","rareelite","normal"}) do
+ __units.nameplate1.classification=kind
+ NP.kind(f)
+ table.insert(ranks,f.rank:GetText())
+end
+return passed,table.concat(ranks,","),f.rank:IsShown()""",ns14)
+check("Restricted enemy names go to the label and rank symbols clear on reuse",r==(True,"+,*,*+,",False),r)
+r=lua(L31, """local m=NS.minimap
+local sun=CreateFrame("Frame",nil,MinimapCluster)
+MinimapCluster.DielFrame=sun
+local wrapper=CreateFrame("Frame",nil,MinimapCluster)
+MinimapCluster.MinimapContainer=wrapper
+function wrapper:IsMouseEnabled() return true end
+function wrapper:EnableMouse(v) self.mouse=v end
+local pin=CreateFrame("Button",nil,Minimap)
+pin:SetScript("OnEnter",function() return "quest" end)
+function sun:IsMouseEnabled() return true end
+function sun:EnableMouse(v) self.click=v end
+m.clearOverlay()
+assert(wrapper.mouse==false and pin:GetScript("OnEnter")()=="quest")
+return sun:GetAlpha(),sun.click,GameTimeFrame:GetParent()==m.holder""",ns31)
+check("Late day/night indicator yields hover and keeps the calendar",r==(0,False,True),r)
+r=lua(L17, """local b=CreateFrame("Button",nil,CharacterFrame)
+b:SetSize(32,32)
+NS.skins.miniButton({backs={}},b,"testClose","x")
+return b.buiCard:GetWidth(),b.buiCard:GetHeight(),b:GetWidth(),b.buiCard.glyph.points[1][2]==b.buiCard""",ns17)
+check("Close glyph centred in its inset square with original click area",r==(20,20,32,True),r)
 Ltrack, nstrack = boot(saved="{schema=2,setupDone=true}",before="""
 StatusTrackingBarInfo={BarsEnum={Experience=4, Reputation=1, Honor=2}}
 StatusTrackingBarManager=CreateFrame("Frame",nil,UIParent)

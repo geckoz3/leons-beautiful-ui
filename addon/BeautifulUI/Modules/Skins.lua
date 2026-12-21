@@ -156,12 +156,17 @@ function S.miniButton(d, b, key, glyph)
     end
   end
   local c = CreateFrame("Frame", nil, b)
-  c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+  if glyph == "x" then
+    c:SetSize(20, 20)
+    c:SetPoint("CENTER", b, "CENTER", -2, -1)
+  else
+    c:SetPoint("TOPLEFT", 1, -1); c:SetPoint("BOTTOMRIGHT", -1, 1)
+  end
   c:SetFrameLevel(math.max(0, (b:GetFrameLevel() or 1) - 1))
   K.dress(c, K.C.deep, 0.9, K.C.edge, 4)
   if glyph then
     c.glyph = K.text(b, 13, K.C.text, K.BOLD)
-    c.glyph:SetPoint("CENTER", 0, 1)
+    c.glyph:SetPoint("CENTER", c, "CENTER", 0, 1)
     c.glyph:SetText(glyph)
     table.insert(d.backs, c.glyph)
   end
