@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.65.0 (2026-12-21)
+- **Chat** shows extra tabs above the main row when the window gets narrow. The + count keeps any tabs that cannot fit on screen.
+
 ## 1.64.1 (2026-12-21)
 - **Chat tabs** keep the same small lettering at every width. Bags, bank and meters use fine gold icons for sorting, changing layout and locking.
 

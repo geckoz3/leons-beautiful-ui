@@ -1808,12 +1808,29 @@ for i = 5, 6 do
   CH.dress(i)
 end
 ChatFrame2Tab.Text:SetText(''); CH.update()
+local extra = CH.extraTabs[1]
+assert(extra:IsShown() and extra.index == 6 and extra.t:GetText() == "T6" and not CH.moreTile:IsShown())
+local oldDock, oldSelect = GENERAL_CHAT_DOCK, FCFDock_SelectWindow
+GENERAL_CHAT_DOCK = {}
+FCFDock_SelectWindow = function(_,f) __chatSel = f end
+extra:GetScript("OnClick")(extra, "LeftButton")
+assert(__chatSel == CH.frames[6] and extra.on)
+GENERAL_CHAT_DOCK,FCFDock_SelectWindow,__chatSel = oldDock,oldSelect,nil
+function sf:GetRight() return 400 end
+CH.update()
+assert(not extra:IsShown() and CH.ghosts[6].shown)
+function sf:GetRight() return 300 end
+local top, ceiling = ChatFrame1.GetTop, UIParent.GetTop
+function ChatFrame1:GetTop() return 960 end
+function UIParent:GetTop() return 1000 end
+CH.update()
+ChatFrame1.GetTop,UIParent.GetTop = top,ceiling
 local item = CH.plus.menu.hiddenTabs[1]
 assert(item.index == 6 and item.t:GetText() == "T6")
 local r = {CH.ghosts[5].shown, CH.ghosts[6].shown, CH.moreTile.shown, CH.moreTile.text:GetText(), CH.ghosts[2].text:GetText()}
 GeneralDockManager.scrollFrame, GeneralDockManager.overflowButton = nil, nil; ChatFrame2Tab.Text:SetText('Combat Log')
 return unpack(r)""", ns37)
-check("(1.60.6) a docked tab the game slid out of its strip draws no tile over the others; the game's more button shows +1; a tab without text gets the window's name",
+check("Extra chat tabs wrap, switch windows and return to the dock on resize. The count stays available near the screen edge.",
       r == (True, False, True, "+1", "Combat log"), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
