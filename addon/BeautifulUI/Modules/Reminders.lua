@@ -367,7 +367,7 @@ function A.fill(b, aura)
     if not a then return false end
     local ok, accepted = pcall(b.icon.SetTexture, b.icon, a.icon)
     if not ok or (plain(accepted) and accepted == false) then return false end
-    b.aAid = a.aid or false
+    b.aAid = plain(a.aid) and a.aid or false
     local c = C.edge
     if b.aKind == "debuffs" then
       c = A.HARM
@@ -508,11 +508,13 @@ function A.layout(kind)
   end)
   A.dirty = true
 end
--- Keep only player instance IDs between scans. Every icon must still be
--- confirmed by the game, so an expired effect cannot survive a failed scan.
+-- Keep readable pictures by instance ID. Only reuse one for a confirmed active ID.
 local known = {buffs = {}, debuffs = {}}
-local function remember(kind, id)
-  if plain(id) and not known[kind][id] then known[kind][id] = true end
+local function remember(kind, id, button)
+  if not plain(id) or type(known[kind][id]) == "table" then return end
+  local icon = NS.raw(button.icon.GetTexture, button.icon)
+  if NS.issecret(icon) then return end
+  known[kind][id] = icon and {picture=icon} or true
 end
 local function changed(unit, info)
   if unit ~= "player" then return end
@@ -577,7 +579,7 @@ local function updateRow(kind, h)
       b.aSlot = NS.V(b.GetAttribute, b, "target-slot") or b.aSlot
       if fillIcon(b) then
         n = n + 1
-        if not b.aSlot then regular = regular + 1; remember(kind, b.aAid) end
+        if not b.aSlot then regular = regular + 1; remember(kind, b.aAid, b) end
       end
     end
   end
@@ -652,7 +654,7 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
     for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED"}) do
       NS.on(ev, function() A.dirty = true end)
     end
-    NS.on("PLAYER_REGEN_DISABLED", function() A.dirty = true end)
+    NS.on("PLAYER_REGEN_DISABLED", function() A.dirty = true; A.update() end)
     NS.on("PLAYER_REGEN_ENABLED", A.update)
     NS.on("BUI_MOVER", function() A.dirty = true end)
     -- The shared ticker removes a callback that throws. Keep these rows

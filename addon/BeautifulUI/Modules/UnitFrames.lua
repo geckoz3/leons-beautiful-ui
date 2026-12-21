@@ -797,8 +797,12 @@ function UF.noteAuras(known, info)
   if plain(info.updatedAuraInstanceIDs) then
     for _, id in ipairs(info.updatedAuraInstanceIDs) do
       if plain(id) then
-        if known.buffs[id] then known.buffs[id] = true end
-        if known.debuffs[id] then known.debuffs[id] = true end
+        for _, row in ipairs({known.buffs, known.debuffs}) do
+          if row[id] then
+            local old = row[id]
+            if type(old) ~= "table" or not old.picture then row[id] = true end
+          end
+        end
       end
     end
   end
@@ -814,68 +818,131 @@ function UF.noteAuras(known, info)
   end
 end
 
-local function byID(get, unit, id, event)
-  local live = unpackAura(NS.raw(get, unit, id), id)
-  if live then return live end
-  if type(event) == "table" then
-    if plain(event.expires) and type(event.expires) == "number" and event.expires > 0 and event.expires <= GetTime() then return end
-    return event
-  end
+-- A slot scan can still supply pictures when the client lists instance
+-- IDs but returns no data by ID or index. Keep the continuation token
+-- separate because it can be nil even when the page contains slots.
+local function slotAuras(unit, filter, limit)
+  local slots = NS.api("UnitAuras", "GetAuraSlots")
+  local read = NS.api("UnitAuras", "GetAuraDataBySlot")
+  if not slots or not read then return end
+  local result, token, visited = {}, nil, {}
+  repeat
+    local page = {pcall(slots, unit, filter, 32, token)}
+    if not page[1] then break end
+    for i = 3, table.maxn(page) do
+      if plain(page[i]) then
+        local a = NS.raw(read, unit, page[i])
+        if plain(a) and type(a) == "table" then result[#result+1] = a end
+        if limit and #result >= limit then return result end
+      end
+    end
+    token = page[2]
+    if not plain(token) or visited[token] then break end
+    visited[token] = true
+  until #result >= 255
+  return result
 end
 
-UF.combatScans = {}
+UF.combatScans, UF.combatPaths = {}, {}
 function UF.scanAuras(unit, filter, previous, out, limit)
-  local seen, start = {}, #out
+  local seen, start, paths, positions = {}, #out, {}, {}
   local get = NS.api("UnitAuras", "GetAuraDataByAuraInstanceID")
   local combat = NS.LK.inCombat()
-  local ids = combat and get and NS.V(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), unit, filter)
-  local function add(aura, i)
-    if not aura then return end
-    if plain(aura.aid) then
-      if seen[aura.aid] then return end
-      seen[aura.aid] = previous[aura.aid] == aura and aura or true
+  local ids = combat and NS.raw(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), unit, filter)
+  if NS.issecret(ids) then ids = nil end
+  local function add(aura, i, path)
+    if not aura or (limit and #out-start >= limit) then return end
+    local id = aura.aid
+    if plain(id) then
+      if seen[id] then return end
+      -- Reuse only the picture for a confirmed live ID. Never carry
+      -- stacks, timers or dispel types across a restricted refresh.
+      local old = previous[id]
+      if type(old) == "table" and old == aura then seen[id] = old
+      elseif plain(aura.icon) then seen[id] = {picture = aura.icon}
+      elseif type(old) == "table" and old.picture then seen[id] = old
+      else seen[id] = true end
     end
+    if i then positions[i] = true end
+    paths[path] = true
     aura.index = i
     out[#out+1] = {index = i, aura = aura}
   end
-  -- Prefer the game's ordered list during combat. A missing entry in the
-  -- middle must not discard the rest of the row.
-  if type(ids) == "table" and #ids > 0 then
+  local function recover(id, i, confirmed)
+    local old = previous[id]
+    if type(old) ~= "table" then return end
+    if old.picture then
+      if confirmed then add({aid=id, icon=old.picture}, i, "picture") end
+    elseif not (plain(old.expires) and type(old.expires) == "number" and old.expires > 0 and old.expires <= GetTime()) then
+      add(old, i, "event")
+    end
+  end
+  local function batch(list, path)
+    if NS.issecret(list) or type(list) ~= "table" then return end
+    for index, a in ipairs(list) do
+      if plain(a) and type(a) == "table" then
+        local id = plain(a.auraInstanceID) and a.auraInstanceID or nil
+        if not positions[index] or (id and not seen[id]) then add(unpackAura(a, id), index, path) end
+      end
+    end
+  end
+  local ordered = type(ids) == "table" and #ids > 0
+  if ordered then
     for i, id in ipairs(ids) do
-      local aura
-      if plain(id) then aura = byID(get, unit, id, previous[id]) end
-      add(aura or UF.readAura(unit, i, filter), i)
+      local aura = plain(id) and unpackAura(NS.raw(get, unit, id), id)
+      if aura then add(aura, i, "id")
+      else add(UF.readAura(unit, i, filter), i, "index") end
     end
   else
     local i = 1
     while not limit or i <= limit do
       local aura = UF.readAura(unit, i, filter)
       if not aura then break end
-      add(aura, i)
+      add(aura, i, "index")
       i = i + 1
     end
-    if combat and #out == start then
-      local packed = NS.V(NS.api("UnitAuras", "GetUnitAuras"), unit, filter)
-      if type(packed) == "table" then
-        for index, a in ipairs(packed) do
-          if plain(a) then
-            local id = plain(a.auraInstanceID) and a.auraInstanceID or nil
-            add(unpackAura(a, id), index)
+  end
+  local function incomplete()
+    return #out == start or (ordered and #out-start < #ids)
+  end
+  if combat and incomplete() then
+    batch(NS.raw(NS.api("UnitAuras", "GetUnitAuras"), unit, filter), "list")
+    if incomplete() then batch(slotAuras(unit, filter, limit), "slot") end
+  end
+  if ordered then
+    for i, id in ipairs(ids) do
+      if plain(id) and not seen[id] then recover(id, i, true) end
+    end
+  elseif combat and type(ids) ~= "table" then
+    local check = NS.api("UnitAuras", "IsAuraFilteredOutByInstanceID")
+    for id, old in pairs(previous) do
+      if not seen[id] then
+        add(unpackAura(NS.raw(get, unit, id), id), nil, "id")
+        if not seen[id] then
+          local filtered = NS.raw(check, unit, id, filter)
+          if NS.issecret(filtered) then filtered = nil end
+          if filtered ~= true then
+            recover(id, nil, filtered == false)
+            if not seen[id] and (get or check) then seen[id] = type(old) == "table" and old.picture and old or true end
           end
         end
       end
     end
-    if combat and type(ids) ~= "table" then
-      for id, event in pairs(previous) do
-        if not seen[id] then add(byID(get, unit, id, event)) end
-      end
-    end
   end
-  if combat and get and type(ids) ~= "table" then
-    for id in pairs(previous) do if not seen[id] then seen[id] = true end end
+  if ordered and (paths.slot or paths.list or paths.picture or paths.event) then
+    -- The top-right list may start with weapon enchants. Only reorder the
+    -- aura portion, so a recovered first icon keeps its original position.
+    local entries = {}
+    for i = start+1, #out do entries[#entries+1] = out[i] end
+    table.sort(entries, function(a,b) return a.index < b.index end)
+    for i, entry in ipairs(entries) do out[start+i] = entry end
   end
   if combat and (unit == "player" or unit == "target" or unit == "focus") then
-    UF.combatScans[unit .. filter] = #out - start
+    local key = unit .. filter
+    UF.combatScans[key] = #out - start
+    local used = {}
+    for path in pairs(paths) do used[#used+1] = path end
+    UF.combatPaths[key] = #used > 0 and table.concat(used, "+") or "empty"
   end
   return seen
 end

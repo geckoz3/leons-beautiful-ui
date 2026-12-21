@@ -2557,6 +2557,44 @@ __combat=false; A.update()
 return buff,debuff,changed,running""", ns61)
 check("Combat player rows use live instance IDs, skip holes, follow removals and survive a failed tick", r == (132,133,True,True),r)
 check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastError)
+Lslots, nsslots = boot(saved="{schema=2, setupDone=true}",before=AURAS)
+r = lua(Lslots, """local api,A,F = C_UnitAuras,NS.auras,NS.uf.frames
+__mainEnchant=false
+for _,u in ipairs({"player","target","focus"}) do
+  __units[u]=__units.player; __auras[u]=__auras.player
+  F[u]:Show(); NS.uf.auraUpdate(F[u])
+end
+A.update()
+api.GetAuraDataByIndex=function() return nil end
+api.GetUnitAuraInstanceIDs=function(u,filter) return filter=="HELPFUL" and {31,32} or {33} end
+api.GetAuraDataByAuraInstanceID=function() return __secret(1) end
+__combat=true; __fire("PLAYER_REGEN_DISABLED"); A.update()
+local function count() return #A.shownOf("buffs")==2 and #A.shownOf("debuffs")==1 and
+ F.player.auraCount==3 and F.target.auraCount==3 and F.focus.auraCount==3 end
+local cached=count() and F.player.auraIcons[1].icon.file==136071
+__fire("UNIT_AURA","player",{updatedAuraInstanceIDs={31}})
+A.update()
+local refreshed=count()
+__fire("PLAYER_TARGET_CHANGED")
+local swapped=F.target.auraCount==0 and F.focus.auraCount==3
+api.GetUnitAuras=function(u,filter) if filter=="HARMFUL" then return {{auraInstanceID=33,icon=933}} end end
+api.GetAuraSlots=function(u,filter,max,token)
+ if filter=="HARMFUL" then return end
+ if not token then return 4, 1 end
+ return nil,2
+end
+api.GetAuraDataBySlot=function(u,slot) return {auraInstanceID=30+slot,icon=930+slot} end
+A.tick(); NS.LK.ticks["bui-unit-auras"].fn()
+local slots=count() and F.target.auraIcons[1].icon.file==933 and F.target.auraIcons[3].icon.file==932
+ and A.shownOf("buffs")[1].icon.file==931
+api.GetAuraDataByAuraInstanceID=function(u,id) if id==32 then return {icon=932} end end
+A.tick(); NS.LK.ticks["bui-unit-auras"].fn()
+assert(F.target.auraIcons[2].icon.file==931 and F.target.auraIcons[3].icon.file==932)
+api.GetUnitAuras=nil;api.GetAuraSlots=nil;api.GetUnitAuraInstanceIDs=function() return {} end
+__fire("UNIT_AURA","player",{removedAuraInstanceIDs={31,32,33}}); A.tick()
+local gone=F.player.auraCount==0 and #A.shownOf("buffs")==0 and #A.shownOf("debuffs")==0
+return cached,refreshed,swapped,slots,gone""",nsslots)
+check("Both combat rows handle missing details, target swaps, packed debuffs, paged slots and removals",r==(True,)*5,r)
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)
 check("(1.60) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)
