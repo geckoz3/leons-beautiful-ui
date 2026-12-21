@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.0 (2026-12-21)
+- **Chat** keeps a single row of tabs. Click the final count to open the remaining conversations. General includes the channels shown in dedicated tabs.
+
 ## 1.65.3 (2026-12-21)
 - **Combat** keeps last known aura pictures dimmed when all lookups go blank. Mining nodes keep their game markers.
 

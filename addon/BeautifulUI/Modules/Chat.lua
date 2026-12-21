@@ -335,6 +335,13 @@ function CH.tradeChannel()
     end
   end
 end
+-- Only reset newly created dedicated windows. Leave custom tabs alone.
+local function isolate(frame)
+  for _, method in ipairs({"RemoveAllMessageGroups", "RemoveAllChannels"}) do
+    local clear = rawget(_G, "ChatFrame_" .. method) or frame[method]
+    if clear then pcall(clear, frame) end
+  end
+end
 function CH.newTab(kind)
   if NS.LK.inCombat() then NS.say(L["Create chat tabs after combat."]); return end
   local function failed() NS.say(L["Could not create a tab. Check for a free chat window or right-click General."]) end
@@ -363,6 +370,7 @@ function CH.newTab(kind)
   if not open then failed(); return end
   local ok, frame = pcall(open, label, true)
   if not ok or type(frame) ~= "table" or frame == CH.frames[1] or frame == CH.frames[2] then failed(); return end
+  isolate(frame)
   local method = guild and "AddMessageGroup" or "AddChannel"
   local add = rawget(_G, "ChatFrame_"..method) or frame[method]
   if not add or not pcall(add, frame, guild and "GUILD" or channel) then
@@ -370,11 +378,9 @@ function CH.newTab(kind)
   end
   CH.update()
 end
--- (1.58.0) One tab per chat type: Whispers, Group (party, raid, instance, battleground), Guild, and one for each channel
--- you're in. General keeps say, yell, emotes, the game's own lines and (so none are missed) whispers. A tab you close is
--- not made again; new channels get theirs next time (at login, or from the + menu).
+-- Dedicated tabs provide filtered views alongside General.
 CH.SPLIT = {
-  {key = "whispers", name = "Whispers", groups = {"WHISPER", "BN_WHISPER"}, keep = true},
+  {key = "whispers", name = "Whispers", groups = {"WHISPER", "BN_WHISPER"}},
   {key = "group", name = "Group", groups = {"PARTY", "PARTY_LEADER", "RAID", "RAID_LEADER", "RAID_WARNING", "INSTANCE_CHAT",
     "INSTANCE_CHAT_LEADER", "BATTLEGROUND", "BATTLEGROUND_LEADER"}},
   {key = "guild", name = "Guild", groups = {"GUILD", "OFFICER", "GUILD_ACHIEVEMENT"}},
@@ -407,10 +413,26 @@ local function call(method, frame, arg)
   local f = rawget(_G, "ChatFrame_" .. method) or (frame and frame[method])
   return f and pcall(f, frame, arg) and true or false
 end
+-- Repair older split profiles without opening any windows.
+function CH.general()
+  local main = CH.frames[1]
+  if not main or not CH.on then return end
+  local groups = rawget(_G, "ChatTypeGroup")
+  for _, g in ipairs({"SAY", "YELL", "EMOTE", "TEXT_EMOTE", "SYSTEM"}) do
+    if not groups or groups[g] then call("AddMessageGroup", main, g) end
+  end
+  for _, t in ipairs(CH.SPLIT) do
+    for _, g in ipairs(t.groups) do
+      if not groups or groups[g] then call("AddMessageGroup", main, g) end
+    end
+  end
+  for _, ch in ipairs(CH.channels()) do call("AddChannel", main, ch.name) end
+end
 function CH.split(force)
   if NS.LK.inCombat() then NS.say(L["Create chat tabs after combat."]); return end
   local d = type(BeautifulUIDB) == "table" and BeautifulUIDB or {}
   d.chatTabs = type(d.chatTabs) == "table" and d.chatTabs or {}
+  CH.general()
   local made = d.chatTabs
   local groups = rawget(_G, "ChatTypeGroup")
   local open = rawget(_G, "FCF_OpenNewWindow")
@@ -418,7 +440,7 @@ function CH.split(force)
   local want = {}
   for _, t in ipairs(CH.SPLIT) do
     local loc = L[t.name]
-    table.insert(want, {id = t.key, label = loc, groups = t.groups, keep = t.keep})
+    table.insert(want, {id = t.key, label = loc, groups = t.groups})
   end
   for _, ch in ipairs(CH.channels()) do table.insert(want, {id = "ch:" .. ch.tab, label = L[ch.tab] or ch.tab, channel = ch.name}) end
   local added, full = {}, false
@@ -428,6 +450,7 @@ function CH.split(force)
       local ok, f = pcall(open, w.label, true)
       if ok and type(f) == "table" and f ~= main and f ~= CH.frames[2] then
         frame = f
+        isolate(frame)
         table.insert(added, w.label)
       else
         full = true
@@ -437,12 +460,10 @@ function CH.split(force)
       made[w.id] = true
       if w.channel then
         call("AddChannel", frame, w.channel)
-        call("RemoveChannel", main, w.channel)
       else
         for _, g in ipairs(w.groups) do
           if not groups or groups[g] then
             call("AddMessageGroup", frame, g)
-            if not w.keep then call("RemoveMessageGroup", main, g) end
           end
         end
       end
@@ -483,9 +504,25 @@ function CH.addTabButton(s)
     b:SetScript("OnClick", function() menu:Hide(); if kind == "split" then CH.split(true) else CH.newTab(kind) end end)
     menu.items[kind] = b
   end
-  plus:SetScript("OnClick", function() menu:SetShown(not menu:IsShown()) end)
+  local badge = K.button(s, "", 36, 22)
+  badge:SetPoint("RIGHT", plus, "LEFT", -3, 0)
+  badge.tip = L["More chat tabs"]
+  CH.moreTile = badge
+  local list = CreateFrame("Frame", nil, badge)
+  badge.menu, list.hiddenTabs = list, {}
+  list:SetFrameStrata("DIALOG")
+  list:SetClampedToScreen(true)
+  list:SetSize(164, 36)
+  list:SetPoint("TOPRIGHT", badge, "BOTTOMRIGHT", 0, -3)
+  K.dress(list, K.C.deep, 1, K.C.edge, 8)
+  list:EnableMouse(true)
+  list:Hide()
+  badge:SetScript("OnClick", function() menu:Hide(); list:SetShown(not list:IsShown()) end)
+  badge:SetScript("OnHide", function() list:Hide() end)
+  plus:SetScript("OnClick", function() list:Hide(); menu:SetShown(not menu:IsShown()) end)
   plus:SetScript("OnHide", function() menu:Hide() end)
   NS.on("GLOBAL_MOUSE_DOWN", function()
+    if list:IsShown() and not list:IsMouseOver() and not badge:IsMouseOver() then list:Hide() end
     if menu:IsShown() and not menu:IsMouseOver() and not plus:IsMouseOver() then menu:Hide() end
   end)
 end
@@ -557,7 +594,7 @@ function CH.inDock(tab)
   return l >= sl - 2 and r <= sr + 2
 end
 local function selectExtra(self, button)
-  CH.plus.menu:Hide()
+  CH.moreTile.menu:Hide()
   local tab = _G["ChatFrame"..self.index.."Tab"]
   if button == "RightButton" and tab and tab.Click then
     tab:Click(button)
@@ -569,34 +606,29 @@ local function selectExtra(self, button)
   CH.update()
 end
 
--- Keep the overflow count inside the header. The same menu opens hidden
--- conversations by name and still offers the usual new-tab commands.
+-- One final tab lists only conversations that no longer fit.
 function CH.more(hidden)
-  local plus = CH.plus
-  if not plus then return end
-  local menu, n = plus.menu, #hidden
-  if not CH.moreTile then
-    local badge = CreateFrame("Frame", nil, plus)
-    badge:SetAllPoints(plus)
-    badge.text = NS.kit.text(badge, 11, NS.kit.C.text, NS.kit.BOLD)
-    badge.text:SetPoint("CENTER")
-    CH.moreTile = badge
-    menu.hiddenTabs = {}
-    plus:SetSize(32, 22)
-  end
   local badge = CH.moreTile
-  badge:SetShown(n > 0)
-  plus.t:SetShown(n == 0)
-  badge.text:SetText("+" .. n)
-  local c = CH.moreUnread and NS.kit.C.line or NS.kit.C.text
-  badge.text:SetTextColor(c[1], c[2], c[3], 1)
-  menu:SetHeight(120 + n*26)
+  if not badge then return end
+  local menu, n = badge.menu, #hidden
+  if n == 0 then menu:Hide() end
+  local unread, active = false, false
+  for _, id in ipairs(hidden) do
+    if CH.frames[id] == CH.selected() then active = true; CH.unread[id] = nil end
+    if CH.unread[id] then unread = true end
+  end
+  badge.t:SetText("+" .. n)
+  badge:SetOn(active)
+  if unread and not active then badge.t:SetTextColor(unpack(NS.kit.C.line)) end
+  menu:SetHeight(10 + n*26)
   table.sort(hidden)
   for j, id in ipairs(hidden) do
     local b = menu.hiddenTabs[j]
     if not b then
       b = NS.kit.button(menu, "", 152, 24)
-      b:SetPoint("TOPLEFT", 6, -118-(j-1)*26)
+      b.t:SetWidth(144)
+      b.t:SetWordWrap(false)
+      b:SetPoint("TOPLEFT", 6, -6-(j-1)*26)
       b:SetScript("OnClick", selectExtra)
       menu.hiddenTabs[j] = b
     end
@@ -613,63 +645,6 @@ local function edge(frame, method)
   local x = frame and NS.V(frame[method], frame)
   if type(x) == "number" then return x * (NS.V(frame.GetEffectiveScale, frame) or 1) end
 end
--- The game clips docked tabs outside its scroll frame. Give them their
--- own buttons above the dock without moving the native click targets.
-local function extraTabs(ids)
-  local cf, strip, K = CH.frames[1], CH.stripFrame, NS.kit
-  if not cf then return ids end
-  if #ids == 0 and (CH.extraCount or 0) == 0 then return ids end
-  local pool = CH.extraTabs or {}
-  CH.extraTabs = pool
-  local scale = strip:GetEffectiveScale() or 1
-  local width = (cf:GetWidth() or CH.MIN_W) * (cf:GetEffectiveScale() or 1) / scale
-  local cols = math.max(1, math.floor(width / 86))
-  local top, ceiling = edge(cf, "GetTop"), edge(UIParent, "GetTop")
-  local room = top and ceiling and math.floor(((ceiling-top)/scale - CH.TOP)/28)
-  local count = math.min(#ids, cols * math.max(0, room or math.ceil(#ids/cols)))
-  local sel = CH.selected()
-  table.sort(ids)
-  for j = 1, count do
-    local id = ids[j]
-    local b = pool[j]
-    if not b then
-      b = K.button(strip, "", 83, 26)
-      b.t:SetFont(K.BOLD, 11, "")
-      b.t:SetWidth(73)
-      b.t:SetJustifyH("CENTER")
-      b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-      b:SetScript("OnClick", selectExtra)
-      b.dot = b:CreateTexture(nil, "OVERLAY")
-      b.dot:SetSize(5,5)
-      b.dot:SetPoint("TOPRIGHT", -3,-3)
-      b.dot:SetColorTexture(K.C.line[1], K.C.line[2], K.C.line[3], 1)
-      pool[j] = b
-    end
-    local col, row = (j-1)%cols, math.floor((j-1)/cols)
-    if b.col ~= col or b.row ~= row then
-      b.col, b.row = col, row
-      b:ClearAllPoints()
-      b:SetPoint("BOTTOMLEFT", cf, "TOPLEFT", col*86, CH.TOP+row*28)
-    end
-    b.index = id
-    b.tip = CH.tabName(id, _G["ChatFrame"..id.."Tab"]) or ""
-    b.t:SetText(b.tip)
-    local active = CH.frames[id] == sel
-    if active then CH.unread[id] = nil end
-    b:SetOn(active)
-    b.dot:SetShown(CH.unread[id] and true or false)
-  end
-  for j = count+1, #pool do pool[j]:Hide() end
-  CH.extraCount = count
-  local leftover = {}
-  CH.moreUnread = nil
-  for j = count+1, #ids do
-    leftover[#leftover+1] = ids[j]
-    if CH.unread[ids[j]] then CH.moreUnread = true end
-  end
-  return leftover
-end
-
 function CH.tabs(over)
   local s = CH.strip()
   if not s then return end
@@ -725,16 +700,24 @@ function CH.tabs(over)
       end
     end
   end
-  CH.more(extraTabs(hidden))
-  for i = 1, CH.extraCount or 0 do
-    local b = CH.extraTabs[i]
-    if b:IsShown() and b:IsMouseOver() then over = true end
+  -- Reserve the count only after the first tab overflows.
+  local badge = CH.moreTile
+  if badge and #hidden > 0 then
+    local left = edge(badge, "GetLeft")
+    for i, g in pairs(CH.ghosts) do
+      local right = g:IsShown() and edge(_G["ChatFrame"..i.."Tab"], "GetRight")
+      if left and right and right > left-2 then
+        g:Hide()
+        hidden[#hidden+1] = i
+      end
+    end
   end
+  CH.more(hidden)
   -- Tabs always shown off: the strip shows only while the mouse is over the chat
-  local popup = CH.plus and CH.plus.menu:IsShown()
+  local popup = CH.plus and (CH.plus.menu:IsShown() or badge.menu:IsShown())
   local a = (NS.get("chat", "tabs") or over or popup) and 1 or 0
   if CH.plus then CH.plus:SetShown(a > 0) end
-  for i = 1, CH.extraCount or 0 do CH.extraTabs[i]:SetShown(a > 0) end
+  if badge then badge:SetShown(a > 0 and #hidden > 0) end
   if s:GetAlpha() ~= a then s:SetAlpha(a) end
 end
 
@@ -1127,7 +1110,16 @@ NS.module("chat", {name = "Chat", order = 8, other = {"Chat"},
     NS.LK.later(4, CH.applySize)
     -- (1.58.0) the first time: one tab per chat type (later, the + menu's One tab per type adds new channels)
     NS.LK.later(6, function()
-      if CH.on and type(BeautifulUIDB) == "table" and not BeautifulUIDB.chatSplit then CH.split() end
+      if not CH.on then return end
+      NS.LK.safe("chat general", function()
+        if not CH.on then return end
+        if BeautifulUIDB and BeautifulUIDB.chatSplit then CH.general() else CH.split() end
+      end)
+    end)
+    NS.on("CHAT_MSG_CHANNEL_NOTICE", function(notice)
+      if CH.on and not NS.issecret(notice) and notice == "YOU_JOINED" then
+        NS.LK.safe("chat joined", CH.general)
+      end
     end)
   end,
   disable = function()

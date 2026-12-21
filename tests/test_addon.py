@@ -1779,11 +1779,15 @@ end
 CH.split()
 local a = table.concat(__made, ","); local g = table.concat(__grp, " "); local c = table.concat(__chn, " ")
 __made = {}; CH.split(); local again = #__made
+__chn = {}
+function GetChannelList() return 3, 'Services', false end
+__fire('CHAT_MSG_CHANNEL_NOTICE','YOU_JOINED')
+assert(table.concat(__chn, " ")=="+1Services" and #__made==0)
 ChatFrame4:AddMessage('[Party] hi'); CH.update()
-return a, g:find('+4PARTY', 1, true) ~= nil, g:find('-1PARTY', 1, true) ~= nil, g:find('-1WHISPER', 1, true) ~= nil, c, again, BeautifulUIDB.chatSplit,
+return a, g:find('+4PARTY', 1, true) ~= nil, g:find('+1PARTY', 1, true) ~= nil, g:find('-1WHISPER', 1, true) ~= nil, c, again, BeautifulUIDB.chatSplit,
   CH.unread[4], CH.dots[4].shown, CH.ghosts[4].text:GetText()""", ns37)
-check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channel (General's is Zone); General gives up groups and channels but keeps whispers; made once; a tab with new lines gets a dot",
-      r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+6General -1General +7Trade -1Trade", 0, True, True, True, "Group"), r)
+check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channel (General's is Zone); General keeps groups, channels and whispers; made once; a tab with new lines gets a dot",
+      r == ("Whispers,Group,Guild,Zone,Trade", True, True, False, "+1General +1Trade +6General +7Trade", 0, True, True, True, "Group"), r)
 r = lua(L37, """local CH = NS.chat; CH.update(); local C = NS.kit.C; local t1, t2 = CH.ghosts[1].tile, CH.ghosts[2].tile
 return t1.edge.rgba[1] == C.line[1], t2.edge.rgba[1] == C.edge[1], t1.bg ~= nil, CH.cards[1].points[1][5]""", ns37)
 check("(1.60.4) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
@@ -1808,13 +1812,23 @@ for i = 5, 6 do
   CH.dress(i)
 end
 ChatFrame2Tab.Text:SetText(''); CH.update()
-local extra = CH.extraTabs[1]
-assert(extra:IsShown() and extra.index == 6 and extra.t:GetText() == "T6" and not CH.moreTile:IsShown())
+local badge = CH.moreTile
+function sf:GetRight() return 150 end
+CH.update()
+assert(badge.t:GetText()=="+2" and badge.menu.hiddenTabs[1].index==5 and badge.menu.hiddenTabs[2].index==6)
+function sf:GetRight() return 300 end
+CH.update()
+assert(not badge.menu.hiddenTabs[2]:IsShown())
+assert(badge:IsShown() and badge.t:GetText()=="+1" and CH.plus:IsShown())
+badge:GetScript("OnClick")()
+assert(badge.menu:IsShown() and not CH.plus.menu:IsShown())
+local extra = badge.menu.hiddenTabs[1]
+assert(extra:IsShown() and extra.index == 6 and extra.t:GetText() == "T6")
 local oldDock, oldSelect = GENERAL_CHAT_DOCK, FCFDock_SelectWindow
 GENERAL_CHAT_DOCK = {}
 FCFDock_SelectWindow = function(_,f) __chatSel = f end
 extra:GetScript("OnClick")(extra, "LeftButton")
-assert(__chatSel == CH.frames[6] and extra.on)
+assert(__chatSel == CH.frames[6] and extra.on and not badge.menu:IsShown())
 GENERAL_CHAT_DOCK,FCFDock_SelectWindow,__chatSel = oldDock,oldSelect,nil
 function sf:GetRight() return 400 end
 CH.update()
@@ -1825,12 +1839,12 @@ function ChatFrame1:GetTop() return 960 end
 function UIParent:GetTop() return 1000 end
 CH.update()
 ChatFrame1.GetTop,UIParent.GetTop = top,ceiling
-local item = CH.plus.menu.hiddenTabs[1]
+local item = CH.moreTile.menu.hiddenTabs[1]
 assert(item.index == 6 and item.t:GetText() == "T6")
-local r = {CH.ghosts[5].shown, CH.ghosts[6].shown, CH.moreTile.shown, CH.moreTile.text:GetText(), CH.ghosts[2].text:GetText()}
+local r = {CH.ghosts[5].shown, CH.ghosts[6].shown, CH.moreTile.shown, CH.moreTile.t:GetText(), CH.ghosts[2].text:GetText()}
 GeneralDockManager.scrollFrame, GeneralDockManager.overflowButton = nil, nil; ChatFrame2Tab.Text:SetText('Combat Log')
 return unpack(r)""", ns37)
-check("Extra chat tabs wrap, switch windows and return to the dock on resize. The count stays available near the screen edge.",
+check("Extra chat tabs open from the final count and return to the dock on resize. The count stays available near the screen edge.",
       r == (True, False, True, "+1", "Combat log"), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
