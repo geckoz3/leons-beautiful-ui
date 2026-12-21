@@ -2419,9 +2419,16 @@ L57, ns57 = boot(saved="{schema = 2, setupDone = true}", before="""
 local function tex(b) local t = b:CreateTexture(); t:SetSize(46, 45); t:SetPoint('TOPLEFT', b, 'TOPLEFT', 0, 0); return t end
 local f = ActionButton7; local ck, hl = tex(f), tex(f); rawset(f, '__ck', ck); rawset(f, '__hl', hl)
 rawset(f, 'GetCheckedTexture', function() return ck end); rawset(f, 'GetHighlightTexture', function() return hl end)
-rawset(f, 'Flash', tex(f))""")
+rawset(f, 'Flash', tex(f)); rawset(f, 'PushedTexture', tex(f)); rawset(f, 'SpellHighlightTexture', tex(f))""")
 r = lua(L57, """local b = ActionButton7; local ck, hl, fl = rawget(b, '__ck'), rawget(b, '__hl'), rawget(b, 'Flash')
 if not ck then return 'no mock' end
+for _, size in ipairs({28,36,44}) do
+  b:SetSize(size,size); NS.bars.fit(b)
+  for _, t in ipairs({ck,hl,b.PushedTexture,b.SpellHighlightTexture}) do
+    assert(t.file==NS.skin.media.."r4e" and t:GetWidth()==size and t:GetHeight()==size)
+    assert(t.points[1][4]==0 and t.points[2][5]==0)
+  end
+end
 local p1, p2 = ck.points[1], ck.points[2]
 return #ck.points, p1[1], p1[2] == b, p2[1], p2[2] == b, #hl.points, #fl.points, NS.bars.misfit(b)""", ns57)
 check("(1.42.1) the checked, lit and flash looks are pinned to the button's edges, so they shrink with it", r == (2, "TOPLEFT", True, "BOTTOMRIGHT", True, 2, 2, 0), r)
