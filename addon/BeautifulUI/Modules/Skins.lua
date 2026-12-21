@@ -20,7 +20,7 @@ S.WINDOWS = {
   {key = "merchant", names = {"MerchantFrame"}},
   {key = "menu", names = {"GameMenuFrame"}},
   -- (1.36) the friends list: the window, and each friend's name in their class colour with a status dot
-  {key = "friends", names = {"FriendsFrame"}},
+  {key = "friends", names = {"FriendsFrame", "SocialUIFrame"}, addons = {"Blizzard_FriendsFrame", "Blizzard_SocialUI"}},
   -- (1.60.1) the Chat Channels window rides with the friends list (both are the game's Social windows)
   {key = "friends", names = {"ChannelFrame"}, addons = {"Blizzard_Channels"}},
   -- (1.60.3) Guild & Communities (the guild window on Forever) rides with them too
@@ -986,6 +986,29 @@ function S.channelRows(d)
   end
 end
 -- each time a Social window opens: the faded border faded again, parts the game made since then dressed
+-- Forever recycles friend cards inside a scroll target. Only replace
+-- their background, leaving presence, invitations and selection intact.
+local function contacts(d, f, depth)
+  if depth > 12 or not f.GetChildren then return end
+  for _, row in ipairs({f:GetChildren()}) do
+    local bg = rawget(row, "Background")
+    if type(bg) == "table" and rawget(row, "TextHolder") and rawget(row, "PresenceHolder") then
+      if not d.seen[bg] then
+        S.fade(d, bg, d.key .. "contact:" .. tostring(#d.bits+1))
+        local fill = row:CreateTexture(nil, "BACKGROUND")
+        fill:SetAllPoints(row)
+        local c = NS.kit.C.card2
+        fill:SetColorTexture(c[1], c[2], c[3], .96)
+        table.insert(d.backs, fill)
+        if hooksecurefunc and type(row.InitializeBackground) == "function" then
+          hooksecurefunc(row, "InitializeBackground", function()
+            if S.on and NS.get("skins", "friends") then bg:SetAlpha(0) end
+          end)
+        end
+      end
+    elseif not S.ours(d, row) then contacts(d, row, depth+1) end
+  end
+end
 function S.socialRefresh(d)
   if not (S.on and NS.get("skins", d.window)) then return end
   for _, b in ipairs(d.bits) do if b[1].SetAlpha and NS.hiddenBits[b[2]] then b[1]:SetAlpha(0) end end
@@ -995,6 +1018,7 @@ function S.socialRefresh(d)
   if d.card then d.ownSet[d.card] = true end
   S.try(S.sweep, d, d.frame, 0, d.key .. "sweep:")
   S.try(S.socialTabs, d, d.frame, d.name)
+  if d.name == "SocialUIFrame" then S.try(contacts, d, d.frame, 0) end
   if d.name ~= "FriendsFrame" then S.try(S.socialTabState, d); S.try(S.channelRows, d); return end
   for _, bn in ipairs(S.SOCIAL_BUTTONS) do S.try(S.panelButton, d, rawget(_G, bn), d.key .. bn .. ":") end
   for i = 1, 4 do
@@ -1052,7 +1076,7 @@ function S.social(d, f, name)
   if S.miniButton(d, close, d.key .. "Close:", "x") then table.insert(d.parts, "close") end
   -- the Battle.net bar over the friends list (your tag and broadcast): a dark well in place of its art
   local hdr = rawget(f, "FriendsTabHeader")
-  local bn = (type(hdr) == "table" and rawget(hdr, "BattlenetFrame")) or rawget(_G, "FriendsFrameBattlenetFrame")
+  local bn = rawget(f, "BattleNetBar") or (type(hdr) == "table" and rawget(hdr, "BattlenetFrame")) or rawget(_G, "FriendsFrameBattlenetFrame")
   if type(bn) == "table" and bn.CreateTexture and not rawget(bn, "buiCard") then
     S.texOf(d, bn, d.key .. "Battlenet:")
     local c = CreateFrame("Frame", nil, bn)

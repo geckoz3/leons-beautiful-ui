@@ -556,27 +556,58 @@ function CH.inDock(tab)
   if not (l and r and sl and sr) then return true end
   return l >= sl - 2 and r <= sr + 2
 end
--- the game's button for the tabs that don't fit, as one of our tiles: "+3"
-function CH.more(n)
-  local ob = rawget(CH.gdm, "overflowButton") or rawget(_G, "GeneralDockManagerOverflowButton")
-  if type(ob) ~= "table" then return end
-  local K, m = NS.kit, CH.moreTile
-  if not m then
-    m = CreateFrame("Frame", nil, CH.stripFrame)
-    if m.EnableMouse then m:EnableMouse(false) end
-    m:SetPoint("TOPLEFT", ob, "TOPLEFT", -2, 2); m:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 2, -2)
-    K.dress(m, K.C.card, 0.85, K.C.edge, 4)
-    m.text = K.text(m, 11, K.C.text, K.BOLD); m.text:SetPoint("CENTER", 0, 0)
-    CH.moreTile = m
+-- Keep the overflow count inside the header. The same menu opens hidden
+-- conversations by name and still offers the usual new-tab commands.
+function CH.more(hidden)
+  local plus = CH.plus
+  if not plus then return end
+  local menu, n = plus.menu, #hidden
+  if not CH.moreTile then
+    local badge = CreateFrame("Frame", nil, plus)
+    badge:SetAllPoints(plus)
+    badge.text = NS.kit.text(badge, 12, NS.kit.C.text, NS.kit.BOLD)
+    badge.text:SetPoint("CENTER")
+    CH.moreTile = badge
+    menu.hiddenTabs = {}
+    plus:SetSize(32, 22)
   end
-  local want = ob.IsShown and ob:IsShown() and true or false
-  m:SetShown(want)
-  if want then
-    m:SetFrameLevel(CH.stripFrame:GetFrameLevel() + 2)
-    m.text:SetText(n > 0 and ("+" .. n) or "+")
-    local c = (CH.moreUnread and K.C.line) or K.C.text
-    m.text:SetTextColor(c[1], c[2], c[3], 1)
+  local badge = CH.moreTile
+  badge:SetShown(n > 0)
+  plus.t:SetShown(n == 0)
+  badge.text:SetText("+" .. n)
+  local c = CH.moreUnread and NS.kit.C.line or NS.kit.C.text
+  badge.text:SetTextColor(c[1], c[2], c[3], 1)
+  menu:SetHeight(120 + n*26)
+  table.sort(hidden)
+  for j, id in ipairs(hidden) do
+    local b = menu.hiddenTabs[j]
+    if not b then
+      b = NS.kit.button(menu, "", 152, 24)
+      b:SetPoint("TOPLEFT", 6, -118-(j-1)*26)
+      b:SetScript("OnClick", function(self)
+        menu:Hide()
+        if FCFDock_SelectWindow and GENERAL_CHAT_DOCK then
+          FCFDock_SelectWindow(GENERAL_CHAT_DOCK, CH.frames[self.index])
+        else
+          local tab = _G["ChatFrame"..self.index.."Tab"]
+          if tab and tab.Click then tab:Click() end
+        end
+        CH.update()
+      end)
+      menu.hiddenTabs[j] = b
+    end
+    b.index = id
+    local name = CH.tabName(id, _G["ChatFrame"..id.."Tab"]) or ""
+    b.t:SetText((CH.unread[id] and "* " or "") .. name)
+    b:SetOn(CH.frames[id] == CH.selected())
+    b:Show()
   end
+  for j = n+1, #menu.hiddenTabs do menu.hiddenTabs[j]:Hide() end
+end
+
+local function edge(frame, method)
+  local x = frame and NS.V(frame[method], frame)
+  if type(x) == "number" then return x * (NS.V(frame.GetEffectiveScale, frame) or 1) end
 end
 function CH.tabs(over)
   local s = CH.strip()
@@ -594,21 +625,35 @@ function CH.tabs(over)
     if (s:GetFrameLevel() or 0) < lv then s:SetFrameLevel(lv) end
   end
   local sel, K = CH.selected(), NS.kit
-  local out = 0
+  local hidden, limit = {}, edge(CH.plus, "GetLeft")
   CH.moreUnread = nil
   for i, cf in pairs(CH.frames) do
     local tab = rawget(_G, "ChatFrame" .. i .. "Tab")
     if type(tab) == "table" then
       local g = CH.ghost(i, tab)
       local want = CH.docked(i) and tab.IsShown and tab:IsShown() and true or false
-      if want and not CH.inDock(tab) then
-        want, out = false, out + 1
+      local right = want and edge(tab, "GetRight")
+      if want and (not CH.inDock(tab) or (limit and right and right > limit-1)) then
+        want = false
+        hidden[#hidden+1] = i
         if CH.unread[i] then CH.moreUnread = true end
       end
       g:SetShown(want)
       if want and g:GetFrameLevel() <= s:GetFrameLevel() then g:SetFrameLevel(s:GetFrameLevel()+1) end
       if want then
-        g.text:SetText(CH.tabName(i, tab) or "")
+        local title = CH.tabName(i, tab) or ""
+        local scale = g:GetEffectiveScale() or 1
+        local size = math.min(16, math.max(12, math.ceil(13 / scale)))
+        local width = (tab:GetWidth() or 0) * (tab:GetEffectiveScale() or 1) / scale - 10
+        if g.title ~= title or g.width ~= width or g.size ~= size then
+          g.title, g.width, g.size = title, width, size
+          g.text:SetFont(K.BOLD, size, "")
+          g.text:SetText(title)
+          local sw = NS.V(g.text.GetUnboundedStringWidth, g.text) or g.text:GetStringWidth()
+          if width > 0 and type(sw) == "number" and sw > width then
+            g.text:SetFont(K.BOLD, math.max(11, math.floor(size*width/sw)), "")
+          end
+        end
         local on = sel == cf
         if on then CH.unread[i] = nil end
         local c = on and CH.TAB_INK or (CH.unread[i] and g.unreadText) or CH.TAB_OFF
@@ -631,7 +676,7 @@ function CH.tabs(over)
       end
     end
   end
-  CH.more(out)
+  CH.more(hidden)
   -- Tabs always shown off: the strip shows only while the mouse is over the chat
   local popup = CH.plus and CH.plus.menu:IsShown()
   local a = (NS.get("chat", "tabs") or over or popup) and 1 or 0

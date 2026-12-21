@@ -188,7 +188,7 @@ local function syncLock()
   local locked = NS.get("meter", "locked")
   if locked then stopDrag() end
   M.grip:EnableMouse(not locked)
-  M.lock.icon:SetTexture(locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up")
+  NS.headerMark(M.lock, locked and "locked" or "unlocked")
   M.lock.tip = locked and L["Unlock to drag the meter by its heading outside combat."] or L["Drag the heading to move the meter. Click to lock it."]
 end
 NS.on("BUI_SET", function(mod, key)
@@ -204,9 +204,6 @@ local function build()
   f:SetClampedToScreen(true)
   M.lock = K.button(f, "", 22, 23)
   M.lock:SetPoint("TOPRIGHT", -8, -7)
-  M.lock.icon = M.lock:CreateTexture(nil, "OVERLAY")
-  M.lock.icon:SetSize(15, 15)
-  M.lock.icon:SetPoint("CENTER")
   M.lock:SetScript("OnClick", function()
     NS.set("meter", "locked", not NS.get("meter", "locked"))
     if NS.options then NS.options.syncAll() end

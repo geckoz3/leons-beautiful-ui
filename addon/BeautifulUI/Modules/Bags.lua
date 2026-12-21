@@ -814,7 +814,7 @@ function B.draw(w)
   if small then w.search.box:ClearFocus() end
   w.smallBtn:SetLabel(small and L["Full"] or L["Compact"])
   w.smallBtn.tip = small and L["Show search, the sidebar, empty slots and the keyring."] or L["Pack items closer and hide search, empty slots and the keyring."]
-  w.smallBtn.icon:SetTexture(small and "Interface\\Buttons\\UI-PlusButton-UP" or "Interface\\Buttons\\UI-MinusButton-UP")
+  NS.headerMark(w.smallBtn, small and "expand" or "compact")
   local y, pics, nh = 0, 0, 0
   local q = not small and (w.search:GetText() or ""):lower() or ""
   w.shown = {}
@@ -1224,7 +1224,29 @@ function B.setSmall(on)
   for _, w in pairs(B.win) do if w:IsShown() then B.draw(w) end end
 end
 -- moving the bag window: by dragging it anywhere but its slots, out of a fight, while unlocked
-B.LOCK_ICON = {"Interface\\Buttons\\LockButton-Locked-Up", "Interface\\Buttons\\LockButton-Unlocked-Up"}
+-- Small header symbols built from solid strokes, independent of game art.
+local marks = {
+  sort = {{0,2,14,2},{0,6,10,2},{0,10,6,2}},
+  locked = {{2,6,10,8},{3,1,8,2},{3,2,2,4},{9,2,2,4}},
+  unlocked = {{2,6,10,8},{3,0,9,2},{3,1,2,5},{10,1,2,2}},
+  compact = {{0,4,6,2},{4,0,2,6},{8,4,6,2},{8,0,2,6},{0,8,6,2},{4,8,2,6},{8,8,6,2},{8,8,2,6}},
+  expand = {{0,0,6,2},{0,0,2,6},{8,0,6,2},{12,0,2,6},{0,8,2,6},{0,12,6,2},{12,8,2,6},{8,12,6,2}},
+}
+function NS.headerMark(b, name)
+  if rawget(b, "mark") == name then return end
+  b.mark, b.strokes = name, rawget(b, "strokes") or {}
+  local c = NS.kit.C.line
+  for i, rect in ipairs(marks[name]) do
+    local t = b.strokes[i] or b:CreateTexture(nil, "OVERLAY")
+    b.strokes[i] = t
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT", b, "CENTER", rect[1]-7, 7-rect[2])
+    t:SetSize(rect[3], rect[4])
+    t:SetColorTexture(c[1], c[2], c[3], 1)
+    t:Show()
+  end
+  for i = #marks[name]+1, #b.strokes do b.strokes[i]:Hide() end
+end
 function B.locked() return NS.DB().bagLock == true end
 function B.setLocked(on)
   NS.DB().bagLock = on and true or nil
@@ -1232,7 +1254,7 @@ function B.setLocked(on)
 end
 function B.lockSync(w)
   local on = B.locked()
-  w.lock.icon:SetTexture(on and B.LOCK_ICON[1] or B.LOCK_ICON[2])
+  NS.headerMark(w.lock, on and "locked" or "unlocked")
   w.lock.tip = on and L["Locked: click to unlock, then drag the window to move it."] or L["Unlocked: drag the window to move it. Click to lock it in place."]
 end
 function B.dragStart()
@@ -1282,9 +1304,6 @@ function B.build(kind)
   if kind == "bags" then
     w.lock = K.button(w, "", 22, 22)
     w.lock:SetPoint("TOPRIGHT", w.who, "TOPLEFT", -6, 0)
-    w.lock.icon = w.lock:CreateTexture(nil, "OVERLAY")
-    w.lock.icon:SetSize(14, 14)
-    w.lock.icon:SetPoint("CENTER")
     w.lock:SetScript("OnClick", function() B.setLocked(not B.locked()) end)
     w:RegisterForDrag("LeftButton")
     w:SetScript("OnDragStart", function() B.dragStart() end)
@@ -1321,7 +1340,7 @@ function B.build(kind)
     table.insert(tools, w.bank)
   end
   -- Keep the label for the tooltip, but show only the icon in the header.
-  w.sort.art = "Interface\\Icons\\INV_Misc_Broom_01"
+  NS.headerMark(w.sort, "sort")
   if kind == "bags" then w.bank.art = "Interface\\Icons\\INV_Misc_Coin_01" end
   local anchor = kind == "bags" and w.lock or w.who
   for i = #tools, 1, -1 do
@@ -1333,7 +1352,7 @@ function B.build(kind)
     t.icon = t:CreateTexture(nil, "ARTWORK")
     t.icon:SetSize(18, 18)
     t.icon:SetPoint("CENTER")
-    if t ~= w.smallBtn then t.icon:SetTexture(t.art) end
+    if rawget(t, "art") then t.icon:SetTexture(t.art) end
     anchor = t
   end
   -- row three: the bag bar, and free slots

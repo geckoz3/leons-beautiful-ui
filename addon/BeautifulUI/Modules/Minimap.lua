@@ -161,6 +161,16 @@ function MM.apply()
         if o.SetFrameLevel then o:SetFrameLevel((h:GetFrameLevel() or 1) + 8) end
       end
     end
+    -- Forever reveals these child buttons on hover. Keep the hit area
+    -- and both buttons together above the calendar and addon counter.
+    for _, spec in ipairs({{"ZoomHitArea", 34}, {"ZoomIn", 52}, {"ZoomOut", 37}}) do
+      local part = rawget(Minimap, spec[1])
+      if type(part) == "table" and part.SetPoint then
+        keep(part, "zoom:" .. spec[1])
+        part:ClearAllPoints()
+        part:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", spec[1] == "ZoomHitArea" and 0 or -8, spec[2])
+      end
+    end
     -- (1.40.5) the game's addon menu (the counter button) beside the calendar, inside the map
     local ac, cal = MM.compartment(), find("GameTimeFrame")
     if ac and ac.SetPoint then
