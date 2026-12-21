@@ -2250,7 +2250,7 @@ return d ~= nil, ChannelFrame.NineSlice:GetAlpha(), ChannelFrame.LeftInset.Bg:Ge
 check("(1.60.1) Chat Channels dresses when the game loads it: border and insets fade, New and Settings buttons and the channel headers get slate",
       r == (True, 0, 0, 0, True, 0, True, None), r)
 r = lua(L59, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, c.detail end end", ns59)
-check("(1.60.1) the self-check lists the Social windows' parts", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1], r)
+check("(1.60.1) the self-check lists the Social windows' parts and the friends list as it is now", r[0] == "pass" and "FriendsFrame parts: border" in r[1] and "ChannelFrame parts" in r[1] and "friends now: dressed true, same frame true" in r[1], r)
 check("no errors from 1.58.0", ns59.lastError is None, ns59.lastError)
 
 # ---------------------------------------------------------------- 1.60.2: a darker well behind the chat lines
@@ -2276,6 +2276,23 @@ return NS.skins.done.CommunitiesFrame ~= nil, CommunitiesFrame.NineSlice:GetAlph
 check("(1.60.3) Guild & Communities dresses when the game loads it: border, portrait, side tabs (chosen one marked), Invite Member and the channel drop-down",
       r == (True, 0, 0, True, 0, 0, None), r)
 check("no errors from 1.60.3", ns61.lastError is None, ns61.lastError)
+
+# ---------------------------------------------------------------- 1.60.5: mail and the merchant get the full dressing
+L62, ns62 = boot(saved="{schema = 2, setupDone = true}", before="""
+InboxFrameBg = MailFrame:CreateTexture(nil, 'BACKGROUND'); MailFrame.NineSlice = CreateFrame('Frame', nil, MailFrame)
+MailFrame.PortraitContainer = CreateFrame('Frame', nil, MailFrame)
+OpenAllMail = CreateFrame('Button', 'OpenAllMail', MailFrame); OpenAllMail.Left = OpenAllMail:CreateTexture(nil, 'BACKGROUND'); OpenAllMail.Right = OpenAllMail:CreateTexture(nil, 'BACKGROUND')
+MailFrameTab1 = CreateFrame('Button', 'MailFrameTab1', MailFrame); MailFrameTab1.Left = MailFrameTab1:CreateTexture(nil, 'BACKGROUND')""")
+r = lua(L62, """local d = NS.skins.done.MailFrame
+local a = {d ~= nil and d.socialOk, InboxFrameBg:GetAlpha(), MailFrame.NineSlice.shown, MailFrame.PortraitContainer.shown, OpenAllMail.Left:GetAlpha(),
+  rawget(OpenAllMail, 'buiCard') ~= nil, rawget(MailFrameTab1, 'buiCard') ~= nil}
+NS.set('skins', 'mail', false); local b = {InboxFrameBg:GetAlpha(), MailFrame.NineSlice.shown}; NS.set('skins', 'mail', true)
+return a[1], a[2], a[3], a[4], a[5], a[6], a[7], b[1], b[2], NS.skins.errs == nil""", ns62)
+check("(1.60.5) the mailbox: parchment, border and portrait go, Open All and the tabs are slate; off gives them back",
+      r == (True, 0, False, False, 0, True, True, 1, True, True), r)
+r = lua(L62, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in ipairs(run.checks) do if c.id == 'skins' then return c.status, c.detail end end", ns62)
+check("(1.60.5) the self-check lists the mailbox parts", r[0] == "pass" and "MailFrame parts" in r[1], r)
+check("no errors from 1.60.5", ns62.lastError is None, ns62.lastError)
 
 print()
 if FAILS:

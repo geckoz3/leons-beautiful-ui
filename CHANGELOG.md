@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.60.5 (2026-12-20)
+- **Mail and Merchant** get the same look as the Social windows: no bronze border, portrait or parchment, slate
+  buttons with white words (Open All, Send, Reply...), slate tabs and dark text boxes. The game menu's buttons too.
+- **Fixed:** the friends list kept its bronze border and red buttons. Its border and portrait are now hidden as well as
+  faded and stay hidden each time it opens, and a dressing that fails tries again when the window opens.
+
 ## 1.60.4 (2026-12-20)
 - **Chat tabs** are outlined tiles now, the chosen one edged in your theme's colour and a hovered one a little lighter,
   and the chat card has a bit more room above them.
