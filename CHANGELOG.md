@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.10 (2026-12-21)
+- **Nameplates** use matching target and focus updates for your debuffs and enemy casts. Cast bars are taller.
+
 ## 1.66.9 (2026-12-21)
 - **Chat** has a dotted grip to move the dock outside combat. Quick now opens directly to Layout and Modules.
 

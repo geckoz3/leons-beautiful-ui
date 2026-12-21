@@ -758,6 +758,9 @@ function UF.readAura(unit, i, filter)
     if NS.issecret(a) or type(a) ~= "table" then return nil end
     -- A restricted field must not end the scan or suppress later icons.
     local r = {index = i}
+    if filter == "HARMFUL" then
+      pcall(function() r.source = a.sourceUnit end)
+    end
     pcall(function() r.icon = a.icon end)
     pcall(function() r.aid = a.auraInstanceID end)
     if NS.issecret(r.aid) then r.aid = nil end
@@ -772,9 +775,9 @@ function UF.readAura(unit, i, filter)
     end)
     return r
   end
-  local name, icon, count, kind, duration, expires, _, steal = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
+  local name, icon, count, kind, duration, expires, source, steal = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
   if not NS.issecret(name) and name == nil then return nil end
-  return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
+  return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal, source = source}
 end
 local function plain(v) return not NS.issecret(v) and v ~= nil end
 -- A UNIT_AURA addition can arrive with its picture even when the indexed
@@ -1239,9 +1242,9 @@ function UF.castBar(unit, id, parent)
   f:SetScript("OnUpdate", function(self, el) UF.castTick(self, el) end)
   return f
 end
-function UF.castStart(f, channel)
+function UF.castStart(f, channel, unit)
   local fn = channel and UnitChannelInfo or UnitCastingInfo
-  local name, text, tex, s, e, _, a7, a8 = NS.V(fn, f.unit)
+  local name, text, tex, s, e, _, a7, a8 = NS.V(fn, unit or f.unit)
   if not (name and s and e) then f:Hide(); return false end
   f.start, f.stop, f.channel = s / 1000, e / 1000, channel
   f.spell:SetText(text or name)
@@ -1395,7 +1398,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     UF.fcast = UF.castBar("focus", "focuscast", UF.frames.focus)
     UF.bosses()
     local orig = UF.castStart
-    UF.castStart = function(f, ch) if f.off then f:Hide(); return false end return orig(f, ch) end
+    UF.castStart = function(f, ch, unit) if f.off then f:Hide(); return false end return orig(f, ch, unit) end
     for _, n in ipairs(UF.GAME) do NS.hideGame(n) end
     UF.setCast()
     for _, id in ipairs({"tot", "focus", "pet"}) do UF.setWatch(id) end
