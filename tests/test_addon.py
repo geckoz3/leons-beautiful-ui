@@ -1169,6 +1169,35 @@ r = lua(L20, """OpenAllBags(); local B = NS.bags; local b = B.btns[0][1]
 return B.win.bags:IsShown(), rawget(b, '_template'), b:GetParent():GetID(), b:GetID(), b:GetBagID(), b:GetParent() ~= B.win.bags""", ns20)
 check("opening the bags (the game's own call) shows our window; each slot is the game's item button, on a frame whose ID is its bag",
       r == (True, "ContainerFrameItemButtonTemplate", 0, 1, 0, True), r)
+r = lua(L20, """local B = NS.bags; local b = B.btns[0][1]
+local old = b.item
+b.item = {class=0, sub=5}
+function b:GetLeft() return 25 end
+function b:GetBottom() return 30 end
+b:GetScript("OnEnter")(b)
+local u = B.useButton
+local shown = u:IsShown()
+b:GetScript("OnLeave")(b)
+B.atMerchant = true
+B.useHover(b)
+B.atMerchant = false
+assert(not u:IsShown())
+__combat = true
+B.useHover(b)
+__combat = false
+assert(not u:IsShown())
+local previous = IsModifierKeyDown
+IsModifierKeyDown = function() return true end
+B.useHover(b)
+IsModifierKeyDown = previous
+assert(not u:IsShown())
+B.useHover(b)
+assert(u:IsShown())
+b:GetScript("OnHide")(b)
+b.item = old
+return shown, u._template, u:GetAttribute("type2"), u:GetAttribute("item2"), u:IsShown(), u:GetParent() == UIParent""", ns20)
+check("bags: plain right click uses the exact drink slot securely and steps aside for vendors",
+      r == (True, "SecureActionButtonTemplate", "item", "0 1", False, True), r)
 r = lua(L20, """local w = NS.bags.win.bags; local o = {}; for _, h in ipairs(w.heads) do if h:IsShown() then o[#o+1] = h.t:GetText() end end; return table.concat(o, ' | ')""", ns20)
 check("sections: gear, consumables, quest items, junk, then the free slots", r == "-  GEAR  (2) | -  CONSUMABLES  (1) | -  QUEST ITEMS  (1) | -  JUNK  (1) | FREE SLOTS  (11)", r)
 r = lua(L20, """local B = NS.bags; local chest, fang, robe = B.btns[0][1], B.btns[0][2], B.btns[0][6]

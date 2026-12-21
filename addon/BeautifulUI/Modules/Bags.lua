@@ -459,6 +459,56 @@ function B.holder(bag, parent)
   end
   return h
 end
+-- Keep the protected click independent of the movable bag window. Only plain
+-- right clicks on carried consumables use it. The game handles other clicks.
+function B.canUse(btn)
+  local it = btn.item
+  if not it or it.class ~= 0 or B.atMerchant or B.atBank or NS.LK.inCombat() then return false end
+  if IsModifierKeyDown and IsModifierKeyDown() then return false end
+  if CursorHasItem and CursorHasItem() or SpellIsTargeting and SpellIsTargeting() then return false end
+  for _, key in ipairs({"MailFrame", "TradeFrame", "AuctionHouseFrame", "AuctionFrame", "GuildBankFrame", "SocketingFrame"}) do
+    local f = rawget(_G, key)
+    if f and f:IsShown() then return false end
+  end
+  return true
+end
+
+function B.useHover(btn)
+  if B.noUseButton or not B.canUse(btn) then return end
+  local x, y = btn:GetLeft(), btn:GetBottom()
+  if not x or not y then return end
+  local use = B.useButton
+  if not use then
+    use = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    use:Hide()
+    if not use.SetPassThroughButtons or not use.SetMouseMotionEnabled then
+      B.noUseButton = true
+      return
+    end
+    use:SetFrameStrata("DIALOG")
+    use:RegisterForClicks("RightButtonUp")
+    use:SetAttribute("useOnKeyDown", false)
+    use:SetAttribute("type2", "item")
+    use:SetPassThroughButtons("LeftButton", "MiddleButton", "Button4", "Button5")
+    use:SetMouseMotionEnabled(false)
+    RegisterStateDriver(use, "visibility", "[combat] hide; null")
+    use:SetScript("OnUpdate", function(self)
+      if NS.LK.inCombat() then return end
+      local owner = self.owner
+      if not owner:IsVisible() or not owner:IsMouseOver() or not B.canUse(owner)
+          or owner:GetLeft() ~= self.x or owner:GetBottom() ~= self.y then self:Hide() end
+    end)
+    B.useButton = use
+  end
+  use.owner, use.x, use.y = btn, x, y
+  use:SetAttribute("item2", btn.buiBag .. " " .. btn.buiSlot)
+  use:SetScale(btn:GetEffectiveScale() / UIParent:GetEffectiveScale())
+  use:ClearAllPoints()
+  use:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+  use:SetSize(btn:GetWidth(), btn:GetHeight())
+  use:Show()
+end
+
 -- the game's own item button for one slot, made once (nil when this client can't make one)
 function B.button(bag, slot, parent)
   B.btns[bag] = B.btns[bag] or {}
@@ -479,6 +529,14 @@ function B.button(bag, slot, parent)
   btn:SetID(slot)
   if btn.SetBagID then pcall(btn.SetBagID, btn, bag) end
   btn.buiBag, btn.buiSlot = bag, slot
+  if bag >= 0 and bag <= 5 then
+    btn:HookScript("OnEnter", B.useHover)
+    local function leave(self)
+      if B.useButton and B.useButton.owner == self and not NS.LK.inCombat() then B.useButton:Hide() end
+    end
+    btn:HookScript("OnLeave", leave)
+    btn:HookScript("OnHide", leave)
+  end
   B.decorate(btn, name)
   -- the bank's own slots: the game's bank tooltip, should this client's item button not know them
   if bag == -1 and btn.HookScript then
