@@ -82,7 +82,40 @@ L, ns = boot()
 states = {k: v for k, v in lua(L, "local o = {}; for k, m in pairs(NS.modules) do o[k] = m.state end; return o", ns).items()}
 check("unit frames, party and raid frames, action bars, minimap and info bar start at login", all(states.get(k) == "on" for k in ("unitframes", "party", "raid", "actionbars", "minimap", "infobar")), states)
 later = [k for k, v in states.items() if v == "later"]
-check("only the two parts kept for later stay placeholders (damage meter, cooldown viewer)", sorted(later) == ["cooldowns", "meter"], later)
+check("only the cooldown viewer stays a placeholder", sorted(later) == ["cooldowns"], later)
+r = lua(L, """local m = NS.meter
+local old, oldEnum, oldThreat, oldAttack = C_DamageMeter, Enum, UnitDetailedThreatSituation, UnitCanAttack
+Enum = {DamageMeterSessionType={Current=1, Overall=0}, DamageMeterType={DamageDone=0, HealingDone=2}}
+C_DamageMeter = {GetCombatSessionFromType=function(scope, kind)
+ local rows = {{name='B', totalAmount=30}, {name=kind==0 and 'D' or 'H', totalAmount=scope==0 and 200 or 100, amountPerSecond=12}}
+ for i=1,6 do rows[#rows+1]={name='P'..i,totalAmount=i} end
+ return {combatSources=rows}
+end}
+m.select('DamageDone')
+local d = m.rows[1].name:GetText()
+m.frame:GetScript('OnMouseWheel')(m.frame,-1)
+local scroll = m.rows[1].name:GetText()
+m.tabs.HealingDone:GetScript('OnClick')()
+m.scopeButton:GetScript('OnClick')()
+local h, rate = m.rows[1].name:GetText(), m.rows[1].total:GetText()
+local secret = NS.issecret
+NS.issecret = function(v) return v == 200 or secret(v) end
+m.refresh()
+local filtered = m.rows[1].name:GetText()
+NS.issecret = secret
+C_DamageMeter = nil; m.refresh()
+local missing = m.empty:GetText()
+UnitCanAttack=function() return true end
+UnitDetailedThreatSituation=function(u) if u=='player' then return true,3,100,100,600 end end
+m.select('Threat')
+local tank = m.rows[1].total:GetText()
+UnitCanAttack=function() return false end
+__fire('PLAYER_TARGET_CHANGED')
+local cleared = not m.rows[1]:IsShown()
+C_DamageMeter, Enum, UnitDetailedThreatSituation, UnitCanAttack = old, oldEnum, oldThreat, oldAttack
+m.scope='Current'; m.select('DamageDone')
+return d,scroll,h,rate,tank,cleared,filtered,missing""", ns)
+check("Meters rank and scroll sessions, switch to overall healing and clear target threat", r == ("1. D","2. B","1. H","200   12/s","* 600   100%",True,"1. B","Combat sessions unavailable"), r)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
@@ -92,7 +125,7 @@ for _, c in ipairs({"", "", "quick", "look", "unitframes", "party", "minimap", "
 return table.concat(out, "; ")''', ns)
 check("every page opens and every slash command runs", res == "", res)
 order = list(lua(L, "return NS.ui.order", ns).values())
-check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "reminders", "profiles", "guide"], order)
+check("sidebar order", order == ["quick", "look", "unitframes", "party", "actionbars", "minimap", "tooltips", "nameplates", "skins", "bags", "meter", "reminders", "profiles", "guide"], order)
 check("still no errors after every page and command", ns.lastError is None, ns.lastError)
 # every page's cards and text stay inside the window: a card is as tall as its wrapped text, no two lines of text in a
 # card run into each other, and a page taller than the window's body scrolls (the mock measures 6 per letter)
@@ -148,7 +181,7 @@ check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
 # (1.60) buffs and debuffs: a part of their own, 7 more
-check("settings ceiling including four visibility controls and buffs and debuffs", total <= 154, total)
+check("settings ceiling including three combat meter controls", total <= 157, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)

@@ -14,9 +14,9 @@ local L = NS.L
 NS.SETTINGS, NS.SETTING = {}, {}
 -- the budget per group (a module's group is its own key unless NS.GROUP says otherwise)
 NS.BUDGET = {quick = 11, unitframes = 22, minimap = 14, profiles = 15, party = 17, actionbars = 15, nameplates = 15,
-  chat = 10, bags = 10, skins = 30, auras = 7}
+  chat = 10, bags = 10, skins = 30, auras = 7, meter = 3}
 NS.GROUP = {look = "quick", infobar = "minimap", mover = "profiles", raid = "party", tooltips = "skins",
-  questtracker = "skins", reminders = "skins", cooldowns = "skins", meter = "skins"}
+  questtracker = "skins", reminders = "skins", cooldowns = "skins"}
 function NS.groupOf(mod) return NS.GROUP[mod] or mod end
 local SIZES = {{"S", "Small"}, {"M", "Medium"}, {"L", "Large"}}
 -- the Show choice every part with frames on screen has (NS.fader in Core.lua): faded out, never hidden, so it works in
@@ -204,7 +204,7 @@ opt({mod = "actionbars", key = "hide", kind = "flags", default = 1, card = "Butt
 opt({mod = "minimap", key = "enabled", kind = "toggle", default = true, card = "Minimap", label = "Minimap", reload = true,
   tip = "Beautiful UI's minimap: square or round, in a card, with the addon buttons tidied away."})
 -- Quest combat behaviour and reminder timing stay independent of these extra conditions.
-for _, pair in ipairs({{"minimap", "Minimap"}, {"questtracker", "Quest tracker"}, {"reminders", "Buff reminders"}}) do
+for _, pair in ipairs({{"minimap", "Minimap"}, {"questtracker", "Quest tracker"}, {"reminders", "Buff reminders"}, {"meter", "Combat meters"}}) do
   opt({mod = pair[1], key = "hide", kind = "flags", default = 0, card = pair[2], label = "Also hide", choices = HIDE, more = true,
     tip = "Hide this frame in the selected situations. Mouse over to reveal it."})
 end
@@ -340,6 +340,11 @@ opt({mod = "questtracker", key = "levels", kind = "toggle", default = true, card
   tip = "Each quest's level in the game's difficulty colours: red too hard, orange hard, yellow even, green easy, grey no experience."})
 opt({mod = "questtracker", key = "steps", kind = "choice", default = "dim", card = "Quest tracker", label = "Finished steps",
   tip = "Steps you've done, ticked and dimmed so the open ones lead, or hidden.", choices = {{"dim", "Dim"}, {"hide", "Hide"}}})
+
+opt({mod = "meter", key = "enabled", kind = "toggle", default = true, card = "Combat meters", label = "Combat meters", reload = true,
+  tip = "Show damage, threat and healing in one movable window."})
+opt({mod = "meter", key = "show", kind = "choice", default = "always", card = "Combat meters", label = "Show", choices = SHOW,
+  tip = "Choose when the combat meters appear."})
 
 -- ---------------------------------------------------------------- Buff reminders (1.9)
 opt({mod = "reminders", key = "enabled", kind = "toggle", default = true, card = "Buff reminders", label = "Buff reminders", reload = true,
@@ -483,15 +488,15 @@ NS.PRESETS = {
   centred = {name = "Centred", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"CENTER", "CENTER", -190, -200}, target = {"CENTER", "CENTER", 190, -200}, tot = {"CENTER", "CENTER", 370, -200},
     focus = {"CENTER", "CENTER", 190, -120}, pet = {"CENTER", "CENTER", -230, -252}, party = {"LEFT", "LEFT", 30, 80}, raid = {"TOPLEFT", "TOPLEFT", 20, -240},
-    castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    meter = {"BOTTOMRIGHT", "BOTTOMRIGHT", -24, 252}, castbar = {"CENTER", "CENTER", 0, -270}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   classic = {name = "Classic", sizes = {playerSize = "M", targetSize = "M", minimap = "M", party = "M", bars = "M", raid = "M"}, pos = {
     player = {"TOPLEFT", "TOPLEFT", 24, -24}, target = {"TOPLEFT", "TOPLEFT", 268, -24}, tot = {"TOPLEFT", "TOPLEFT", 512, -34},
     focus = {"TOPLEFT", "TOPLEFT", 268, -104}, pet = {"TOPLEFT", "TOPLEFT", 24, -80}, party = {"TOPLEFT", "TOPLEFT", 24, -140}, raid = {"TOPLEFT", "TOPLEFT", 24, -140},
-    castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
+    meter = {"BOTTOMRIGHT", "BOTTOMRIGHT", -24, 252}, castbar = {"BOTTOM", "BOTTOM", 0, 190}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 110}, bosses = {"RIGHT", "RIGHT", -300, 120}, quests = {"TOPRIGHT", "TOPRIGHT", -24, -270}, reminders = {"CENTER", "CENTER", 0, 140}, buffs = {"TOPRIGHT", "TOPRIGHT", -222, -18}, debuffs = {"TOPRIGHT", "TOPRIGHT", -222, -168}, raidtools = {"TOP", "TOP", 0, -70}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -18, -18}, infobar = {"TOP", "TOP", 0, -2}}},
   compact = {name = "Compact", sizes = {playerSize = "S", targetSize = "S", minimap = "S", party = "S", bars = "S", raid = "S"}, pos = {
     player = {"CENTER", "CENTER", -150, -170}, target = {"CENTER", "CENTER", 150, -170}, tot = {"CENTER", "CENTER", 296, -170},
     focus = {"CENTER", "CENTER", 150, -116}, pet = {"CENTER", "CENTER", -200, -210}, party = {"LEFT", "LEFT", 24, 40}, raid = {"TOPLEFT", "TOPLEFT", 20, -300},
-    castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, buffs = {"TOPRIGHT", "TOPRIGHT", -178, -14}, debuffs = {"TOPRIGHT", "TOPRIGHT", -178, -164}, raidtools = {"TOP", "TOP", 0, -60}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
+    meter = {"BOTTOMRIGHT", "BOTTOMRIGHT", -24, 252}, castbar = {"CENTER", "CENTER", 0, -222}, bags = {"BOTTOMRIGHT", "BOTTOMRIGHT", -16, 96}, bosses = {"RIGHT", "RIGHT", -280, 80}, quests = {"TOPRIGHT", "TOPRIGHT", -20, -230}, reminders = {"CENTER", "CENTER", 0, 110}, buffs = {"TOPRIGHT", "TOPRIGHT", -178, -14}, debuffs = {"TOPRIGHT", "TOPRIGHT", -178, -164}, raidtools = {"TOP", "TOP", 0, -60}, tooltip = {"BOTTOMRIGHT", "BOTTOMRIGHT", -20, 220}, minimap = {"TOPRIGHT", "TOPRIGHT", -14, -14}, infobar = {"TOP", "TOP", 0, -2}}},
 }
 -- frames that modules place by rule rather than by a fixed spot (the action bars stack by their size and count)
 NS.posFor = {}

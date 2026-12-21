@@ -6,6 +6,22 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["Choose when the combat meters appear."] = "Choose when the combat meters appear.",
+  ["Combat meters"] = "Combat meters",
+  ["Combat sessions unavailable"] = "Combat sessions unavailable",
+  ["Current"] = "Current",
+  ["Damage and DPS"] = "Damage and DPS",
+  ["Healing"] = "Healing",
+  ["Healing and HPS"] = "Healing and HPS",
+  ["No threat on this target"] = "No threat on this target",
+  ["Overall"] = "Overall",
+  ["Select a hostile target"] = "Select a hostile target",
+  ["Show damage, threat and healing in one movable window."] = "Show damage, threat and healing in one movable window.",
+  ["Some combat data is hidden"] = "Some combat data is hidden",
+  ["Threat"] = "Threat",
+  ["Threat unavailable"] = "Threat unavailable",
+  ["Waiting for combat data"] = "Waiting for combat data",
+
   ["Your class"] = "Your class",
   ["Clear the search"] = "Clear the search",
   ["Click to sort by this; click again to turn it round."] = "Click to sort by this; click again to turn it round.",
@@ -894,6 +910,10 @@ T.GUIDE = {
     {"Move and size", "In move-frames mode drag each frame, and click it for its Scale, icon size, icons per row and which way rows fill."},
     {"Show", "Always, in combat, out of combat or on mouse over (under More)."},
   }},
+  {"Combat meters", "Open /bui meters for visibility settings. Use Move frames to place and scale the panel.", {
+    {"Damage and healing", "Click Current or Overall to switch combat sessions. Each row shows a total and its rate per second. Scroll for more players."},
+    {"Threat", "Select an enemy to compare group threat against the tank. An asterisk marks the unit holding the target."},
+  }},
   {"Buff reminders", "Icons in the middle of the screen for what's missing from you (Buffs and reminders page, /bui reminders).", {
     {"Your class's buffs", "Your own buffs that you know: a paladin's aura and blessing, a priest's fortitude and Inner Fire, a mage's intellect and armour, a druid's Mark of the Wild, a warlock's demon armour, a hunter's aspect. Any one of a kind is enough."},
     {"Weapon buffs", "For rogues and shamans: a poison or imbue on your main-hand weapon."},
@@ -934,7 +954,7 @@ T.GUIDE = {
     {"Quick page", "Modules shows what's on, what's off, and what waits for the other addon."},
   }},
   {"Coming next", "Every part of the plan is in.", {
-    {"Kept for later", "A damage meter, and a cooldown viewer if the game has one to restyle (the self-check looks for it)."},
+    {"Kept for later", "A cooldown viewer if the game has one to restyle (the self-check looks for it)."},
     {"Your tools", "The threat meter, flight timer and zone levels go in Leon's Academy."},
   }},
   {"Commands and self-check", "Typed in chat.", {

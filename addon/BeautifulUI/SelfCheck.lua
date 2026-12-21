@@ -497,6 +497,14 @@ add("playerauras", "Your buffs and debuffs", function()
     NS.api("UnitAuras", "GetAuraDuration") and "yes" or "no", NS.api("UnitAuras", "GetAuraApplicationDisplayCount") and "yes" or "no",
     NS.LK.fn("GetWeaponEnchantInfo") and "yes" or "no")
 end)
+add("meter", "Combat meters", function()
+  need(NS.meter and NS.meter.frame, "combat meters are off")
+  local sessions = NS.api("DamageMeter", "GetCombatSessionFromType")
+  if not sessions then return "warn", "Damage and healing sessions are unavailable." end
+  if not UnitDetailedThreatSituation then return "warn", "Detailed target threat is unavailable." end
+  return "pass", "Combat sessions and target threat are available."
+end)
+
 add("reminders", "Buff reminders", function()
   need(NS.reminders and NS.reminders.on, "buff reminders are off")
   local R = NS.reminders
