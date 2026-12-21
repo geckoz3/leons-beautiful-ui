@@ -821,7 +821,7 @@ T.GUIDE = {
     {"Clicks", "Click a member to target them; right-click for their menu."},
     {"Readable", "The name sits on the top line, cut short to fit, and the health text on the bottom line, so they never overlap. Power bars stay thin, without numbers (Size on the Raid card: Small, Medium or Large)."},
     {"When it shows", "Only in a raid."},
-    {"Raid tools", "A Raid tools tab while you're in a group, in place of the game's raid manager. Click it to open the panel: the eight raid markers (click: on your target; right-click: off it), Ready check, Role check, Pull in 10 (a countdown everyone sees), Clear marks and Leave group. The checks and the countdown need raid lead or assist and grey out otherwise. Drag the tab to move it, or move it in move-frames mode (Raid tools card)."},
+    {"Raid tools", "Open the Raid tools tab to mark targets, check readiness or roles, start a countdown or leave the group. Leaders and assistants can start checks and countdowns. Each party and raid frame shows a question mark while waiting, a green check for ready or a red X for not ready. Results stay for four seconds. Drag the tab to move it."},
     {"Like the party", "Bar style, health text, power bars, the range fade, roles, alerts and Show follow the party frames' choices. A small Group label tops each column."},
     {"Debuffs", "Two icons share the party filters, with debuffs first. Hover over a member for all buffs and debuffs."},
     {"Group changes", "A member who changes group in a fight keeps their spot until it ends; their frame always shows the right person."},

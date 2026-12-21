@@ -46,6 +46,7 @@ function R.member(i)
   f.hmode = function() return NS.get("party", "healthText") end
   f.style = function() return NS.get("party", "style") end
   f.roles = true
+  NS.uf.readyIcon(f)
   f.afterLayout = afterLayout
   -- no power numbers: they made the power bar tall and left the health bar too short for its text
   f.pmode = function() return "none" end

@@ -243,6 +243,61 @@ function UF.predict(f)
     b:SetShown(on and true or false)
   end
 end
+-- Party and raid buttons share the same ready check. Use a texture so the
+-- centre stays clickable for targeting and healing, even during combat.
+local readyFrames, check, finished = {}, nil, false
+local readyArt = {
+  ready = "Interface\\RaidFrame\\ReadyCheck-Ready",
+  notready = "Interface\\RaidFrame\\ReadyCheck-NotReady",
+  waiting = "Interface\\RaidFrame\\ReadyCheck-Waiting",
+}
+function UF.readyIcon(f)
+  local layer = CreateFrame("Frame", nil, f.over)
+  layer:SetAllPoints(f)
+  layer:SetFrameLevel(f.over:GetFrameLevel() + 5)
+  layer:EnableMouse(false)
+  local icon = layer:CreateTexture(nil, "OVERLAY", nil, 7)
+  icon:SetPoint("CENTER", f, "CENTER", 0, 0)
+  icon:Hide()
+  f.readyIcon = icon
+  readyFrames[#readyFrames+1] = f
+end
+
+local function clearReady()
+  check, finished = nil, false
+  for _, f in ipairs(readyFrames) do f.readyIcon:Hide() end
+end
+local function refreshReady()
+  if not check or finished then return end
+  for _, f in ipairs(readyFrames) do
+    local icon = f.readyIcon
+    if NS.V(UnitExists, f.unit) then
+      local state = NS.V(GetReadyCheckStatus, f.unit)
+      icon:SetTexture(readyArt[state] or readyArt.waiting)
+      icon:Show()
+    else icon:Hide() end
+  end
+end
+NS.on("READY_CHECK", function()
+  check, finished = {}, false
+  refreshReady()
+end)
+NS.on("READY_CHECK_CONFIRM", refreshReady)
+NS.on("GROUP_ROSTER_UPDATE", function()
+  if finished then clearReady() else refreshReady() end
+end)
+NS.on("READY_CHECK_FINISHED", function()
+  if not check or finished then return end
+  -- Some clients clear the answers immediately. Hold the last icons briefly.
+  local current = check
+  finished = true
+  NS.later(4, function() if check == current then clearReady() end end)
+end)
+NS.on("PLAYER_ENTERING_WORLD", function()
+  clearReady()
+  if (NS.V(GetReadyCheckTimeLeft) or 0) > 0 then check = {}; refreshReady() end
+end)
+
 function UF.button(unit, id, parent)
   local K = NS.kit
   local C = K.C
@@ -347,6 +402,10 @@ function UF.layout(f)
   NS.LK.safe("uf layout " .. f.id, function()
     local w, h = f.dims()
     f:SetSize(w, h)
+    if rawget(f, "readyIcon") then
+      local size = math.min(32, math.floor(math.min(w, h) * .72))
+      f.readyIcon:SetSize(size, size)
+    end
     local head = f.header()
     local pw = f.showPower() and math.max(f.big and 5 or 4, math.floor((h - (head and UF.HEAD or 0)) * 0.12)) or 0
     if pw > 0 and f.pmode() ~= "none" then pw = math.max(pw, UF.PTEXT_H) end
