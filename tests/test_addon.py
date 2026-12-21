@@ -1760,6 +1760,16 @@ rs = rawget(c, 'resetBtn')
 local cw = c:GetWidth(); return note and note:GetWidth() + 14 <= cw - 10 - rs:GetWidth(), rs:GetWidth(), rs:GetHeight()""", ns38)
 check("(1.28.1) a card's Reset is small, and its note stops short of it", r == (True, 48, 18), r)
 
+r = lua(L38, """__cvars.nameplateShowFriends = '0'
+NS.ui.open('nameplates')
+local t = NS.options.friendlyStatus
+local before = t:GetText()
+__cvars.nameplateShowFriends = '1'
+__fire('CVAR_UPDATE', 'nameplateShowFriends')
+return before, t:GetText(), __cvars.nameplateShowEnemies""", ns38)
+check("Nameplates shows WoW's friendly setting and follows Shift+V without changing enemy plates",
+      r == ("WoW friendly plates: Off", "WoW friendly plates: On", None), r)
+
 # ---------------------------------------------------------------- 40. 1.30: the Look page's example
 r = lua(L38, """NS.ui.open('look'); local O = NS.options; local first = O.lookBox
 local sq = NS.skin.square; NS.set('look', 'edges', 'square'); local second = O.lookBox

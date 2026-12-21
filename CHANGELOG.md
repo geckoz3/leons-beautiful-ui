@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.8 (2026-12-21)
+- **Options** show WoW’s friendly nameplate setting and explain recent changes to chat, bags, combat meters and buffs.
+
 ## 1.66.7 (2026-12-21)
 - **Nameplates** keep full party health bars when other friendly plates are off and refresh when the group changes.
 

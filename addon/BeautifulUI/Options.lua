@@ -60,29 +60,29 @@ O.NOTES = {
   ["Modules"] = "What Beautiful UI draws. Turning one on or off applies after Reload UI, and the game's own frame comes back when it's off.",
   ["Look"] = "Shared by every part of Beautiful UI.",
   ["Example"] = "Your Edges, Font, Bars, Cards and Depth on a sample, before Reload UI puts them on your frames. The theme's colours come with the reload.",
-  ["Frames"] = "Your player, target, target-of-target, focus and pet frames.",
+  ["Frames"] = "Player, target, focus, pet and target of target. Dimmed effect icons show the last known buffs and debuffs.",
   ["Party"] = "Your group's frames: one block you move as one in move-frames mode.",
   ["Health and range"] = "What each party and raid member's bars show.",
   ["Raid"] = "Your raid's frames, group by group: one block you move as one in move-frames mode.",
   ["Tooltips"] = "The game's tooltips in Beautiful UI's look. Move their spot in move-frames mode.",
-  ["Nameplates"] = "Slim plates over the game's nameplates, in your look.",
-  ["Game windows"] = "Each window turns on or off at once. Nothing in them moves: only the look changes.",
+  ["Nameplates"] = "Shift+V toggles friendly plates in WoW. V also controls whether Beautiful UI shows plates.",
+  ["Game windows"] = "Choose which windows to style. Each switch takes effect immediately.",
   ["Quest tracker"] = "The list of quests you follow, on a card at a spot of its own.",
-  ["Buffs and debuffs"] = "Your buffs and debuffs in two frames of their own. Move and size each in move-frames mode; right-click a buff to cancel it.",
+  ["Buffs and debuffs"] = "With Always or In combat selected, WoW shows its own rows during combat. Your custom rows return afterward.",
   ["Buff reminders"] = "Icons for what's missing from you, out of a fight. Move the row in move-frames mode.",
-  ["Bags"] = "Beautiful UI's own bag window: sections or one grid, search, Sort, gold, Sell junk, the bank and every character's bags. The item buttons are the game's own.",
+  ["Bags"] = "Search, sort or switch to compact view in the header. Right-click food and drinks outside combat.",
   ["Slots"] = "What each slot shows: item level, upgrade arrows, quality edges and faded junk.",
   ["Threat and casts"] = "What a plate shows in a fight.",
-  ["Chat"] = "A slim chat: one card with its tabs, a grip to resize, chat kept after reload, clickable web links and a copy button.",
+  ["Chat"] = "General includes conversations from focused tabs. Click the count at the end of the row to see hidden tabs. Use + to create tabs.",
   ["Talent specs"] = "A profile for each talent spec: changing spec switches to it.",
   ["Bars"] = "Health, power and cast bars.",
-  ["Minimap"] = "The map in the top right corner.",
+  ["Minimap"] = "Hover over map markers for details. Use the mouse wheel to zoom.",
   ["Info bar"] = "Time, gold, durability and your addons' buttons.",
   ["Profiles"] = "A profile is a whole layout: your settings and where your frames sit.",
   ["Move frames"] = "Drag frames where you want them. Your moves are saved in the profile.",
   ["Setup"] = "Three questions, and Beautiful UI picks a layout for you. You can change anything afterwards.",
-  ["Buffs and debuffs"] = "Choose compact icons for party and raid frames. Hover over a frame for all effects.",
-  ["Action bars"] = "Your action bars: the game's own buttons, keybinds and paging, in Beautiful UI's places and look.",
+  ["Combat meters"] = "Choose a fight on the meter. Clear resets all fights. After combat, click a player for spell details and sample comparisons.",
+  ["Action bars"] = "Move bars, menu shortcuts and bags in Move frames. This module replaces WoW's experience and reputation bars.",
   ["Buttons"] = "What each button shows, and when the bars show.",
   ["Each bar"] = "Pick a bar by its number, the same as the game's Action bar 1 to 8: whether it shows, its scale and its shape. A bar's box in move-frames mode has the same settings.",
   ["Share"] = "Copy this profile as text to share it, or paste someone's string to use their layout.",
@@ -390,7 +390,7 @@ function O.cardsPage(pf, K, cards)
     local c = K.card(pf, colW, 100)
     local hasReset = cd[2] and #cd[2] > 0 and not cd.noReset
     -- (1.28.1) the note stops short of Reset, so they never overlap
-    local y, _, noteFS = K.heading(c, L[cd[1]], O.NOTES[cd[1]] and L[O.NOTES[cd[1]]] or nil, colW - 28 - (hasReset and 56 or 0))
+    local y, _, noteFS = K.heading(c, L[cd[1]], cd.note or (O.NOTES[cd[1]] and L[O.NOTES[cd[1]]]), colW - 28 - (hasReset and 56 or 0))
     c.noteFS = noteFS or false
     local main, more = {}, {}
     for _, d in ipairs(cd[2] or {}) do table.insert(d.more and more or main, d) end
@@ -639,7 +639,7 @@ UI.addPage("party", L["Party and raid"], function(pf, K)
     {"Party", defsOf("party", "Party"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"party"}) end},
     {"Raid", defsOf("raid", "Raid"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"raid"}) end},
     {"Health and range", defsOf("party", "Health and range")},
-    {"Buffs and debuffs", defsOf("party", "Buffs and debuffs")},
+    {"Buffs and debuffs", defsOf("party", "Buffs and debuffs"), note = L["Choose compact icons for party and raid frames. Hover over a frame for all effects."]},
   })
 end, function() drawStates() end)
 UI.addPage("actionbars", L["Action bars"], function(pf, K)
@@ -663,12 +663,29 @@ UI.addPage("tooltips", L["Tooltips and chat"], function(pf, K)
   })
 end, function() drawStates() end)
 
+local function updateFriendlyStatus()
+  if not O.friendlyStatus then return end
+  local get = C_CVar and C_CVar.GetCVar or GetCVar
+  local value = NS.V(get, "nameplateShowFriends")
+  local state = value == "1" and L["On"] or value == "0" and L["Off"] or L["Unknown"]
+  O.friendlyStatus:SetText(L["WoW friendly plates"] .. ": " .. state)
+end
+NS.on("CVAR_UPDATE", function(key)
+  if not key or tostring(key):lower() == "nameplateshowfriends" then updateFriendlyStatus() end
+end)
+
 UI.addPage("nameplates", L["Nameplates"], function(pf, K)
   O.cardsPage(pf, K, {
-    {"Nameplates", defsOf("nameplates", "Nameplates"), build = function(c, K2, y, w) return stateLine(c, K2, y, w, {"nameplates"}) end},
+    {"Nameplates", defsOf("nameplates", "Nameplates"), build = function(c, K2, y, w)
+      y = stateLine(c, K2, y, w, {"nameplates"})
+      O.friendlyStatus = K2.text(c, 11, K2.C.mute)
+      O.friendlyStatus:SetPoint("TOPLEFT", 14, y)
+      updateFriendlyStatus()
+      return y - 20
+    end},
     {"Threat and casts", defsOf("nameplates", "Threat and casts")},
   })
-end, function() drawStates() end)
+end, function() drawStates(); updateFriendlyStatus() end)
 
 UI.addPage("skins", L["Windows and quests"], function(pf, K)
   O.cardsPage(pf, K, {
