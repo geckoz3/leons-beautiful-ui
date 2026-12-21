@@ -207,6 +207,7 @@ local T = {
   ["LFG"] = "LFG",
   ["World defense"] = "World defense",
   ["Recruiting"] = "Recruiting",
+  ["Combat log"] = "Combat log",
   ["New chat tabs:"] = "New chat tabs:",
   ["One tab per type"] = "One tab per type",
   ["No free chat window for every tab: close a tab you don't use, then choose One tab per type again."] = "No free chat window for every tab: close a tab you don't use, then choose One tab per type again.",

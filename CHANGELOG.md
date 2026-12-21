@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.60.6 (2026-12-21)
+- **Fixed: chat tabs drew on top of each other** when there were more than fit. Tabs the game slides out of the row no
+  longer leave their tile behind (`CH.inDock`); the game's more button shows as a tile with how many are hidden (+3),
+  in your theme's colour when one of them has new lines.
+- **Fixed: the Combat Log tab was an empty tile**: a tab without text now shows its window's name (`CH.tabName`).
+
 ## 1.60.5 (2026-12-20)
 - **Mail and Merchant** get the same look as the Social windows: no bronze border, portrait or parchment, slate
   buttons with white words (Open All, Send, Reply...), slate tabs and dark text boxes. The game menu's buttons too.
