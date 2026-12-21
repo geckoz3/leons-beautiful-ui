@@ -70,6 +70,8 @@ The self-check also saves every Lua error that mentions the addon's folder while
 
 The [Forever session window](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterSessionWindow.lua) reads Current or Overall by session type. Updates arrive in pairs. The typed view uses the unnumbered update and resets its scroll position only for a new Current session or a reset.
 
+The same Forever session API lists fights through GetAvailableCombatSessions. Use the session ID for both the ranking and the spell breakdown. Current and Overall use the type instead. Preserve the source GUID and optional creature ID. ResetAllCombatSessions clears the entire history. The API supplies no cross-log percentile distribution. The comparison uses player-supplied rates, with half weight for ties.
+
 The [entry implementation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterEntry.lua) uses the source totalAmount and amountPerSecond and scales each bar against the session maxAmount. The [session API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DamageMeterDocumentation.lua) documents the fields. Keep restricted readings in source order and pass them directly to supported widgets.
 
 The [unit API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua) marks detailed threat as potentially restricted. Compare readable rawThreat against the aggro holder on the same target. Indicate partial coverage when some readings are restricted. A live comparison still requires the same enemy and session, at the same time, on the installed client.

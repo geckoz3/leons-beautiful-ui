@@ -96,7 +96,7 @@ local d = m.rows[1].name:GetText()
 m.frame:GetScript('OnMouseWheel')(m.frame,-1)
 local scroll = m.rows[1].name:GetText()
 m.tabs.HealingDone:GetScript('OnClick')()
-m.scopeButton:GetScript('OnClick')()
+m.scopeButton:GetScript('OnClick')(); m.menu.items[2]:GetScript('OnClick')()
 local h, rate = m.rows[1].name:GetText(), m.rows[1].total:GetText()
 m.scope='Current'; m.refresh()
 local secret = NS.issecret
@@ -119,6 +119,41 @@ C_DamageMeter, Enum, UnitDetailedThreatSituation, UnitCanAttack = old, oldEnum, 
 m.scope='Current'; m.select('DamageDone')
 return d,scroll,h,rate,tank,cleared,filtered,opaque,missing""", ns)
 check("Meters rank and scroll sessions, switch to overall healing and clear target threat", r == ("1. D","2. B","1. H","200   12/s","* 600   100%",True,"2. H","100   12/s","Combat sessions unavailable"), r)
+Lseg, nsseg = boot()
+r = lua(Lseg, """local m = NS.meter
+Enum={DamageMeterSessionType={Current=1,Overall=0},DamageMeterType={DamageDone=0,HealingDone=2}}
+local calls = 0
+C_DamageMeter={
+ GetAvailableCombatSessions=function()
+   local sessions={}
+   for i=1,8 do sessions[i]={sessionID=i,name='Boss',durationSeconds=65} end
+   return sessions
+ end,
+ GetCombatSessionFromID=function(id,kind)
+   return {combatSources={{name='Tester',sourceGUID='test',totalAmount=id*100+kind,amountPerSecond=50}}}
+ end,
+ GetCombatSessionSourceFromID=function(id,kind,guid)
+   assert(id==8 and kind==2 and guid=='test')
+   return {totalAmount=200,combatSpells={{spellID=1,totalAmount=50},{spellID=2,totalAmount=150}}}
+ end,
+ ResetAllCombatSessions=function() calls=calls+1; __fire('DAMAGE_METER_RESET') end}
+local function click(b) b:GetScript('OnClick')(b) end
+click(m.scopeButton)
+m.menu:GetScript('OnMouseWheel')(m.menu,-5)
+click(m.menu.items[6])
+m.select('HealingDone')
+local total=m.rows[1].total:GetText()
+m.rows[1]:GetScript('OnMouseUp')(m.rows[1],'LeftButton')
+local share=m.detail.lines[1].total:GetText()
+local rank=m.percentile(50,'20 50 80')
+local invalid=m.percentile(50,'10 2,000')
+click(m.clear);click(m.confirm.no)
+local kept=m.scope==8 and calls==0
+click(m.clear); __combat=true; click(m.confirm.yes); __combat=false
+local guarded=calls==0
+click(m.clear);click(m.confirm.yes)
+return total,share,rank,invalid,kept,guarded,calls,m.scope""",nsseg)
+check("Segments, spell shares, sample midranks, cancel and combat reset guard",r==("802   50/s","150  75.0%",50,None,True,True,1,"Current"),r)
 r = lua(L, """local m = NS.meter
 local old, enums = C_DamageMeter, Enum
 Enum = {DamageMeterSessionType={Current=1, Overall=0}, DamageMeterType={DamageDone=0, HealingDone=2}}
