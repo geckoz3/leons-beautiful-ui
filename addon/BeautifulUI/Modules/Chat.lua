@@ -565,7 +565,7 @@ function CH.more(hidden)
   if not CH.moreTile then
     local badge = CreateFrame("Frame", nil, plus)
     badge:SetAllPoints(plus)
-    badge.text = NS.kit.text(badge, 12, NS.kit.C.text, NS.kit.BOLD)
+    badge.text = NS.kit.text(badge, 11, NS.kit.C.text, NS.kit.BOLD)
     badge.text:SetPoint("CENTER")
     CH.moreTile = badge
     menu.hiddenTabs = {}
@@ -641,19 +641,9 @@ function CH.tabs(over)
       g:SetShown(want)
       if want and g:GetFrameLevel() <= s:GetFrameLevel() then g:SetFrameLevel(s:GetFrameLevel()+1) end
       if want then
-        local title = CH.tabName(i, tab) or ""
-        local scale = g:GetEffectiveScale() or 1
-        local size = math.min(16, math.max(12, math.ceil(13 / scale)))
-        local width = (tab:GetWidth() or 0) * (tab:GetEffectiveScale() or 1) / scale - 10
-        if g.title ~= title or g.width ~= width or g.size ~= size then
-          g.title, g.width, g.size = title, width, size
-          g.text:SetFont(K.BOLD, size, "")
-          g.text:SetText(title)
-          local sw = NS.V(g.text.GetUnboundedStringWidth, g.text) or g.text:GetStringWidth()
-          if width > 0 and type(sw) == "number" and sw > width then
-            g.text:SetFont(K.BOLD, math.max(11, math.floor(size*width/sw)), "")
-          end
-        end
+        -- Keep the same type size across the strip. The dock owns the
+        -- width, and the overflow menu handles tabs outside that width.
+        g.text:SetText(CH.tabName(i, tab) or "")
         local on = sel == cf
         if on then CH.unread[i] = nil end
         local c = on and CH.TAB_INK or (CH.unread[i] and g.unreadText) or CH.TAB_OFF

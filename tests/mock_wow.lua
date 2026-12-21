@@ -2,6 +2,9 @@
 -- own unit frames, party frames, cast bar and minimap (with another addon's minimap button), gear that wears, a launcher library and the addon list.
 -- Loads after mock_frames.lua. Events fire at once (__fire), as the game answers; timers wait for __runTimers().
 local Obj = getmetatable(CreateFrame("Frame"))
+function Obj:CreateLine() return setmetatable({kind = "Line", _p = self}, Obj) end
+function Obj:SetStartPoint(...) self.fromPoint = {...} end
+function Obj:SetEndPoint(...) self.toPoint = {...} end
 function Obj:CreateTexture() local t = setmetatable({kind = "Texture"}, Obj); rawset(t, "_p", self); return t end
 __texfiles = {}
 function Obj:SetTexture(f) if type(f) == "string" then __texfiles[f] = true end; rawset(self, "file", f) end
