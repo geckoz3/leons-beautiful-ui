@@ -493,6 +493,7 @@ local T = {
   ["Close"] = "Close",
   ["Copy button"] = "Copy button",
   ["Copy the link"] = "Copy the link",
+  ["More chat tabs"] = "More chat tabs",
   ["New chat tab"] = "New chat tab",
   ["Guild"] = "Guild",
   ["Trade"] = "Trade",
@@ -894,9 +895,9 @@ T.GUIDE = {
     {"Health bar", "A thin bar under a player's or creature's tooltip, in their colour."},
     {"Target line", "Who the player or creature is targeting (You when it's you)."},
   }},
-  {"Chat", "Extra tabs appear above chat. At the top of the screen, click the + count for any that cannot fit. Click + at the top of chat for Guild, Trade or a custom tab. Join Trade in a city first. Right-click a tab to edit its channels.", {
+  {"Chat", "Click the final + count to see tabs that do not fit in the row. Click + at the top of chat for Guild, Trade or a custom tab. Join Trade in a city first. Right-click a tab to edit its channels.", {
     {"Look", "One card holds a window's tabs (the chosen one underlined in your theme's colour), its lines on a darker well and the typing box. Your look's font, small, medium or large. The game's scroll bar and window art are hidden; with Side buttons on, the friends, channels and chat menu buttons stand in a column inside the card."},
-    {"Tabs", "Drawn by Beautiful UI over the game's own tabs, which still take your clicks: left-click to switch, right-click for the game's menu (new window, rename, settings), drag to undock. Tabs always shown keeps them readable. One tab per chat type: Whispers, Group (party, raid, instance and battleground), Guild and one for each channel you're in (General's zone channel is Zone); General keeps say, yell, the game's lines and whispers. A tab with new lines shows its name in your theme's colour with a dot. The + menu's One tab per type adds tabs for channels joined later."},
+    {"Tabs", "Drawn by Beautiful UI over the game's own tabs, which still take your clicks: left-click to switch, right-click for the game's menu (new window, rename, settings), drag to undock. Tabs always shown keeps them readable. One tab per chat type: Whispers, Group (party, raid, instance and battleground), Guild and one for each channel you're in (General's zone channel is Zone); General includes all those conversations alongside say, yell and game messages. A tab with new lines shows its name in your theme's colour with a dot. The + menu's One tab per type adds tabs for channels joined later."},
     {"Scrolling", "Scroll with the mouse wheel. A slim bar inside the card's right edge shows where you are, and an arrow at the bottom takes you back to the newest line."},
     {"Idle and whispers", "Fade old lines controls individual messages. Under More, dim chat after 15 quiet seconds or choose a sound for incoming whispers. New messages and hovering restore brightness."},
     {"Resize", "Drag the grip at the chat's bottom right corner. The size is kept for your account and comes back at login."},
