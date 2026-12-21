@@ -246,9 +246,30 @@ function AB.fitted(b)
   for _, k in ipairs(AB.EQUIP_ART) do add(AB.part(b, k)) end
   return out
 end
+-- The native atlas has asymmetric transparent padding. Resizing its
+-- rectangle alone still leaves the gold ring up and left of the icon.
+-- Keep the game's state textures so mouse and keyboard feedback stays native.
+local function stateArt(b, key, getter, r, g, blue, alpha)
+  local t = getter and getter(b) or AB.part(b, key)
+  if type(t) ~= "table" then return end
+  if t:SetTexture(NS.skin.media .. "r4e") == false then return end
+  t:SetTexCoord(0, 1, 0, 1)
+  if t.SetTextureSliceMargins then
+    t:SetTextureSliceMargins(6, 6, 6, 6)
+    if t.SetTextureSliceMode then t:SetTextureSliceMode(0) end
+  end
+  t:SetBlendMode("BLEND")
+  t:SetVertexColor(r, g, blue, alpha)
+end
 function AB.fit(b)
+  stateArt(b, "CheckedTexture", b.GetCheckedTexture, 1, .78, .23, 1)
+  stateArt(b, "HighlightTexture", b.GetHighlightTexture, 1, .94, .72, .85)
+  stateArt(b, "PushedTexture", b.GetPushedTexture, 1, .66, .12, 1)
+  stateArt(b, "SpellHighlightTexture", nil, 1, .82, .3, 1)
+  stateArt(b, "NewActionTexture", nil, 1, .82, .3, 1)
   for _, t in ipairs(AB.fitted(b)) do
     t:ClearAllPoints()
+    t:SetSize(b:GetWidth(), b:GetHeight())
     t:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
     t:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
   end
