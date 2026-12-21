@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.63.2 (2026-12-20)
+- **Combat meters and auras** use the game’s own bars for restricted readings and listen for buff and debuff details sent during fights.
+
 ## 1.63.1 (2026-12-20)
 - **Player, target and focus frames** now refresh their buff and debuff rows throughout combat.
 
