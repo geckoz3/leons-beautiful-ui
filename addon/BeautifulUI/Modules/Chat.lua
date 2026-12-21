@@ -527,7 +527,50 @@ function CH.tabName(i, tab)
   local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
   local s = tx and tx.GetText and tx:GetText()
   if (s == nil or s == "") and tab.GetText then s = tab:GetText() end
+  -- (1.60.5) a tab whose text the game didn't fill (Combat Log on Forever): the window's own name
+  if s == nil or s == "" then
+    local info = rawget(_G, "GetChatWindowInfo")
+    local ok, n = false, nil
+    if info then ok, n = pcall(info, i) end
+    if ok and type(n) == "string" and n ~= "" then s = n end
+  end
+  if (s == nil or s == "") and i == 2 then s = L["Combat log"] end
   return s
+end
+-- (1.60.5) the game slides docked tabs that don't fit out of its strip (its scroll area clips them; ours would draw
+-- on top of each other): a ghost shows only while its tab sits inside that area
+function CH.inDock(tab)
+  local sf = rawget(CH.gdm, "scrollFrame")
+  if type(sf) ~= "table" or not tab.GetParent then return true end
+  local child = rawget(sf, "child") or (sf.GetScrollChild and NS.V(sf.GetScrollChild, sf))
+  local par = tab:GetParent()
+  if par ~= child and par ~= sf then return true end
+  local l, r = tonumber(NS.V(tab.GetLeft, tab)), tonumber(NS.V(tab.GetRight, tab))
+  local sl, sr = tonumber(NS.V(sf.GetLeft, sf)), tonumber(NS.V(sf.GetRight, sf))
+  if not (l and r and sl and sr) then return true end
+  return l >= sl - 2 and r <= sr + 2
+end
+-- the game's button for the tabs that don't fit, as one of our tiles: "+3"
+function CH.more(n)
+  local ob = rawget(CH.gdm, "overflowButton") or rawget(_G, "GeneralDockManagerOverflowButton")
+  if type(ob) ~= "table" then return end
+  local K, m = NS.kit, CH.moreTile
+  if not m then
+    m = CreateFrame("Frame", nil, CH.stripFrame)
+    if m.EnableMouse then m:EnableMouse(false) end
+    m:SetPoint("TOPLEFT", ob, "TOPLEFT", -2, 2); m:SetPoint("BOTTOMRIGHT", ob, "BOTTOMRIGHT", 2, -2)
+    K.dress(m, K.C.card, 0.85, K.C.edge, 4)
+    m.text = K.text(m, 11, K.C.text, K.BOLD); m.text:SetPoint("CENTER", 0, 0)
+    CH.moreTile = m
+  end
+  local want = ob.IsShown and ob:IsShown() and true or false
+  m:SetShown(want)
+  if want then
+    m:SetFrameLevel(CH.stripFrame:GetFrameLevel() + 2)
+    m.text:SetText(n > 0 and ("+" .. n) or "+")
+    local c = (CH.moreUnread and K.C.line) or K.C.text
+    m.text:SetTextColor(c[1], c[2], c[3], 1)
+  end
 end
 function CH.tabs(over)
   local s = CH.strip()
@@ -545,11 +588,17 @@ function CH.tabs(over)
     if (s:GetFrameLevel() or 0) < lv then s:SetFrameLevel(lv) end
   end
   local sel, K = CH.selected(), NS.kit
+  local out = 0
+  CH.moreUnread = nil
   for i, cf in pairs(CH.frames) do
     local tab = rawget(_G, "ChatFrame" .. i .. "Tab")
     if type(tab) == "table" then
       local g = CH.ghost(i, tab)
       local want = CH.docked(i) and tab.IsShown and tab:IsShown() and true or false
+      if want and not CH.inDock(tab) then
+        want, out = false, out + 1
+        if CH.unread[i] then CH.moreUnread = true end
+      end
       g:SetShown(want)
       if want and g:GetFrameLevel() <= s:GetFrameLevel() then g:SetFrameLevel(s:GetFrameLevel()+1) end
       if want then
@@ -574,6 +623,7 @@ function CH.tabs(over)
       end
     end
   end
+  CH.more(out)
   -- Tabs always shown off: the strip shows only while the mouse is over the chat
   local popup = CH.plus and CH.plus.menu:IsShown()
   local a = (NS.get("chat", "tabs") or over or popup) and 1 or 0

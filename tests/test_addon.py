@@ -1529,6 +1529,24 @@ check("(1.58.0) one tab per chat type: Whispers, Group, Guild and one per channe
 r = lua(L37, """local CH = NS.chat; CH.update(); local C = NS.kit.C; local t1, t2 = CH.ghosts[1].tile, CH.ghosts[2].tile
 return t1.edge.rgba[1] == C.line[1], t2.edge.rgba[1] == C.edge[1], t1.bg ~= nil, CH.cards[1].points[1][5]""", ns37)
 check("(1.60.4) chat tabs are outlined tiles, the chosen one edged in the theme's colour; the card has more room above them", r == (True, True, True, 38), r)
+r = lua(L37, """local CH = NS.chat
+local sf = CreateFrame('ScrollFrame', nil, GeneralDockManager); GeneralDockManager.scrollFrame = sf; sf.child = CreateFrame('Frame', nil, sf)
+function sf:GetLeft() return 100 end; function sf:GetRight() return 300 end
+GeneralDockManager.overflowButton = CreateFrame('Button', nil, GeneralDockManager); GeneralDockManager.overflowButton:Show()
+for i = 5, 6 do
+  local f = CreateFrame('ScrollingMessageFrame', 'ChatFrame' .. i, UIParent); f.isDocked = 1; f:Show()
+  local tab = CreateFrame('Button', 'ChatFrame' .. i .. 'Tab', sf.child); tab.Text = tab:CreateFontString(); tab.Text:SetText('T' .. i); tab:Show()
+  local x = i == 5 and 120 or 290
+  tab.GetLeft = function() return x end; tab.GetRight = function() return x + 60 end
+  tab.GetParent = function() return sf.child end
+  CH.dress(i)
+end
+ChatFrame2Tab.Text:SetText(''); CH.update()
+local r = {CH.ghosts[5].shown, CH.ghosts[6].shown, CH.moreTile.shown, CH.moreTile.text:GetText(), CH.ghosts[2].text:GetText()}
+GeneralDockManager.scrollFrame, GeneralDockManager.overflowButton = nil, nil; ChatFrame2Tab.Text:SetText('Combat Log')
+return unpack(r)""", ns37)
+check("(1.60.5) a docked tab the game slid out of its strip draws no tile over the others; the game's more button shows +1; a tab without text gets the window's name",
+      r == (True, False, True, "+1", "Combat log"), r)
 check("no errors from the rebuilt chat", ns37.lastError is None and ns43.lastError is None, (ns37.lastError, ns43.lastError))
 
 # ---------------------------------------------------------------- 44. 1.30.3: the Character tab's stats are never faded
