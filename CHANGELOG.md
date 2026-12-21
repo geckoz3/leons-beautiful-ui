@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.61.3 (2026-12-20)
+- **Buffs and debuffs** refresh in combat, with a read-only backup when the game leaves the player’s aura buttons empty.
+
 ## 1.61.2 (2026-12-20)
 - **Overall damage and healing** keep their last complete readings across pulls. Threat ranks by points and compares everyone with the unit holding aggro.
 
