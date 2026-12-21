@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.62.0 (2026-12-20)
+- **Ready checks** show a question mark, green check or red X in the centre of each party and raid frame.
+
 ## 1.61.3 (2026-12-20)
 - **Buffs and debuffs** refresh in combat, with a read-only backup when the game leaves the player’s aura buttons empty.
 

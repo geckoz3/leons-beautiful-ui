@@ -540,6 +540,27 @@ L6, ns6 = boot(saved="{profiles = {Default = {mods = {look = {edges = 'square', 
 r = lua(L6, "for _, k in ipairs(NS.ui.order) do NS.ui.open(k) end; return NS.skin.square, NS.kit.theme[1], NS.lastError", ns6)
 check("square edges and another theme build every page", r == (True, "warlock", None), r)
 
+Lready, nsready = boot(saved="{schema = 2, setupDone = true}")
+r = lua(Lready, """local p,r = NS.party.frames.party1.readyIcon,NS.raid.frames[1].readyIcon
+__units.party1, __units.raid1 = __units.player, __units.player
+local answers = {raid1='ready'}
+GetReadyCheckStatus = function(u) return answers[u] end
+local off = not p:IsShown() and not r:IsShown()
+__fire('READY_CHECK')
+local waiting = p:IsShown() and p.file:find('ReadyCheck-Waiting',1,true) ~= nil
+local ready = r:IsShown() and r.file:find('ReadyCheck-Ready',1,true) ~= nil
+answers.party1 = 'notready'; __fire('READY_CHECK_CONFIRM','party1',false)
+local no = p.file:find('ReadyCheck-NotReady',1,true) ~= nil
+__fire('READY_CHECK_FINISHED')
+local held = p:IsShown()
+answers.party1='ready'; __fire('READY_CHECK'); __runTimers()
+local nextCheck = p:IsShown() and p.file:find('ReadyCheck-Ready',1,true) ~= nil
+__units.raid1=nil; __fire('GROUP_ROSTER_UPDATE')
+local gone = not r:IsShown()
+__fire('READY_CHECK_FINISHED'); __runTimers()
+return off,waiting,ready,no,held,nextCheck,gone,not p:IsShown(),p.points[1][1],r.points[1][1],p:GetWidth()>0,r:GetWidth()>0""", nsready)
+check("Centred party and raid ready icons follow replies, roster changes, finish and consecutive checks", r == (True,)*8+("CENTER","CENTER",True,True), r)
+
 # ---------------------------------------------------------------- 15. 1.2: party buffs and debuffs
 L5, ns5 = boot(saved="{schema = 1}")
 lua(L5, "NS.party.frames.party1:Show(); NS.party.frames.party2:Show()", ns5)  # the game's unit watch shows them in a group

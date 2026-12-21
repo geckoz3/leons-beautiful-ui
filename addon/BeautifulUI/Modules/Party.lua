@@ -31,6 +31,7 @@ function P.member(unit, id)
   f.hmode = function() return NS.get("party", "healthText") end
   f.style = function() return NS.get("party", "style") end
   f.roles = true
+  NS.uf.readyIcon(f)
   f.lead = f.over:CreateTexture(nil, "OVERLAY")
   f.lead:SetSize(12, 12)
   f.lead:SetPoint("CENTER", f, "TOPLEFT", 6, -1)
