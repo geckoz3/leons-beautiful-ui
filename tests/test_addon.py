@@ -98,15 +98,17 @@ local scroll = m.rows[1].name:GetText()
 m.tabs.HealingDone:GetScript('OnClick')()
 m.scopeButton:GetScript('OnClick')()
 local h, rate = m.rows[1].name:GetText(), m.rows[1].total:GetText()
+m.scope='Current'; m.refresh()
 local secret = NS.issecret
-NS.issecret = function(v) return v == 200 or secret(v) end
+NS.issecret = function(v) return v == 100 or secret(v) end
 m.refresh()
 local filtered = m.rows[1].name:GetText()
 NS.issecret = secret
+__fire('DAMAGE_METER_RESET')
 C_DamageMeter = nil; m.refresh()
 local missing = m.empty:GetText()
 UnitCanAttack=function() return true end
-UnitDetailedThreatSituation=function(u) if u=='player' then return true,3,100,100,600 end end
+UnitDetailedThreatSituation=function(u) if u=='player' then return true,3,100,0,600 end end
 m.select('Threat')
 local tank = m.rows[1].total:GetText()
 UnitCanAttack=function() return false end
@@ -116,6 +118,41 @@ C_DamageMeter, Enum, UnitDetailedThreatSituation, UnitCanAttack = old, oldEnum, 
 m.scope='Current'; m.select('DamageDone')
 return d,scroll,h,rate,tank,cleared,filtered,missing""", ns)
 check("Meters rank and scroll sessions, switch to overall healing and clear target threat", r == ("1. D","2. B","1. H","200   12/s","* 600   100%",True,"1. B","Combat sessions unavailable"), r)
+r = lua(L, """local m = NS.meter
+local old, enums = C_DamageMeter, Enum
+Enum = {DamageMeterSessionType={Current=1, Overall=0}, DamageMeterType={DamageDone=0, HealingDone=2}}
+local n = 500
+C_DamageMeter = {GetCombatSessionFromType=function(scope,kind)
+ if n == 0 or scope == 1 then return {combatSources={}} end
+ return {combatSources={{name='Raid',totalAmount=n+kind}}}
+end}
+__fire('PLAYER_REGEN_ENABLED')
+n=0; __fire('PLAYER_REGEN_DISABLED')
+m.scope='Overall'; m.select('DamageDone')
+local damage, saved = m.rows[1].total:GetText(), m.caption:GetText()
+m.select('HealingDone'); local healing = m.rows[1].total:GetText()
+n=10; m.refresh(); local partial = m.rows[1].total:GetText()
+n=800; m.refresh(); local live = m.rows[1].total:GetText()
+m.scope='Current'; m.refresh(); local separate = not m.rows[1]:IsShown()
+n=0; __fire('DAMAGE_METER_RESET'); m.scope='Overall'; m.refresh()
+local cleared = not m.rows[1]:IsShown()
+C_DamageMeter, Enum = old, enums; m.scope='Current'; m.select('DamageDone')
+return damage,saved,healing,partial,live,separate,cleared""",ns)
+check("Both overall sessions survive the next pull, recover and respect reset", r == ("500","Last known","502","502","802",True,True), r)
+r = lua(L, """local m = NS.meter
+local a,b,c,d,e = UnitName, UnitCanAttack, UnitDetailedThreatSituation, GetNumSubgroupMembers, IsInRaid
+UnitName=function(u) return u end; UnitCanAttack=function() return true end
+IsInRaid=function() return false end; GetNumSubgroupMembers=function() return 1 end
+UnitDetailedThreatSituation=function(u)
+ if u=='player' then return true,3,100,0,500 end
+ if u=='party1' then return false,1,83,nil,550 end
+end
+m.select('Threat')
+local top,second = m.rows[1].total:GetText(), m.rows[2].total:GetText()
+UnitName, UnitCanAttack, UnitDetailedThreatSituation, GetNumSubgroupMembers, IsInRaid = a,b,c,d,e
+m.select('DamageDone')
+return top,second""",ns)
+check("Threat sorts by points and uses the aggro holder as 100 percent", r == ("550   110%","* 500   100%"), r)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
