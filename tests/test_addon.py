@@ -1101,6 +1101,28 @@ local cb = NS.plates.byUnit.nameplate1.cast; local a = cb.shown and cb.spell:Get
 NS.set('nameplates', 'cast', false); local b = cb.shown; NS.set('nameplates', 'cast', true)
 __cast = nil; __castUnit = 'player'; return a, b""", ns14)
 check("a plate's cast bar shows what the unit casts; Cast bars off hides it", r == ("Fireball", False), r)
+r = lua(L14, """local f = NS.plates.byUnit.nameplate1
+local old, a, list = __units.target, __auras.target, __auras.nameplate1
+__units.target = __units.nameplate1
+__auras.nameplate1 = nil
+__auras.target = {HARMFUL={{icon=111,sourceUnit="party1"},{icon=222,sourceUnit="player"}}}
+__fire("UNIT_AURA", "target")
+local count, icon = f.auraCount, f.debuffs[1].icon.file
+__castUnit = "target"; __cast = {"Bolt","Bolt",123,999000,1002000}
+__fire("UNIT_SPELLCAST_START","target")
+local spell = f.cast.casting and f.cast.spell:GetText()
+__cast = nil; __fire("UNIT_SPELLCAST_STOP","target")
+local stopped = not f.cast.casting
+local channel = UnitChannelInfo
+UnitChannelInfo = function(u) if u == "target" then return "Drain","Drain",123,999000,1002000 end end
+__fire("UNIT_SPELLCAST_CHANNEL_START","target")
+local drain = f.cast.casting and f.cast.channel and f.cast.spell:GetText()
+UnitChannelInfo = channel
+__fire("UNIT_SPELLCAST_CHANNEL_STOP","target")
+__castUnit = "player"; __units.target, __auras.target, __auras.nameplate1 = old, a, list
+__fire("UNIT_AURA", "nameplate1")
+return count,icon,spell,stopped,drain,not f.cast.casting""", ns14)
+check("target events supply only my debuff and the matching plate cast", r == (1,222,"Bolt",True,"Drain",True), r)
 r = lua(L14, """__units.nameplate1.hp = 250; __fire('UNIT_HEALTH', 'nameplate1'); local f = NS.plates.byUnit.nameplate1; local t = f.htext:GetText(); local v = f.health:GetValue()
 NS.set('nameplates', 'size', 'S'); local small = f.htext.shown; NS.set('nameplates', 'size', 'M'); __units.nameplate1.hp = 700
 return t, v, small, f.body:GetWidth()""", ns14)

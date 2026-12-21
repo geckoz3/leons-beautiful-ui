@@ -67,7 +67,10 @@ function NP.make(plate)
   f.cast.events = nil
   f.cast:ClearAllPoints()
   f.cast:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -2); f.cast:SetPoint("TOPRIGHT", f.body, "BOTTOMRIGHT", 0, -2)
-  f.cast:SetHeight(8)
+  f.cast:SetHeight(16)
+  f.cast.spell:SetPoint("RIGHT", f.cast.time, "LEFT", -3, 0)
+  f.cast.spell:SetJustifyH("LEFT")
+  f.cast.spell:SetWordWrap(false)
   -- your debuffs on it, in a row above the name
   for i = 1, NP.MAX_DEBUFFS do f.debuffs[i] = NS.uf.auraIcon(f, f) end
   -- (1.33) a buff you can purge: its icon right of the plate, and a soft glow round the plate
@@ -241,21 +244,38 @@ function NP.marker(f)
   else f.mark:Hide() end
 end
 -- your own debuffs on it, in the game's order, up to four, in a row above the name
+-- Target and focus may receive combat updates before the plate token.
+function NP.alias(unit)
+  if NS.V(UnitIsUnit, unit, "target") then return "target" end
+  if NS.V(UnitIsUnit, unit, "focus") then return "focus" end
+end
 function NP.auras(f)
   local n = 0
-  if NS.get("nameplates", "debuffs") and NS.V(UnitCanAttack, "player", f.unit) then
+  local function scan(unit, filter)
     for i = 1, 40 do
       if n >= NP.MAX_DEBUFFS then break end
-      local a = NS.uf.readAura(f.unit, i, "HARMFUL|PLAYER")
+      local a = NS.uf.readAura(unit, i, filter)
       if not a then break end
-      n = n + 1
-      local b = f.debuffs[n]
-      NS.uf.showAura(b, a, true, "HARMFUL|PLAYER", 18)
-      -- the timer, for the refresh warning, only when the game shows it
-      local d, e = a.duration, a.expires
-      local plain = type(d) == "number" and type(e) == "number" and not NS.issecret(d) and not NS.issecret(e) and d > 0
-      b.dur, b.exp, b.warn = plain and d or false, plain and e or false, false
-      b:SetAlpha(1)
+      if filter ~= "HARMFUL" or (not NS.issecret(a.source) and a.source == "player") then
+        n = n + 1
+        local b = f.debuffs[n]
+        NS.uf.showAura(b, a, true, filter, 20)
+        -- the timer, for the refresh warning, only when the game shows it
+        local d, e = a.duration, a.expires
+        local plain = type(d) == "number" and type(e) == "number" and not NS.issecret(d) and not NS.issecret(e) and d > 0
+        b.dur, b.exp, b.warn = plain and d or false, plain and e or false, false
+        b:SetAlpha(1)
+      end
+    end
+  end
+  if NS.get("nameplates", "debuffs") then
+    local alt = NP.alias(f.unit)
+    if NS.V(UnitCanAttack, "player", f.unit) or (alt and NS.V(UnitCanAttack, "player", alt)) then
+      if alt then scan(alt, "HARMFUL|PLAYER") end
+      if n == 0 then scan(f.unit, "HARMFUL|PLAYER") end
+      -- When the filtered list is unavailable, require explicit ownership.
+      if n == 0 and alt then scan(alt, "HARMFUL") end
+      if n == 0 then scan(f.unit, "HARMFUL") end
     end
   end
   for i = n + 1, NP.MAX_DEBUFFS do f.debuffs[i]:Hide(); f.debuffs[i].dur = false end
@@ -265,7 +285,7 @@ function NP.auras(f)
     local b = f.debuffs[i]
     b:ClearAllPoints()
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
-    elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -12)
+    elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -21)
     else b:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4) end
     prev = b
   end
@@ -344,7 +364,10 @@ function NP.scale(f)
 end
 function NP.cast(f)
   local cb = f.cast
-  if not (NS.get("nameplates", "cast") and (NS.uf.castStart(cb, false) or NS.uf.castStart(cb, true))) then
+  local function read(unit)
+    return unit and (NS.uf.castStart(cb, false, unit) or NS.uf.castStart(cb, true, unit))
+  end
+  if not (NS.get("nameplates", "cast") and (read(NP.alias(f.unit)) or read(f.unit))) then
     cb.casting = false
     cb:Hide()
   end
@@ -515,12 +538,20 @@ NP.CAST = {UNIT_SPELLCAST_START = 1, UNIT_SPELLCAST_STOP = 1, UNIT_SPELLCAST_FAI
 NP.PAINT = {UNIT_THREAT_SITUATION_UPDATE = 1, UNIT_THREAT_LIST_UPDATE = 1, UNIT_FACTION = 1, UNIT_FLAGS = 1}
 function NP.onUnit(e, unit)
   local f = NP.byUnit[unit]
+  if not f and (unit == "target" or unit == "focus") and (NP.CAST[e] or e == "UNIT_AURA") then
+    for token, plate in pairs(NP.byUnit) do
+      if NS.V(UnitIsUnit, token, unit) then f = plate; break end
+    end
+  end
   if not f then return end
   if e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then NP.health(f)
   elseif e == "UNIT_AURA" then NP.auras(f)
   elseif NP.PAINT[e] or e == "UNIT_TARGET" then NP.paint(f)
   elseif e == "UNIT_NAME_UPDATE" then NP.identity(f)
-  elseif NP.CAST[e] then if NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e) end; NP.scale(f) end
+  elseif NP.CAST[e] then
+    if e:find("START") or e:find("UPDATE") or e:find("DELAYED") then NP.cast(f)
+    elseif NS.get("nameplates", "cast") then NS.uf.castEvent(f.cast, e); NP.scale(f) end
+  end
 end
 function NP.each(fn) for _, f in pairs(NP.byUnit) do fn(f) end end
 
@@ -538,7 +569,18 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NS.on("UNIT_THREAT_SITUATION_UPDATE", function(u) if NP.on and not NP.byUnit[u] then NP.each(NP.paint) end end)
     NS.on("UNIT_TARGET", function(u) NP.onUnit("UNIT_TARGET", u) end)
     for e in pairs(NP.CAST) do NS.on(e, function(u) NP.onUnit(e, u) end) end
-    NS.on("PLAYER_TARGET_CHANGED", function() NP.each(NP.target) end)
+    NS.on("PLAYER_TARGET_CHANGED", function()
+      NP.each(function(f)
+        local was = f.isTarget
+        NP.target(f)
+        if was or f.isTarget then NP.auras(f); NP.cast(f) end
+      end)
+    end)
+    NS.on("PLAYER_FOCUS_CHANGED", function()
+      NP.each(function(f)
+        if NS.V(UnitIsUnit, f.unit, "focus") then NP.auras(f); NP.cast(f) end
+      end)
+    end)
     NS.on("CVAR_UPDATE", function(name) if NP.on and (name == nil or tostring(name):lower() == "nameplateshowenemies") then NP.showAll() end end)
     NS.on("RAID_TARGET_UPDATE", function() NP.each(NP.marker) end)
     NS.on("PLAYER_REGEN_ENABLED", function() NP.each(NP.paint) end)
