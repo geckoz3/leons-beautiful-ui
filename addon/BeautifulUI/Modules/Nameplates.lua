@@ -45,7 +45,10 @@ function NP.make(plate)
   f.over = CreateFrame("Frame", nil, f)
   f.over:SetAllPoints(f.body)
   f.over:SetFrameLevel((f.body:GetFrameLevel() or 1) + 3)
-  f.name = NS.unitText(f, 10, true)
+  f.name = NS.unitText(f, 12, true)
+  f.rank = NS.unitText(f, 14, true)
+  f.rank:SetPoint("BOTTOMRIGHT", f.body, "TOPRIGHT", -1, 2)
+  f.rank:Hide()
   f.guild = NS.unitText(f, 9)
   f.guild:SetTextColor(.8, .88, .94)
   f.guild:Hide()
@@ -91,7 +94,7 @@ function NP.layout(f)
   f.body:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
   f.body:SetSize(s[1], s[2])
   local width = f.unit and NS.V(UnitIsPlayer, f.unit) and math.max(224, s[1]) or s[1] - 2
-  f.name:SetWidth(width)
+  f.name:SetWidth(width - (f.rank:IsShown() and 24 or 0))
   f.guild:SetWidth(width)
   f.guild:ClearAllPoints()
   local align = f.nameOnly and "CENTER" or "LEFT"
@@ -219,6 +222,12 @@ function NP.kind(f)
   local on = NS.get("nameplates", "kinds") and not NS.V(UnitIsPlayer, f.unit)
   local c = on and NS.V(UnitClassification, f.unit)
   f.elite = (on and NP.ELITE[c]) and true or false
+  local rare = c == "rare" or c == "rareelite"
+  local symbol = c == "rareelite" and "*+" or rare and "*" or f.elite and "+" or ""
+  f.rank:SetText(symbol)
+  if rare then f.rank:SetTextColor(.72, .88, 1) else f.rank:SetTextColor(1, .8, .15) end
+  local show = symbol ~= "" and not f.nameOnly
+  if f.rank:IsShown() ~= show then f.rank:SetShown(show); NP.layout(f) end
   local pt, pm = nil, nil
   if on then pt = NS.V(UnitPowerType, f.unit); pm = NS.V(UnitPowerMax, f.unit, 0) end
   f.caster = (pt == 0 and type(pm) == "number" and pm > 0) and true or false
@@ -344,7 +353,16 @@ end
 -- Forever returns the surname separately. Plates are reused even for creatures.
 function NP.identity(f)
   local u = f.unit
-  local name, surname = NS.V(UnitName, u)
+  local name, surname = NS.raw(UnitName, u)
+  -- A restricted name can go straight to the font string. Never compare it.
+  if NS.issecret(name) then
+    f.guild:SetText("")
+    f.guild:Hide()
+    if not pcall(f.name.SetText, f.name, name) then f.name:SetText("") end
+    NP.layout(f)
+    return
+  end
+  if NS.issecret(surname) then surname = nil end
   local guild
   if name and name ~= "" and NS.V(UnitIsPlayer, u) then
     if type(surname) == "string" and surname ~= "" then name = name .. " " .. surname end

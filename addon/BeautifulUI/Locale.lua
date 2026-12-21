@@ -909,7 +909,7 @@ T.GUIDE = {
     {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},
     {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, yellow when it's coming back to you, blue when another tank has it and red when it's on someone else; as damage or a healer, orange when you're close to pulling it and red when it's on you. A plate flashes red the moment you lose it (or, as damage, pull it). By your spec picks for you, from your spec or your tank stance, Righteous Fury or bear form."},
     {"Your target", "Its plate is 25% bigger (Target size) and edged in your theme's colour; the others fade a little (Fade the others, under More)."},
-    {"Picking out the pack", "A plate grows while its unit casts; a buff you can purge glows beside it; casters have violet names and elites a gold edge."},
+    {"Picking out the pack", "A plate grows while its unit casts; a buff you can purge glows beside it; casters have violet names and elites a gold edge. A plus marks an elite, a star marks a rare and both mark a rare elite."},
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
