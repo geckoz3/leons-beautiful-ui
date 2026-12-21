@@ -355,7 +355,7 @@ for _, p in pairs(NS.PRESETS) do add(p.name) end
 for _, b in ipairs(NS.ui.opts.buttons) do add(b[1]); add(b[2]) end
 add(NS.ui.opts.hint)
 for _, e in ipairs(NS.mover.list) do end
-for _, q in ipairs(NS.options.SETUP) do add(q.label); for _, c in ipairs(q.choices) do add(c[2]) end end
+
 for _, d in ipairs(NS.bars.DEF) do add(d.label) end
 return o''', ns)
 used |= set(dyn.values())
@@ -892,14 +892,8 @@ r = lua(L5, "return NS.DB().setupDone, NS.ui.frame == nil or not NS.ui.frame:IsS
 check("an install from 1.0 or 1.1 counts as set up: the questions don't open by themselves", r == (True, True), r)
 L7, ns7 = boot()
 r = lua(L7, "return NS.DB().setupDone, NS.ui.frame ~= nil and NS.ui.frame:IsShown(), NS.ui.current", ns7)
-check("a fresh install opens on the Quick page's setup questions, once", r == (None, True, "quick"), r)
-check("and says why", "Three questions" in chat(L7), chat(L7)[-200:])
-r = lua(L7, """NS.options.answers = {look = 'corner', room = 'roomy', role = 'healer'}; local a = NS.options.applySetup()
-local p = NS.profile().pos.party; local pre = NS.get('quick', 'preset'); local what = NS.undo.top().label
-NS.undo.undo(); return a, pre, p[1], p[4], what, NS.get('quick', 'preset'), NS.profile().pos.party, NS.DB().setupDone""", ns7)
-check("top left and healer: the classic layout with the party block near the middle; one step to undo", r == ("classic", "classic", "CENTER", -90, "Setup", "centred", None, True), r)
-r = lua(L7, "NS.options.answers = {look = 'middle', room = 'tight', role = 'damage'}; return NS.options.applySetup(), NS.get('unitframes', 'playerSize')", ns7)
-check("tight: the compact layout", r == ("compact", "S"), r)
+check("a fresh install opens Quick once without setup questions", r == (True, True, "quick"), r)
+check("welcome points to layout", "Choose a layout" in chat(L7), chat(L7)[-200:])
 
 # ---------------------------------------------------------------- 19. 1.2: sharing a profile
 r = lua(L7, """NS.set('party', 'healthText', 'both'); NS.profile().pos.player = {'CENTER', 'CENTER', -300, -180}
@@ -1743,10 +1737,6 @@ check("(1.27) Cards: Slate keeps the lighter fill and no sheen", r == (False, No
 
 # ---------------------------------------------------------------- 38. 1.28: setup answers apply and stay, profile switch, labels fit
 L38, ns38 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {}, pos = {}}, Raid = {mods = {}, pos = {}}}}")
-r = lua(L38, """local O = NS.options; local a = O.saved(); a.role = 'tank'; a.look = 'corner'
-local layout = O.applySetup(a)
-return layout, NS.get('quick', 'preset'), NS.get('nameplates', 'threat'), NS.profile().setup.role, NS.profile().setup.look""", ns38)
-check("(1.28) a setup answer applies at once and is kept in the profile; Tank sets the nameplates' tank colours", r == ("classic", "classic", "tank", "tank", "corner"), r)
 r = lua(L38, """NS.ui.open('quick'); local b = NS.ui.headBtns[4]; local label = b.t:GetText()
 b.scripts.OnClick(b); local M = NS.kit.plainMenu; local row
 for _, x in ipairs(M.rows) do if x.value == 'Raid' then row = x end end
@@ -1817,6 +1807,14 @@ __cursor = {30, 290}; g.scripts.OnMouseDown(g); g.scripts.OnUpdate(g); g.scripts
 return a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], BeautifulUIDB.chatSize.w, BeautifulUIDB.chatSize.h""", ns37)
 check("(1.44) the grip resizes the chat by pinning its top left and setting its dimensions; kept for the account, with a smallest size",
       r == ("TOPLEFT", 20, 300, "MEDIUM", 500, 220, 500, 220, 260, 100), r)
+r = lua(L37, """local CH = NS.chat; local b = CH.cards[1].moveGrip
+__cursor = {40, 250}; b.scripts.OnDragStart(b)
+__cursor = {140, 300}; b.scripts.OnUpdate(b); b.scripts.OnDragStop(b)
+CH.applySize()
+local p = ChatFrame1.points[1]
+__combat = true; b.scripts.OnDragStart(b); __combat = false
+return p[4], p[5], ChatFrame1:GetWidth(), ChatFrame1:GetHeight(), CH.sizing == nil""", ns37)
+check("chat move saves and restores the dock without resizing, and respects combat", r == (120,350,260,100,True), r)
 r = lua(L37, """local CH = NS.chat; local f = __chatFilters.CHAT_MSG_GUILD
 f(ChatFrame1, 'CHAT_MSG_GUILD', 'hello'); ChatFrame1:AddMessage('[Guild] [Mira]: hello', 0.2, 1, 0.2)
 ChatFrame1:AddMessage('You receive loot: [Linen Cloth]')

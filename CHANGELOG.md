@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.9 (2026-12-21)
+- **Chat** has a dotted grip to move the dock outside combat. Quick now opens directly to Layout and Modules.
+
 ## 1.66.8 (2026-12-21)
 - **Options** show WoW’s friendly nameplate setting and explain recent changes to chat, bags, combat meters and buffs.
 

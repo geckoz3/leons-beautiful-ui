@@ -393,11 +393,12 @@ NS.on("PLAYER_LOGIN", function()
   if NS.mover then NS.mover.placeAll() end
   FD.sync()
   NS.emit("BUI_LOGIN")
-  -- a fresh install opens on the setup questions, once
+  -- a fresh install opens on Quick, once
   if not NS.DB().setupDone then
     NS.later(3, function()
       if NS.DB().setupDone or LK.inCombat() then return end
-      NS.say(L["Welcome! Three questions on the Quick page set up your layout. /bui setup opens them again."])
+      NS.DB().setupDone = true
+      NS.say(L["Welcome! Choose a layout on Quick, then use Move frames to fine-tune it."])
       if NS.ui then NS.ui.open("quick") end
     end)
   end
@@ -408,10 +409,9 @@ NS.HELP = {
   {"", "open or close the settings"},
   {"tracker", "show or hide the quest tracker"},
   {"move", "move frames: drag, nudge with the arrow keys, click a frame for its settings"},
-  {"quick", "open Quick"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
+  {"quick", "choose a layout and scale"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
   {"preset <centred|classic|compact>", "put every frame where a layout has it"},
   {"undo", "take back your last change (settings, a layout, a frame move)"},
-  {"setup", "the three setup questions (on the Quick page)"},
   {"export", "a text string of this profile to share (on the Profiles page)"},
   {"selftest", "run the self-check, then Reload UI to save it"},
   {"reset", "put the settings window back in the middle"},

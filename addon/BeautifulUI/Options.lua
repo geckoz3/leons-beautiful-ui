@@ -1,4 +1,4 @@
--- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (the setup questions, layout, scale, which modules are
+-- Leon's Beautiful UI: the settings window (/bui). Pages: Quick (layout, scale, which modules are
 -- on), Look, Unit frames, Party and raid, Action bars, Minimap and info bar, Tooltips and chat, Nameplates, Windows and quests, Bags, Reminders, Profiles (with talent specs and sharing),
 -- Guide. Undo in the header takes back the last change (NS.undo). Every control comes from the settings list (Settings.lua): each page shows a
 -- few cards, each card at most 8 choices, the rest behind the card's More, and a Reset for the card.
@@ -80,7 +80,7 @@ O.NOTES = {
   ["Info bar"] = "Time, gold, durability and your addons' buttons.",
   ["Profiles"] = "A profile is a whole layout: your settings and where your frames sit.",
   ["Move frames"] = "Drag frames where you want them. Your moves are saved in the profile.",
-  ["Setup"] = "Three questions, and Beautiful UI picks a layout for you. You can change anything afterwards.",
+
   ["Combat meters"] = "Choose a fight on the meter. Clear resets all fights. After combat, click a player for spell details and sample comparisons.",
   ["Action bars"] = "Move bars, menu shortcuts and bags in Move frames. This module replaces WoW's experience and reputation bars.",
   ["Buttons"] = "What each button shows, and when the bars show.",
@@ -454,67 +454,9 @@ end
 O.defsOf = defsOf
 
 -- ---------------------------------------------------------------- Quick
--- the setup questions: three answers pick a layout (and, for a healer, put the party block near the middle). They
--- open by themselves once, on a fresh install, and again with /bui setup. Applying them is one step to undo.
-O.SETUP = {
-  {key = "look", label = "Where do you look in a fight?", choices = {{"middle", "The middle"}, {"corner", "Top left"}}},
-  {key = "room", label = "How much on screen?", choices = {{"roomy", "Roomy"}, {"tight", "Tight"}}},
-  {key = "role", label = "Your role", choices = {{"tank", "Tank"}, {"healer", "Healer"}, {"damage", "Damage"}}},
-}
-O.answers = {look = "middle", room = "roomy", role = "damage"}
--- (1.28) the answers are kept in the profile, and each click applies them at once (there was a button to press)
-function O.saved()
-  local p = NS.profile()
-  if type(p.setup) ~= "table" then p.setup = {} end
-  for k, v in pairs(O.answers) do if p.setup[k] == nil then p.setup[k] = v end end
-  return p.setup
-end
-O.ROLE_THREAT = {tank = "tank", healer = "dps", damage = "dps"}
-function O.setupLayout(a)
-  if a.room == "tight" then return "compact" end
-  return a.look == "corner" and "classic" or "centred"
-end
--- where a healer's party block goes: near the middle, under the target, for each layout
-O.HEALER_PARTY = {centred = {"CENTER", "CENTER", 0, -110}, classic = {"CENTER", "CENTER", 0, -90}, compact = {"CENTER", "CENTER", 0, -100}}
-function O.applySetup(a)
-  a = a or O.answers
-  local layout = O.setupLayout(a)
-  NS.undo.begin(L["Setup"])
-  NS.applyPreset(layout)
-  -- the role picks the nameplates' threat colours too
-  if O.ROLE_THREAT[a.role] and NS.SETTING["nameplates.threat"] then NS.set("nameplates", "threat", O.ROLE_THREAT[a.role]) end
-  if a.role == "healer" then
-    NS.undo.push({kind = "pos", id = "party", old = NS.profile().pos.party})
-    NS.profile().pos.party = NS.LK.copy(O.HEALER_PARTY[layout])
-    if NS.mover then NS.mover.place("party") end
-  end
-  NS.undo.finish()
-  NS.DB().setupDone = true
-  return layout
-end
 UI.addPage("quick", L["Quick"], function(pf, K)
   local C = K.C
   O.cardsPage(pf, K, {
-    {"Setup", nil, build = function(c, K2, y, w)
-      for _, q in ipairs(O.SETUP) do
-        local lab = K2.label(c, L[q.label]); lab:SetPoint("TOPLEFT", 14, y); y = y - 16
-        local opts = {}
-        for _, o in ipairs(q.choices) do table.insert(opts, {o[1], L[o[2]]}) end
-        local seg = K2.seg(c, opts, function() return O.saved()[q.key] end, function(v)
-          local a = O.saved()
-          a[q.key] = v
-          local layout = O.applySetup(a)
-          O.setupNote:SetText(string.format(L["Done: the %s layout. Move frames to fine-tune it, or Undo."], L[NS.PRESETS[layout].name]))
-          O.syncAll()
-        end, 92)
-        seg:SetPoint("TOPLEFT", 14, y)
-        table.insert(O.live, seg)
-        y = y - 32
-      end
-      O.setupNote = K2.text(c, 11, C.mute); O.setupNote:SetPoint("TOPLEFT", 14, y - 2); O.setupNote:SetWidth(w); O.setupNote:SetWordWrap(true)
-      O.setupNote:SetText(L["Each answer sets your layout at once. Undo takes it back."])
-      return y - 2 - 2 * math.ceil(11 * 1.25)
-    end},
     {"Layout", defsOf("quick")},
     {"Modules", nil, build = function(c, K2, y, w)
       O.modRows = {}
