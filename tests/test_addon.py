@@ -573,6 +573,42 @@ __fire('READY_CHECK_FINISHED'); __runTimers()
 return off,waiting,ready,no,held,nextCheck,gone,not p:IsShown(),p.points[1][1],r.points[1][1],p:GetWidth()>0,r:GetWidth()>0""", nsready)
 check("Centred party and raid ready icons follow replies, roster changes, finish and consecutive checks", r == (True,)*8+("CENTER","CENTER",True,True), r)
 
+Lgrid, nsgrid = boot(saved="{schema=2, setupDone=true}")
+r = lua(Lgrid, """local F,api = NS.uf.frames,C_UnitAuras
+local base = {player=100,target=200,focus=300}
+for unit in pairs(base) do __units[unit]=__units.player; F[unit]:Show() end
+api.GetAuraDataByIndex=function() return nil end
+api.GetUnitAuraInstanceIDs=function(u,filter)
+ if not base[u] then return {} end
+ if filter=='HARMFUL' then return {1} end
+ return {2,3}
+end
+api.GetAuraDataByAuraInstanceID=function(u,id)
+ if id==2 or not base[u] then return nil end
+ return {icon=base[u]+id,applications=__secret(2),duration=__secret(30)}
+end
+__combat=true; __fire('PLAYER_REGEN_DISABLED')
+local function correct(u)
+ local f=F[u]
+ return f.auraCount==2 and f.auraIcons[1].icon.file==base[u]+1 and f.auraIcons[2].icon.file==base[u]+3
+end
+local initial=correct('player') and correct('target') and correct('focus')
+api.GetUnitAuraInstanceIDs=nil
+__fire('UNIT_AURA','target',{removedAuraInstanceIDs={1},addedAuras={{auraInstanceID=4,isHelpful=true}}})
+local changed=F.target.auraCount==2 and not F.target.auraIcons[1].harm and F.focus.auraIcons[1].harm
+__fire('PLAYER_TARGET_CHANGED')
+local target=F.target.auraCount==0 and not F.target.auraRow:IsShown() and correct('focus')
+__fire('PLAYER_FOCUS_CHANGED')
+local focus=F.focus.auraCount==0 and correct('player')
+__fire('UNIT_AURA','focus',{addedAuras={{auraInstanceID=5,isHarmful=true}}})
+local fresh=F.focus.auraIcons[1].icon.file==305 and F.focus.auraCount==1
+base.focus=nil
+NS.LK.ticks['bui-unit-auras'].fn()
+local cleared=not F.focus.auraRow:IsShown() and correct('player')
+__combat=false; __fire('PLAYER_REGEN_ENABLED')
+return initial,changed,target,focus,fresh,cleared,F.player.auraCount""",nsgrid)
+check("Combat grids follow player, target and focus independently through missing index reads, swaps and missed events", r==(True,)*6+(0,),r)
+
 # ---------------------------------------------------------------- 15. 1.2: party buffs and debuffs
 L5, ns5 = boot(saved="{schema = 1}")
 lua(L5, "NS.party.frames.party1:Show(); NS.party.frames.party2:Show()", ns5)  # the game's unit watch shows them in a group
