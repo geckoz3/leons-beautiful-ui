@@ -2328,7 +2328,10 @@ local f = NS.uf.frames.player
 NS.uf.auraUpdate(f); local count = f.auraCount
 __auras.player.HARMFUL = {}; A.tick()
 local gone = not d.display:IsShown()
-b:Show(); A.tick(); local restored = not h.display:IsShown() and b:IsShown()
+b:Show(); A.tick(); local partial = h.display:IsShown()
+h.kids[1]:SetAttribute('index',2); h.kids[1]:Show(); h.kids[33]:Show()
+A.tick(); local restored = partial and not h.display:IsShown() and b:IsShown()
+h.kids[1]:Hide(); h.kids[33]:Hide()
 b:Hide(); A.tick(); __combat=false; __fire('PLAYER_REGEN_ENABLED')
 api.GetAuraDataByIndex=get; api.GetBuffDataByIndex=nil; api.GetDebuffDataByIndex=nil
 return buffs,debuffs,first,dot,count,gone,restored,h.display:IsShown(),matches""", ns61)
@@ -2337,6 +2340,31 @@ r = lua(L61, """local f=NS.uf.frames.player; local a=__auras.player.HELPFUL[1]
 a.icon=nil; NS.uf.auraUpdate(f)
 return f.auraCount, f.auraRow.pool[1].icon.file, f.auraRow.pool[2].icon.file""", ns61)
 check("A missing texture does not hide later buffs", r == (2,134400,135932), r)
+r = lua(L61, """local A,api=NS.auras,C_UnitAuras
+local h,d=A.frames.buffs,A.frames.debuffs
+local get=api.GetAuraDataByIndex
+api.GetAuraDataByIndex=function() return nil end
+api.GetUnitAuraInstanceIDs=function(u,filter)
+ if filter=='HELPFUL' then return {31,32} else return {33} end
+end
+api.GetAuraDataByAuraInstanceID=function(u,id)
+ if id==31 then return nil end
+ return {icon=id+100,auraInstanceID=id,applications=__secret(2)}
+end
+__combat=true; A.tick()
+local buff, debuff=h.display.kids[2].icon.file,d.display.kids[1].icon.file
+api.GetUnitAuraInstanceIDs=nil
+__fire('UNIT_AURA','player',{removedAuraInstanceIDs={33},addedAuras={{isHelpful=true,auraInstanceID=34}}})
+A.tick()
+local changed = h.display.count==3 and not d.display:IsShown()
+local original=A.tick
+A.tick=function() error('transient test error') end
+NS.LK.onTick(1); A.tick=original; NS.LK.onTick(1)
+local running=NS.LK.ticks['bui-auras']~=nil
+api.GetAuraDataByIndex=get; api.GetAuraDataByAuraInstanceID=nil
+__combat=false; A.update()
+return buff,debuff,changed,running""", ns61)
+check("Combat player rows use live instance IDs, skip holes, follow removals and survive a failed tick", r == (132,133,True,True),r)
 check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastError)
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)

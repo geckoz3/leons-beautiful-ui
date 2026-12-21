@@ -337,6 +337,8 @@ function A.enter(b)
   if not GameTooltip then return end
   GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
   if b.aSlot then pcall(GameTooltip.SetInventoryItem, GameTooltip, "player", b.aSlot)
+  elseif b.aAid and GameTooltip.SetUnitAuraByAuraInstanceID then
+    pcall(GameTooltip.SetUnitAuraByAuraInstanceID, GameTooltip, "player", b.aAid)
   elseif b.aIndex then pcall(GameTooltip.SetUnitAura, GameTooltip, "player", b.aIndex, b.aFilter) end
   GameTooltip:Show()
 end
@@ -363,7 +365,8 @@ function A.fill(b, aura)
   else
     local a = aura or (b.aIndex and NS.uf.readAura("player", b.aIndex, b.aFilter))
     if not a then return false end
-    pcall(b.icon.SetTexture, b.icon, a.icon)
+    local ok, accepted = pcall(b.icon.SetTexture, b.icon, a.icon)
+    if not ok or (plain(accepted) and accepted == false) then return false end
     b.aAid = a.aid or false
     local c = C.edge
     if b.aKind == "debuffs" then
@@ -376,7 +379,7 @@ function A.fill(b, aura)
     else
       -- hidden stacks: the game's own text for them, where it has the call
       local show = NS.api("UnitAuras", "GetAuraApplicationDisplayCount")
-      local t = show and a.aid and NS.raw(show, "player", a.aid, 2, 99)
+      local t = show and b.aAid and NS.raw(show, "player", b.aAid, 2, 99)
       if not pcall(b.count.SetText, b.count, t) then b.count:SetText("") end
     end
     if plain(a.duration) and plain(a.expires) then
@@ -466,7 +469,7 @@ function A.makePlain(kind, backup)
   for i = 1, A.MAX[kind] + (kind == "buffs" and 2 or 0) do
     local b = CreateFrame("Button", nil, h)
     A.dress(b, kind)
-    if backup then b:EnableMouse(false) end
+    if backup then b:EnableMouse(true) end -- keep clicks off any mismatched secure button below
     b:Hide()
     h.kids[i] = b
   end
@@ -486,6 +489,7 @@ function A.layout(kind)
     for _, b in ipairs(h.kids) do b:SetSize(size, size) end
     if h.secure then
       local display = h.display
+      display:SetFrameLevel(h:GetFrameLevel() + 8)
       display.point, display.xOff, display.per, display.rowH, display.rows = h.point, h.xOff, h.per, h.rowH, h.rows
       display:SetAllPoints(h)
       for _, b in ipairs(display.kids) do b:SetSize(size, size) end
@@ -504,28 +508,103 @@ function A.layout(kind)
   end)
   A.dirty = true
 end
--- plain mode: what's on you, in the game's order (weapon buffs first), into the grid
+-- Keep only player instance IDs between scans. Every icon must still be
+-- confirmed by the game, so an expired effect cannot survive a failed scan.
+local known = {buffs = {}, debuffs = {}}
+local function remember(kind, id)
+  if plain(id) then known[kind][id] = true end
+end
+local function changed(unit, info)
+  if unit ~= "player" then return end
+  A.dirty = true
+  if not plain(info) or type(info) ~= "table" then return end
+  if plain(info.removedAuraInstanceIDs) then
+    for _, id in ipairs(info.removedAuraInstanceIDs) do
+      if plain(id) then known.buffs[id], known.debuffs[id] = nil, nil end
+    end
+  end
+  if plain(info.addedAuras) then
+    for _, a in ipairs(info.addedAuras) do
+      if plain(a) then
+        if plain(a.isHelpful) and a.isHelpful then remember("buffs", a.auraInstanceID)
+        elseif plain(a.isHarmful) and a.isHarmful then remember("debuffs", a.auraInstanceID) end
+      end
+    end
+  end
+end
+
+local function byID(get, id)
+  local a = NS.raw(get, "player", id)
+  if not plain(a) or type(a) ~= "table" then return end
+  local icon = a.icon
+  if not NS.issecret(icon) and icon == nil then return end
+  return {aid = id, icon = icon, count = a.applications, kind = a.dispelName,
+    duration = a.duration, expires = a.expirationTime}
+end
+
 function A.list(kind)
-  local out = {}
+  local out, seen = {}, {}
+  local filter = A.FILTER[kind]
   if kind == "buffs" and NS.get("auras", "weapons") then
     for _, slot in ipairs({16, 17}) do if A.weapon(slot) then table.insert(out, {slot = slot}) end end
   end
-  for i = 1, 40 do
-    local aura = NS.uf.readAura("player", i, A.FILTER[kind])
-    if not aura then break end
-    table.insert(out, {index = i, aura = aura})
+  local get = NS.api("UnitAuras", "GetAuraDataByAuraInstanceID")
+  local combat = NS.LK.inCombat()
+  local ids = combat and get and NS.V(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), "player", filter)
+  local function add(aura, i)
+    if not aura then return end
+    if plain(aura.aid) then
+      if seen[aura.aid] then return end
+      seen[aura.aid] = true
+    end
+    out[#out+1] = {index = i, aura = aura}
   end
+  -- Prefer the game's ordered list during combat. A missing entry in the
+  -- middle must not discard the rest of the row.
+  if type(ids) == "table" and #ids > 0 then
+    for i, id in ipairs(ids) do
+      local aura
+      if plain(id) then aura = byID(get, id) end
+      add(aura or NS.uf.readAura("player", i, filter), i)
+    end
+  else
+    for i = 1, 40 do
+      local aura = NS.uf.readAura("player", i, filter)
+      if not aura then break end
+      add(aura, i)
+    end
+    if combat and get and type(ids) ~= "table" then
+      for id in pairs(known[kind]) do
+        if not seen[id] then add(byID(get, id)) end
+      end
+    end
+  end
+  if combat and get and type(ids) ~= "table" then
+    -- Retry IDs on the next tick if a read failed. Never draw a cached icon.
+    for id in pairs(known[kind]) do seen[id] = true end
+  end
+  known[kind] = seen
   return out
 end
-function A.plainUpdate(kind, display)
+
+local function report(err)
+  A.dirty = true
+  if not NS.issecret(err) and NS.selfCheck then NS.selfCheck.record("player auras", err) end
+end
+local function fillIcon(b, aura)
+  local ok, drawn = pcall(A.fill, b, aura)
+  if not ok then report(drawn); return false end
+  return drawn
+end
+function A.plainUpdate(kind, display, list)
   local h = display or A.frames[kind]
   local n = 0
   local most = (h.per or 12) * (h.rows or 1)
-  for _, it in ipairs(A.list(kind)) do
+  for _, it in ipairs(list or A.list(kind)) do
     local b = h.kids[n + 1]
     if not b or n >= most then break end
     b.aIndex, b.aFilter, b.aSlot = it.index or false, A.FILTER[kind], it.slot or false
-    if A.fill(b, it.aura) then
+    if fillIcon(b, it.aura) then
       local tick, cycle = n % h.per, math.floor(n / h.per)
       b:ClearAllPoints()
       b:SetPoint(h.point, h, h.point, tick * h.xOff, -cycle * h.rowH)
@@ -544,37 +623,41 @@ function A.shownOf(kind)
   for _, b in ipairs(h and h.kids or {}) do if b:IsShown() then table.insert(out, b) end end
   return out
 end
+local function updateRow(kind, h)
+  if not h.secure then A.plainUpdate(kind); return end
+  local list = NS.LK.inCombat() and A.list(kind) or {}
+  if not NS.LK.inCombat() then known[kind] = {} end
+  local n, regular = 0, 0
+  for _, b in ipairs(h.kids) do
+    if b:IsShown() then
+      b.aIndex = NS.V(b.GetAttribute, b, "index") or b.aIndex
+      b.aFilter = NS.V(b.GetAttribute, b, "filter") or A.FILTER[kind]
+      b.aSlot = NS.V(b.GetAttribute, b, "target-slot") or b.aSlot
+      if fillIcon(b) then
+        n = n + 1
+        if not b.aSlot then regular = regular + 1; remember(kind, b.aAid) end
+      end
+    end
+  end
+  local display = h.display
+  local expected = 0
+  for _, it in ipairs(list) do if it.aura then expected = expected + 1 end end
+  -- One working button or weapon enchant does not mean the row is complete.
+  if NS.LK.inCombat() and (regular < expected or n < #list or not h:IsShown()) then
+    if display:GetScale() ~= h:GetScale() then display:SetScale(h:GetScale()) end
+    A.plainUpdate(kind, display, list)
+    display:SetAlpha(h:GetAlpha())
+    display:SetShown(display.count > 0)
+    if display:IsShown() then n = display.count end
+  else display:Hide() end
+  h.count = n
+end
 function A.update()
   if not A.on then return end
   A.dirty = false
   for kind, h in pairs(A.frames) do
-    if h.secure then
-      local n = 0
-      local regular = 0
-      for _, b in ipairs(h.kids) do
-        if b:IsShown() then
-          -- The secure header can update its children without firing our hook.
-          b.aIndex = NS.V(b.GetAttribute, b, "index") or b.aIndex
-          b.aFilter = NS.V(b.GetAttribute, b, "filter") or A.FILTER[kind]
-          b.aSlot = NS.V(b.GetAttribute, b, "target-slot") or b.aSlot
-          if A.fill(b) then
-            n = n + 1
-            if not b.aSlot then regular = regular + 1 end
-          end
-        end
-      end
-      local display = h.display
-      -- Never move or show a protected button in combat. Only draw a separate
-      -- read-only row when the secure header has no working aura buttons.
-      if NS.LK.inCombat() and (regular == 0 or not h:IsShown()) then
-        if display:GetScale() ~= h:GetScale() then display:SetScale(h:GetScale()) end
-        A.plainUpdate(kind, display)
-        display:SetAlpha(h:GetAlpha())
-        display:SetShown(display.count > 0 and (n == 0 or display.count > n or not h:IsShown()))
-        if display:IsShown() then n = display.count end
-      else display:Hide() end
-      h.count = n
-    else A.plainUpdate(kind) end
+    local ok, err = pcall(updateRow, kind, h)
+    if not ok then report(err) end
   end
 end
 function A.tick()
@@ -623,14 +706,19 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
       h:Show()
     end
     for _, name in ipairs(A.GAME) do if NS.hideGame(name) then table.insert(A.hidden, name) end end
-    NS.on("UNIT_AURA", function(u) if u == "player" then A.dirty = true end end)
+    NS.on("UNIT_AURA", changed)
     for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED"}) do
       NS.on(ev, function() A.dirty = true end)
     end
     NS.on("PLAYER_REGEN_DISABLED", function() A.dirty = true end)
     NS.on("PLAYER_REGEN_ENABLED", A.update)
     NS.on("BUI_MOVER", function() A.dirty = true end)
-    NS.LK.tick("bui-auras", 0.5, A.tick)
+    -- The shared ticker removes a callback that throws. Keep these rows
+    -- retryable even after a transient widget or client error.
+    NS.LK.tick("bui-auras", 0.5, function()
+      local ok, err = pcall(A.tick)
+      if not ok then report(err) end
+    end)
     A.update()
   end,
   disable = function() NS.LK.untick("bui-auras") end,
