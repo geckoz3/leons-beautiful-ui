@@ -360,11 +360,22 @@ add("skins", "Game windows", function()
   end
   if cd and cd.parts then table.insert(parts, "character parts: " .. (#cd.parts > 0 and table.concat(cd.parts, ", ") or "none")) end
   -- (1.60.1) the Social windows: what was found and dressed in the friends list and Chat Channels, and any error
-  for _, n in ipairs({"FriendsFrame", "ChannelFrame", "CommunitiesFrame"}) do
-    local sd = S.done[n]
-    if sd and sd.parts then table.insert(parts, n .. " parts: " .. (#sd.parts > 0 and table.concat(sd.parts, ", ") or "none")) end
+  for n, sd in pairs(S.done) do
+    if n ~= "CharacterFrame" and sd.parts then table.insert(parts, n .. " parts: " .. (#sd.parts > 0 and table.concat(sd.parts, ", ") or "none") .. (sd.socialOk == false and " (failed, retried on open)" or "")) end
   end
-  if S.err then table.insert(parts, "social error: " .. S.err) end
+  -- (1.60.5) the friends list as it is now: is it the frame we dressed, and are its border and buttons faded
+  local ff = rawget(_G, "FriendsFrame")
+  if type(ff) == "table" then
+    local fd = S.done.FriendsFrame
+    local ns, pc, cb = rawget(ff, "NineSlice"), rawget(ff, "PortraitContainer"), rawget(ff, "CloseButton")
+    local add = rawget(_G, "FriendsFrameAddFriendButton")
+    local al = function(o) return type(o) == "table" and o.GetAlpha and string.format("%.1f%s", o:GetAlpha() or -1, o.IsShown and (o:IsShown() and "" or " hidden") or "") or "none" end
+    table.insert(parts, string.format("friends now: dressed %s, same frame %s, shown %s, border %s, portrait %s, close dressed %s, add friend %s (%s, Left %s)",
+      tostring(fd ~= nil), tostring(fd and fd.frame == ff), tostring(ff:IsShown()), al(ns), al(pc), tostring(type(cb) == "table" and rawget(cb, "buiCard") ~= nil),
+      type(add) == "table" and (rawget(add, "buiCard") and "dressed" or "plain") or "missing", type(add) == "table" and add.GetObjectType and add:GetObjectType() or "-",
+      type(add) == "table" and type(rawget(add, "Left")) or "-"))
+  end
+  if S.errs then table.insert(parts, "social errors: " .. table.concat(S.errs, " | ")) end
   -- (1.41) the theme's picture behind the windows: how many have one, and how many show it now
   local SK, nb, shown = NS.skin, 0, 0
   for _, f in ipairs(SK.backs or {}) do nb = nb + 1; if f.backArt.art:IsShown() then shown = shown + 1 end end

@@ -527,7 +527,7 @@ function CH.tabName(i, tab)
   local tx = rawget(tab, "Text") or rawget(_G, "ChatFrame" .. i .. "TabText")
   local s = tx and tx.GetText and tx:GetText()
   if (s == nil or s == "") and tab.GetText then s = tab:GetText() end
-  -- (1.60.5) a tab whose text the game didn't fill (Combat Log on Forever): the window's own name
+  -- (1.60.6) a tab whose text the game didn't fill (Combat Log on Forever): the window's own name
   if s == nil or s == "" then
     local info = rawget(_G, "GetChatWindowInfo")
     local ok, n = false, nil
@@ -537,7 +537,7 @@ function CH.tabName(i, tab)
   if (s == nil or s == "") and i == 2 then s = L["Combat log"] end
   return s
 end
--- (1.60.5) the game slides docked tabs that don't fit out of its strip (its scroll area clips them; ours would draw
+-- (1.60.6) the game slides docked tabs that don't fit out of its strip (its scroll area clips them; ours would draw
 -- on top of each other): a ghost shows only while its tab sits inside that area
 function CH.inDock(tab)
   local sf = rawget(CH.gdm, "scrollFrame")
