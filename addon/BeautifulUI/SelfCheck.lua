@@ -498,7 +498,8 @@ add("playerauras", "Your buffs and debuffs", function()
     summary[#summary+1] = unit .. " " .. (scans[unit .. "HELPFUL"] or "-") .. "/" .. (scans[unit .. "HARMFUL"] or "-")
       .. " [" .. (paths[unit .. "HELPFUL"] or "-") .. "/" .. (paths[unit .. "HARMFUL"] or "-") .. "]"
   end
-  return (b and d) and "pass" or "fail", table.concat(summary, ", ") .. " (last combat scans, buffs/debuffs). " .. string.format("mode: %s; buffs showing: %d; debuffs showing: %d; buff 1 index %s filter %s; game's frames hidden: %s; GetAuraDuration: %s; GetAuraApplicationDisplayCount: %s; GetWeaponEnchantInfo: %s",
+  summary[#summary+1] = A.nativeCombat and "native combat rows" or "custom combat rows"
+  return (b and d) and "pass" or "fail", table.concat(summary, ", ") .. " (last combat scans, buffs/debuffs). " .. string.format("mode: %s; buffs showing: %d; debuffs showing: %d; buff 1 index %s filter %s; managed game frames: %s; GetAuraDuration: %s; GetAuraApplicationDisplayCount: %s; GetWeaponEnchantInfo: %s",
     A.secure and "secure header (right-click cancels)" or "plain icons (no right-click)", #A.shownOf("buffs"), #A.shownOf("debuffs"),
     tostring(first and first.aIndex), tostring(first and first.aFilter), #A.hidden > 0 and table.concat(A.hidden, ", ") or "none found",
     NS.api("UnitAuras", "GetAuraDuration") and "yes" or "no", NS.api("UnitAuras", "GetAuraApplicationDisplayCount") and "yes" or "no",

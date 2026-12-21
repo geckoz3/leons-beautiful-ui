@@ -634,6 +634,50 @@ function A.preview(p, e, w, hgt)
   end
 end
 
+-- Let the game draw live player effects during lockdown. Both parents are
+-- prepared outside combat, so even an empty addon scan cannot hide them.
+local function combatRows()
+  if not A.on or not RegisterStateDriver or not UnregisterStateDriver then return end
+  if not A.native then
+    local rows = {}
+    for _, name in ipairs(A.hidden) do
+      if name == "BuffFrame" then rows.buffs = true end
+      if name == "DebuffFrame" then rows.debuffs = true end
+    end
+    if not next(rows) then return end
+    local native = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
+    local custom = CreateFrame("Frame", nil, UIParent, "SecureHandlerStateTemplate")
+    native:SetAllPoints(UIParent)
+    custom:SetAllPoints(UIParent)
+    native:Hide()
+    for _, name in ipairs(A.hidden) do
+      if name ~= "TemporaryEnchantFrame" or rows.buffs then
+        NS.taken[name].holder = native
+        _G[name]:SetParent(native)
+      end
+    end
+    for kind in pairs(rows) do
+      local h = A.frames[kind]
+      h:SetParent(custom)
+      if h.secure then h.display:SetParent(custom) end
+    end
+    A.native, A.custom = native, custom
+  end
+  local mode = NS.get("auras", "show")
+  local use = mode == "always" or mode == "combat"
+  if A.nativeCombat == use then return end
+  if use then
+    RegisterStateDriver(A.native, "visibility", "[combat] show; hide")
+    RegisterStateDriver(A.custom, "visibility", "[combat] hide; show")
+  else
+    UnregisterStateDriver(A.native, "visibility")
+    UnregisterStateDriver(A.custom, "visibility")
+    A.native:Hide()
+    A.custom:Show()
+  end
+  A.nativeCombat = use
+end
+
 NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFrame", "AuraFrame"},
   enable = function()
     A.on = true
@@ -650,6 +694,7 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
       h:Show()
     end
     for _, name in ipairs(A.GAME) do if NS.hideGame(name) then table.insert(A.hidden, name) end end
+    NS.LK.safe("combat aura parents", combatRows)
     NS.on("UNIT_AURA", changed)
     for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED"}) do
       NS.on(ev, function() A.dirty = true end)
@@ -669,6 +714,7 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
 })
 NS.on("BUI_SET", function(mod, key)
   if mod ~= "auras" or not A.on then return end
+  if key == "show" then NS.LK.safe("combat aura parents", combatRows) end
   if key == "size" or key == "perRow" or key == "grow" or key == "timers" or key == "weapons" then
     for kind in pairs(A.frames) do A.layout(kind) end
   end

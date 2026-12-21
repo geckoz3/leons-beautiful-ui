@@ -205,8 +205,8 @@ NS.taken = {}
 function NS.hideGame(name)
   local f = rawget(_G, name)
   if type(f) ~= "table" or not f.SetParent or NS.taken[name] then return false end
-  NS.taken[name] = {parent = f.GetParent and f:GetParent() or UIParent}
-  LK.safe("hide " .. name, function() f:SetParent(NS.hidden) end)
+  NS.taken[name] = {parent = f.GetParent and f:GetParent() or UIParent, holder = NS.hidden}
+  LK.safe("hide " .. name, function() if NS.taken[name] then f:SetParent(NS.taken[name].holder) end end)
   NS.keepHidden(name, f)
   return true
 end
@@ -217,9 +217,9 @@ function NS.keepHidden(name, f)
   if rawget(f, "buiHideHook") or type(f.SetParent) ~= "function" then return end
   rawset(f, "buiHideHook", true)
   hooksecurefunc(f, "SetParent", function(self, p)
-    if NS.taken[name] and p ~= NS.hidden then
+    if NS.taken[name] and p ~= NS.taken[name].holder then
       NS.rehid[name] = (NS.rehid[name] or 0) + 1
-      LK.safe("hide " .. name, function() if NS.taken[name] then self:SetParent(NS.hidden) end end)
+      LK.safe("hide " .. name, function() if NS.taken[name] then self:SetParent(NS.taken[name].holder) end end)
     end
   end)
 end
