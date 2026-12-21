@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.63.3 (2026-12-20)
+- **Combat meters** scale bars to the game’s session maximum and return to the top of Current when a fight starts. Threat flags incomplete readings.
+
 ## 1.63.2 (2026-12-20)
 - **Combat meters and auras** use the game’s own bars for restricted readings and listen for buff and debuff details sent during fights.
 

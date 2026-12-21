@@ -23,6 +23,8 @@ local function session(rows, mode, period)
   if not (get and kind and scope) then return L["Combat sessions unavailable"] end
   local data = NS.V(get, scope, kind)
   local sources = type(data) == "table" and readable(data.combatSources)
+  -- The session maximum also covers sources outside the visible six rows.
+  if type(data) == "table" then rows.maximum = data.maxAmount end
   local native = false
   local hidden = type(data) == "table" and NS.issecret(data.combatSources)
   if type(sources) == "table" then
@@ -63,7 +65,7 @@ local function results(mode, period)
     if previous and (not complete or total < previous.total or #rows < #previous.rows) then
       return previous.rows, message, true
     end
-    if complete then overall[mode] = {rows = rows, total = total} end
+    if complete and not NS.issecret(rows.maximum) then overall[mode] = {rows = rows, total = total} end
   end
   return rows, message
 end
@@ -75,15 +77,15 @@ end
 local function threat(rows)
   if not UnitDetailedThreatSituation then return L["Threat unavailable"] end
   if not NS.V(UnitCanAttack, "player", "target") then return L["Select a hostile target"] end
-  local holder
+  local holder, restricted
   local function add(unit)
     -- A restricted pull percentage must not discard otherwise readable points.
     local ok, tank, _, _, raw, points = pcall(UnitDetailedThreatSituation, unit, "target")
-    if not ok then return end
+    if not ok or NS.issecret(points) then restricted = true; return end
     local value = amount(points)
     if not value or value == 0 then return end
     local name = NS.V(UnitName, unit)
-    if not name then return end
+    if not name then restricted = true; return end
     local _, class = NS.V(UnitClass, unit)
     tank = readable(tank)
     if tank then holder = value end
@@ -104,6 +106,7 @@ local function threat(rows)
     row.text = (row.tank and "* " or "") .. short(row.value) ..
       (pct and string.format("   %.0f%%", pct) or "")
   end
+  if restricted then return L["Threat restricted by the game"], true end
   return L["No threat on this target"]
 end
 
@@ -119,8 +122,9 @@ end
 function M.refresh()
   local rows = {}
   local mode = M.mode
-  local empty, saved, native
-  if mode == "Threat" then empty = threat(rows) else rows, empty, saved, native = results(mode, M.scope) end
+  local empty, saved, native, partial
+  if mode == "Threat" then empty, partial = threat(rows)
+  else rows, empty, saved, native = results(mode, M.scope) end
   if not native then
     table.sort(rows, function(a,b)
       if a.value == b.value then return a.name < b.name end
@@ -129,7 +133,9 @@ function M.refresh()
   end
   M.offset = math.max(0, math.min(M.offset, #rows - M.visible))
   local max = 1
-  if native then max = rows[1].value
+  if NS.issecret(rows.maximum) or (type(rows.maximum) == "number" and rows.maximum > 0) then
+    max = rows.maximum
+  elseif native then max = rows[1].value
   elseif rows[1] then max = math.max(1, rows[1].value) end
   local colours = rawget(_G, "RAID_CLASS_COLORS") or {}
   for i, line in ipairs(M.rows) do
@@ -159,7 +165,7 @@ function M.refresh()
   M.empty:SetText(#rows == 0 and empty or "")
   M.scopeButton:SetShown(mode ~= "Threat")
   M.scopeButton.t:SetText(M.scope == "Current" and L["Current"] or L["Overall"])
-  M.caption:SetText(saved and L["Last known"] or mode == "Threat" and (NS.V(UnitName, "target") or L["Threat"]) or
+  M.caption:SetText(partial and #rows > 0 and L["Partial threat"] or saved and L["Last known"] or mode == "Threat" and (NS.V(UnitName, "target") or L["Threat"]) or
     (mode == "DamageDone" and L["Damage and DPS"] or L["Healing and HPS"]))
   local range = #rows > M.visible and string.format("%d-%d/%d", M.offset+1, M.offset+M.visible, #rows) or ""
   M.range:SetText(range)
@@ -262,11 +268,23 @@ local function build()
   NS.mover.add(f, "meter", L["Combat meters"], "meter")
   NS.fader.add(f, function() return NS.get("meter", "show") end, nil, "meter")
   M.select("DamageDone")
+  f:Show()
 end
 
 NS.module("meter", {name = "Combat meters", order = 15, other = {"DamageMeters"},
   enable = function()
     build()
+    -- Forever sends an Overall and a numbered notification for each update.
+    -- The two views use session types, so consume only the unnumbered one.
+    NS.on("DAMAGE_METER_COMBAT_SESSION_UPDATED", function(kind, id)
+      if M.mode == "Threat" or NS.issecret(kind) or NS.issecret(id) then return end
+      if id ~= nil and id ~= 0 then return end
+      local types = Enum and Enum.DamageMeterType
+      if types and kind == types[M.mode] and M.frame:IsShown() then M.refresh() end
+    end)
+    NS.on("DAMAGE_METER_CURRENT_SESSION_UPDATED", function()
+      if M.scope == "Current" and M.mode ~= "Threat" then M.select(M.mode) end
+    end)
     NS.on("DAMAGE_METER_RESET", function()
       overall = {}
       if M.mode ~= "Threat" then
@@ -285,8 +303,14 @@ NS.module("meter", {name = "Combat meters", order = 15, other = {"DamageMeters"}
       if not NS.LK.inCombat() then snapshot() end
     end)
     NS.on("PLAYER_TARGET_CHANGED", function() if M.mode == "Threat" then M.select("Threat") end end)
+    local elapsed = 0
     NS.LK.tick("bui-meter", .5, function()
-      if M.frame:IsShown() and M.frame:GetAlpha() > 0 then M.refresh() end
+      if not M.frame:IsShown() or M.frame:GetAlpha() == 0 then return end
+      elapsed = elapsed + .5
+      if M.mode == "Threat" or elapsed >= 2 then
+        elapsed = 0
+        M.refresh()
+      end
     end)
   end,
   disable = function() NS.LK.untick("bui-overall"); NS.LK.untick("bui-meter"); M.frame:Hide() end})

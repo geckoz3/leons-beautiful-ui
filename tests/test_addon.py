@@ -198,6 +198,36 @@ end
 A.update(); NS.uf.auraUpdate(F)
 return live,bar,result,saved,active,gone,F.auraCount,#A.shownOf('buffs'),NS.uf.combatScans.playerHELPFUL""",nsboss)
 check("Boss combat passes restricted data to native bars and refreshes auras from events and lists",r==(True,True,"12.3K   12.3K/s",True,True,True,1,1,1),r)
+Laudit,nsaudit=boot(saved="{schema=2, setupDone=true}")
+r=lua(Laudit,"""local m=NS.meter
+Enum={DamageMeterSessionType={Current=1,Overall=0},DamageMeterType={DamageDone=0,HealingDone=2}}
+local peak, calls = __secret(900), 0
+C_DamageMeter={GetCombatSessionFromType=function(scope,kind)
+ calls=calls+1
+ local rows={}
+ for i=1,10 do rows[i]={name='Source'..i,totalAmount=__secret(i),amountPerSecond=__secret(4)} end
+ return {maxAmount=peak,combatSources=rows}
+end}
+m.offset=3; __fire('DAMAGE_METER_COMBAT_SESSION_UPDATED',2,0)
+__fire('DAMAGE_METER_COMBAT_SESSION_UPDATED',0,42)
+__fire('DAMAGE_METER_COMBAT_SESSION_UPDATED',0,0)
+local scale=rawequal(m.rows[1]._max,peak) and m.offset==3 and calls==1
+__fire('DAMAGE_METER_CURRENT_SESSION_UPDATED')
+local reset=m.offset==0 and calls==2
+m.scope='Overall';m.offset=2;__fire('DAMAGE_METER_CURRENT_SESSION_UPDATED')
+local keep=m.offset==2 and calls==2
+UnitCanAttack=function() return true end
+UnitDetailedThreatSituation=function() return false,0,0,0,__secret(200) end
+m.select('Threat')
+local restricted=m.empty:GetText()
+GetNumSubgroupMembers=function() return 1 end; IsInRaid=function() return false end
+UnitDetailedThreatSituation=function(u)
+ if u=='player' then return true,3,100,100,800 end
+ return false,0,0,0,__secret(200)
+end
+m.refresh()
+return scale,reset,keep,restricted,m.caption:GetText(),m.rows[1].total:GetText()""",nsaudit)
+check("Forever session maximum, paired update events, scope scrolling and restricted threat",r==(True,True,True,"Threat restricted by the game","Partial threat","* 800   100%"),r)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
