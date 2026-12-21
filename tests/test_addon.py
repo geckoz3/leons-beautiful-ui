@@ -2587,6 +2587,10 @@ local skipped=not np.byUnit.nameplate1 and NamePlate1.UnitFrame:GetAlpha()==1
 UnitGUID=orig; np.added("nameplate1")
 return skipped and np.byUnit.nameplate1~=nil""",ns14)
 check("Mining objects keep native markers and their plate can return to a creature",r,r)
+Lsingle, nssingle = boot(saved="{schema=2, setupDone=true}",before=AURAS+"\nDebuffFrame=nil")
+r = lua(Lsingle, """local A=NS.auras
+return A.nativeCombat and BuffFrame:GetParent()==A.native and A.frames.buffs:GetParent()==A.custom and A.frames.debuffs:GetParent()==UIParent""",nssingle)
+check("A missing native debuff frame leaves custom debuffs available alongside native combat buffs",r,r)
 Lblank, nsblank = boot(saved="{schema=2, setupDone=true}",before=AURAS)
 r = lua(Lblank, """local A,F=NS.auras,NS.uf.frames
 __mainEnchant=false
@@ -2597,6 +2601,8 @@ A.update()
 C_UnitAuras.GetAuraDataByIndex=function() end
 C_UnitAuras.GetUnitAuraInstanceIDs=function() return {} end
 __combat=true; __fire("PLAYER_REGEN_DISABLED"); A.tick()
+for _,u in ipairs({"player","target","focus"}) do __fire("UNIT_AURA",u,{isFullUpdate=true}) end
+A.tick()
 local held=F.player.auraCount==3 and F.target.auraCount==3 and F.focus.auraCount==3 and #A.shownOf("buffs")==2 and #A.shownOf("debuffs")==1
 __fire("PLAYER_TARGET_CHANGED")
 __fire("UNIT_AURA","player",{addedAuras={{auraInstanceID=34,icon=777,isHelpful=true}}})
@@ -2645,6 +2651,17 @@ __fire("UNIT_AURA","player",{removedAuraInstanceIDs={31,32,33}}); A.tick()
 local gone=F.player.auraCount==0 and #A.shownOf("buffs")==0 and #A.shownOf("debuffs")==0
 return cached,refreshed,swapped,slots,gone""",nsslots)
 check("Both combat rows handle missing details, target swaps, packed debuffs, paged slots and removals",r==(True,)*5,r)
+r = lua(L61, """local A=NS.auras
+local game,custom=A.native,A.custom
+local attached=BuffFrame:GetParent()==game and DebuffFrame:GetParent()==game and
+ A.frames.buffs:GetParent()==custom and A.frames.debuffs.display:GetParent()==custom
+BuffFrame:SetParent(UIParent)
+local kept=BuffFrame:GetParent()==game
+NS.set('auras','show','ooc')
+local off=not __drivers[game] and not __drivers[custom] and not game:IsShown() and custom:IsShown()
+NS.set('auras','show','combat')
+return attached,kept,off,__drivers[game],__drivers[custom]""",ns61)
+check("Native combat rows and custom rows have opposite visibility and respect Show",r==(True,True,True,"[combat] show; hide","[combat] hide; show"),r)
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)
 check("(1.60) buffs and debuffs off: nothing is built and the game's icons stay", r == ("off", True, True), r)

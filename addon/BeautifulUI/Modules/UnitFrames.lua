@@ -787,7 +787,13 @@ end
 function UF.noteAuras(known, info)
   if not plain(info) or type(info) ~= "table" then return end
   if plain(info.isFullUpdate) and info.isFullUpdate then
-    known.buffs, known.debuffs = {}, {}
+    -- A full update at lockdown can arrive before any readable scan.
+    -- Keep only pictures for this unit. Live results replace them below.
+    for _, row in ipairs({known.buffs, known.debuffs}) do
+      for id, old in pairs(row) do
+        if not NS.LK.inCombat() or type(old) ~= "table" or not old.picture then row[id] = nil end
+      end
+    end
   end
   if plain(info.removedAuraInstanceIDs) then
     for _, id in ipairs(info.removedAuraInstanceIDs) do
@@ -1013,7 +1019,7 @@ function UF.grid(f, row, inspect)
   local icons, n, lines = row.pool, 0, 0
   local width = inspect and 260 or f.dims()
   local cols = math.max(1, math.floor(width / 24))
-  if NS.V(UnitExists, f.unit) then
+  if f.unit == "player" or NS.V(UnitExists, f.unit) then
     for _, filter in ipairs({"HARMFUL", "HELPFUL"}) do
       local list = {}
       local key = filter == "HARMFUL" and "debuffs" or "buffs"

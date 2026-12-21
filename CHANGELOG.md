@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.1 (2026-12-21)
+- **Buffs and debuffs** use the game's own rows during combat with Always or In combat selected. Unit frames retain dimmed pictures through a blank full refresh.
+
 ## 1.66.0 (2026-12-21)
 - **Chat** keeps a single row of tabs. Click the final count to open the remaining conversations. General includes the channels shown in dedicated tabs.
 

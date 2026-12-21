@@ -933,7 +933,7 @@ T.GUIDE = {
     {"In a fight", "Fade (the default) makes it faint until the fight ends; Hide hides it; Show leaves it."},
     {"The game's tracker", "Turn Group by zone off for the game's own tracker on the card, with its quests, clicks and collapse button as before."},
   }},
-  {"Buffs and debuffs", "Your buffs and debuffs in place of the game's icons by the minimap (Buffs and reminders page, /bui auras).", {
+  {"Buffs and debuffs", "With Always or In combat selected, the game shows live buffs and debuffs in its own layout during combat. Your custom rows return after combat. Dim icons on unit frames show the last known effects.", {
     {"Two frames", "Buffs (your weapon oils and poisons first) and Debuffs, each in its own frame. Debuffs are edged in their kind's colour: blue magic, purple curse, brown disease, green poison."},
     {"Cancel a buff", "Right-click it, in a fight too. Hover an icon for the game's tooltip."},
     {"Time left", "Under each icon, as the game writes it (2 h, 60 m, 45 s); under a minute it turns bright. Time left turns it off."},
