@@ -6,6 +6,23 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["Cancel"] = "Cancel",
+  ["Choose a combat segment."] = "Choose a combat segment.",
+  ["Clear"] = "Clear",
+  ["Clear all"] = "Clear all",
+  ["Clear all game meter sessions, including Overall and saved fights? This cannot be undone."] = "Clear all game meter sessions, including Overall and saved fights? This cannot be undone.",
+  ["Clear meters after combat."] = "Clear meters after combat.",
+  ["DPS"] = "DPS",
+  ["Enter at least two rates."] = "Enter at least two rates.",
+  ["HPS"] = "HPS",
+  ["No spell data"] = "No spell data",
+  ["Open spell details after combat."] = "Open spell details after combat.",
+  ["Other logs (%s), separated by spaces"] = "Other logs (%s), separated by spaces",
+  ["Rate unavailable"] = "Rate unavailable",
+  ["Sample percentile %.1f  (%d logs)"] = "Sample percentile %.1f  (%d logs)",
+  ["Segments (scroll for more)"] = "Segments (scroll for more)",
+  ["The game could not clear the meters."] = "The game could not clear the meters.",
+  ["Unknown"] = "Unknown",
   ["Threat restricted by the game"] = "Threat restricted by the game",
   ["Partial threat"] = "Partial threat",
   ["Lock meters"] = "Lock meters",
@@ -923,7 +940,8 @@ T.GUIDE = {
     {"Show", "Always, in combat, out of combat or on mouse over (under More)."},
   }},
   {"Combat meters", "Click the padlock to unlock, drag the heading below the tabs outside combat, then click again to lock. Use /bui meters for settings.", {
-    {"Damage and healing", "Click Current or Overall to switch combat sessions. Each row shows the total and rate per second reported by the game. Scroll for more players. Last known means the game has temporarily stopped providing complete totals."},
+    {"Damage and healing", "Click the segment button for Current, Overall or a numbered fight. Clear resets all game meter sessions after confirmation. Each row shows the total and rate per second reported by the game. Scroll for more players. Last known means the game has temporarily stopped providing complete totals."},
+    {"Spell details", "After combat, click a player for a snapshot of spell totals and their shares. Scroll for more spells. Paste space-separated DPS or HPS values from comparable logs for the same boss, difficulty and spec. The sample percentile counts lower rates plus half of ties. It only describes the values you pasted."},
     {"Threat", "Players and pets are ranked by threat points. The unit holding aggro is marked with an asterisk and counts as 100%. Another player can exceed 100% before pulling aggro. Partial threat means the game withheld some readings."},
   }},
   {"Buff reminders", "Icons in the middle of the screen for what's missing from you (Buffs and reminders page, /bui reminders).", {

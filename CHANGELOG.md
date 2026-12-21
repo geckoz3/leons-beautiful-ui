@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.64.0 (2026-12-21)
+- **Combat meters** let you select saved fights, confirm a full reset and click a player after combat for spell totals. Paste rates from comparable logs to see a sample percentile.
+
 ## 1.63.4 (2026-12-21)
 - **Chat** shows hidden tabs in the + menu and fits labels to the available width. Friends now covers the new Social window. Minimap zoom controls sit above the calendar. Bags and bank use clearer header icons.
 

@@ -18,8 +18,9 @@ end
 local function session(rows, mode, period)
   local E = rawget(_G, "Enum") or {}
   local kind = E.DamageMeterType and E.DamageMeterType[mode]
-  local scope = E.DamageMeterSessionType and E.DamageMeterSessionType[period]
-  local get = NS.api("DamageMeter", "GetCombatSessionFromType")
+  local byID = type(period) == "number"
+  local scope = byID and period or (E.DamageMeterSessionType and E.DamageMeterSessionType[period])
+  local get = NS.api("DamageMeter", byID and "GetCombatSessionFromID" or "GetCombatSessionFromType")
   if not (get and kind and scope) then return L["Combat sessions unavailable"] end
   local data = NS.V(get, scope, kind)
   local sources = type(data) == "table" and readable(data.combatSources)
@@ -40,6 +41,7 @@ local function session(rows, mode, period)
             value = src.totalAmount, rate = src.amountPerSecond}
         elseif total and type(name) == "string" then
           rows[#rows+1] = {name = name, class = readable(src.classFilename), value = total,
+            guid = readable(src.sourceGUID), creature = amount(src.sourceCreatureID), rate = rate,
             text = short(total) .. (rate and ("   " .. short(rate) .. "/s") or "")}
         else hidden = true end
       else hidden = true end
@@ -119,6 +121,211 @@ local function nativeTotal(label, total, rate)
   else label:SetText(total) end
 end
 
+-- Compare one DPS or HPS value with a user-supplied sample of other logs.
+-- Midranks give ties half credit. Reject mixed text and incomplete values.
+function M.percentile(rate, text)
+  if not amount(rate) then return end
+  local count, below = 0, 0
+  for word in text:gmatch("%S+") do
+    if not word:match("^%d+%.?%d*$") then return end
+    local value = tonumber(word)
+    if not value or value == math.huge then return end
+    count = count + 1
+    below = below + (rate > value and 1 or rate == value and .5 or 0)
+  end
+  if count >= 2 then return 100 * below / count, count end
+end
+
+local function popup(parent, height)
+  local p = CreateFrame("Frame", nil, parent)
+  p:SetSize(284, height)
+  p:SetFrameStrata("DIALOG")
+  p:SetPoint("TOP", parent, "TOP")
+  p:SetClampedToScreen(true)
+  p:EnableMouse(true)
+  NS.kit.dress(p, NS.kit.C.deep, 1, NS.kit.C.line, 8)
+  p:Hide()
+  return p
+end
+
+local function dismiss()
+  M.menu:Hide()
+  M.confirm:Hide()
+  M.detail:Hide()
+end
+
+local function choose(scope, label)
+  dismiss()
+  M.scope, M.segment, M.offset = scope, label, 0
+  M.refresh()
+end
+
+local function showSegments()
+  local menu = M.menu
+  if menu:IsShown() then menu:Hide(); return end
+  dismiss()
+  local list = NS.V(NS.api("DamageMeter", "GetAvailableCombatSessions"))
+  local choices = {{"Current", L["Current"]}, {"Overall", L["Overall"]}}
+  if type(list) == "table" then
+    for _, entry in ipairs(list) do
+      if not NS.issecret(entry) and type(entry) == "table" and amount(entry.sessionID) then
+        local id, name = entry.sessionID, readable(entry.name)
+        local seconds = amount(entry.durationSeconds)
+        local time = seconds and string.format("  %d:%02d", math.floor(seconds/60), math.floor(seconds%60)) or ""
+        choices[#choices+1] = {id, "#" .. id .. "  " .. (name or "") .. time}
+      end
+    end
+  end
+  local offset = 0
+  local function paint(delta)
+    offset = math.max(0, math.min(#choices-6, offset-delta))
+    for i, b in ipairs(menu.items) do
+      local item = choices[i+offset]
+      b:SetShown(item ~= nil)
+      if item then
+        b.t:SetText(item[2])
+        b.tip = item[2]
+        b:SetOn(M.scope == item[1])
+        b:SetScript("OnClick", function() choose(item[1], item[2]) end)
+      end
+    end
+  end
+  menu:SetHeight(34+24*math.min(6,#choices))
+  menu:SetScript("OnMouseWheel", function(_, delta) paint(delta) end)
+  paint(0)
+  menu:Show()
+end
+
+local function spellRows(src)
+  local byID = type(M.scope) == "number"
+  local get = NS.api("DamageMeter", byID and "GetCombatSessionSourceFromID" or "GetCombatSessionSourceFromType")
+  local scope = byID and M.scope or Enum.DamageMeterSessionType[M.scope]
+  local data = NS.V(get, scope, Enum.DamageMeterType[M.mode], src.guid, src.creature)
+  if type(data) ~= "table" or type(readable(data.combatSpells)) ~= "table" then return end
+  local rows = {}
+  for _, spell in ipairs(data.combatSpells) do
+    if NS.issecret(spell) or type(spell) ~= "table" or not amount(spell.totalAmount) then return end
+    local id = amount(spell.spellID)
+    local name = id and (NS.V(NS.api("Spell","GetSpellName"), id) or NS.V(GetSpellInfo, id))
+    local total = amount(data.totalAmount)
+    local share = total and total > 0 and string.format("  %.1f%%", 100*spell.totalAmount/total) or ""
+    rows[#rows+1] = {name = name or (id and "#"..id or L["Unknown"]), value = spell.totalAmount,
+      text = short(spell.totalAmount) .. share}
+  end
+  table.sort(rows, function(a,b) return a.value > b.value end)
+  return rows
+end
+
+local function inspect(src)
+  if not src or M.mode == "Threat" then return end
+  dismiss()
+  local p = M.detail
+  if NS.LK.inCombat() then NS.say(L["Open spell details after combat."]); return end
+  local ok, rows = pcall(spellRows, src)
+  if not ok or not rows then rows = {} end
+  local metric = M.mode == "DamageDone" and L["DPS"] or L["HPS"]
+  p.title:SetText(src.name .. "  " .. (src.rate and short(src.rate) .. " " .. metric or ""))
+  p.context:SetText(M.segment or M.scopeButton.t:GetText())
+  local offset = 0
+  local function paint(delta)
+    offset = math.max(0, math.min(#rows-6, offset-delta))
+    for i, line in ipairs(p.lines) do
+      local row = rows[offset+i]
+      line:SetText(row and row.name or (#rows == 0 and i == 1 and L["No spell data"] or ""))
+      line.total:SetText(row and row.text or "")
+    end
+  end
+  paint(0)
+  p:SetScript("OnMouseWheel", function(_, delta) paint(delta) end)
+  p.hint:SetText(string.format(L["Other logs (%s), separated by spaces"],metric))
+  p.input:SetText("")
+  p.input.box:SetScript("OnTextChanged", function(self)
+    local rank, count = M.percentile(src.rate, self:GetText() or "")
+    p.result:SetText(rank and string.format(L["Sample percentile %.1f  (%d logs)"], rank, count) or L["Enter at least two rates."])
+  end)
+  p.result:SetText(src.rate and L["Enter at least two rates."] or L["Rate unavailable"])
+  p.input:SetShown(src.rate ~= nil)
+  p.hint:SetShown(src.rate ~= nil)
+  p:Show()
+end
+
+local function buildTools(f, K)
+  local menu = popup(f, 180)
+  M.menu = menu
+  menu:EnableMouseWheel(true)
+  menu.items = {}
+  local title = K.text(menu, 12, K.C.text)
+  title:SetPoint("TOPLEFT", 10, -9)
+  title:SetText(L["Segments (scroll for more)"])
+  for i=1,6 do
+    local b = K.button(menu, "", 268, 22)
+    b:SetPoint("TOPLEFT",8,-28-(i-1)*24)
+    b.t:SetWidth(258)
+    b.t:SetJustifyH("CENTER")
+    menu.items[i] = b
+  end
+  local p = popup(f, 248)
+  M.detail = p
+  p:EnableMouseWheel(true)
+  for _, pane in ipairs({menu,p}) do
+    local close = K.button(pane, "x", 20, 20)
+    close:SetPoint("TOPRIGHT", -5, -4)
+    close:SetScript("OnClick", dismiss)
+  end
+  local function label(y, width, colour)
+    local t = K.text(p, 11, colour or K.C.text)
+    t:SetPoint("TOPLEFT", 10, -y)
+    t:SetWidth(width)
+    return t
+  end
+  p.title, p.context = label(8,244,K.C.line), label(26,264)
+  p.lines = {}
+  for i=1,6 do
+    local line = label(47+(i-1)*18, 156)
+    line.total = K.text(p, 11, K.C.text)
+    line.total:SetPoint("TOPRIGHT", -10, -47-(i-1)*18)
+    p.lines[i] = line
+  end
+  p.hint, p.result = label(161,264), label(219,264,K.C.line)
+  p.input = K.edit(p,264)
+  p.input:SetPoint("TOPLEFT",10,-183)
+  p.input.box:SetMaxLetters(8192)
+  p:SetScript("OnHide", function() p.input.box:ClearFocus() end)
+  local confirm = popup(f, 100)
+  M.confirm = confirm
+  local msg = K.text(confirm, 12, K.C.text)
+  msg:SetPoint("TOPLEFT",10,-10)
+  msg:SetWidth(264)
+  msg:SetWordWrap(true)
+  msg:SetText(L["Clear all game meter sessions, including Overall and saved fights? This cannot be undone."])
+  M.clear = K.button(f,L["Clear"],46,23)
+  M.clear:SetPoint("TOPLEFT",206,-7)
+  M.clear.tip = L["Clear all game meter sessions, including Overall and saved fights? This cannot be undone."]
+  M.clear:SetScript("OnClick", function()
+    dismiss()
+    if NS.LK.inCombat() then NS.say(L["Clear meters after combat."]); return end
+    if not NS.api("DamageMeter","ResetAllCombatSessions") then NS.say(L["Combat sessions unavailable"]); return end
+    confirm:Show()
+  end)
+  confirm.yes = K.button(confirm,L["Clear all"],126,23)
+  confirm.yes:SetPoint("BOTTOMLEFT",10,9)
+  confirm.no = K.button(confirm,L["Cancel"],126,23)
+  confirm.no:SetPoint("BOTTOMRIGHT",-10,9)
+  confirm.no:SetScript("OnClick", dismiss)
+  confirm.yes:SetScript("OnClick", function()
+    if not confirm:IsShown() then return end
+    dismiss()
+    if NS.LK.inCombat() then return end
+    local reset = NS.api("DamageMeter","ResetAllCombatSessions")
+    local ok, result = pcall(reset)
+    if not ok or result == false then NS.say(L["The game could not clear the meters."]); return end
+    overall = {}
+    choose("Current")
+  end)
+  f:HookScript("OnHide", dismiss)
+  NS.on("PLAYER_REGEN_DISABLED", dismiss)
+end
+
 function M.refresh()
   local rows = {}
   local mode = M.mode
@@ -140,6 +347,8 @@ function M.refresh()
   local colours = rawget(_G, "RAID_CLASS_COLORS") or {}
   for i, line in ipairs(M.rows) do
     local v = rows[M.offset+i]
+    line.source = v and not v.native and not saved and mode ~= "Threat" and (v.guid or v.creature) and v or nil
+    line:EnableMouse(line.source ~= nil)
     line:SetShown(v ~= nil)
     if v then
       local c = colours[v.class]
@@ -164,7 +373,9 @@ function M.refresh()
   end
   M.empty:SetText(#rows == 0 and empty or "")
   M.scopeButton:SetShown(mode ~= "Threat")
-  M.scopeButton.t:SetText(M.scope == "Current" and L["Current"] or L["Overall"])
+  M.scopeButton.t:SetText(M.segment and ("#" .. M.scope) or M.scope == "Current" and L["Current"] or L["Overall"])
+  M.scopeButton.tip = M.segment or L["Choose a combat segment."]
+  M.clear:SetShown(mode ~= "Threat")
   M.caption:SetText(partial and #rows > 0 and L["Partial threat"] or saved and L["Last known"] or mode == "Threat" and (NS.V(UnitName, "target") or L["Threat"]) or
     (mode == "DamageDone" and L["Damage and DPS"] or L["Healing and HPS"]))
   local range = #rows > M.visible and string.format("%d-%d/%d", M.offset+1, M.offset+M.visible, #rows) or ""
@@ -172,6 +383,7 @@ function M.refresh()
 end
 
 function M.select(mode)
+  dismiss()
   M.mode, M.offset = mode, 0
   for key, button in pairs(M.tabs) do button:SetOn(key == mode) end
   M.refresh()
@@ -223,22 +435,19 @@ local function build()
   f:EnableMouseWheel(true)
   f:SetScript("OnMouseWheel", function(_, delta) M.offset = M.offset - delta; M.refresh() end)
   local function tab(mode, label, x)
-    local b = K.button(f, label, 80, 23)
+    local b = K.button(f, label, 64, 23)
     b:SetPoint("TOPLEFT", x, -7)
     b:SetScript("OnClick", function() M.select(mode) end)
     M.tabs[mode] = b
   end
   tab("DamageDone", L["Damage"], 8)
-  tab("Threat", L["Threat"], 90)
-  tab("HealingDone", L["Healing"], 172)
+  tab("Threat", L["Threat"], 74)
+  tab("HealingDone", L["Healing"], 140)
   M.scope = "Current"
   M.scopeButton = K.button(f, L["Current"], 75, 20)
   M.scopeButton:SetPoint("TOPRIGHT", -8, -33)
-  M.scopeButton:SetScript("OnClick", function()
-    M.scope = M.scope == "Current" and "Overall" or "Current"
-    M.offset = 0
-    M.refresh()
-  end)
+  buildTools(f, K)
+  M.scopeButton:SetScript("OnClick", showSegments)
   M.caption = K.text(f, 11, K.C.text)
   M.caption:SetPoint("TOPLEFT", 10, -37)
   M.caption:SetWidth(130)
@@ -260,6 +469,12 @@ local function build()
     line.name:SetJustifyH("LEFT")
     line.total = NS.unitText(line, 11, true)
     line.total:SetPoint("RIGHT", -4, 0)
+    local highlight = line:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetAllPoints(line)
+    highlight:SetColorTexture(1, 1, 1, .12)
+    line:SetScript("OnMouseUp", function(self, button)
+      if button == "LeftButton" then inspect(rawget(self, "source")) end
+    end)
     M.rows[i] = line
   end
   NS.mover.add(f, "meter", L["Combat meters"], "meter")
@@ -271,11 +486,12 @@ end
 NS.module("meter", {name = "Combat meters", order = 15, other = {"DamageMeters"},
   enable = function()
     build()
-    -- Forever sends an Overall and a numbered notification for each update.
-    -- The two views use session types, so consume only the unnumbered one.
+    -- Only refresh on the notification for the selected segment.
     NS.on("DAMAGE_METER_COMBAT_SESSION_UPDATED", function(kind, id)
       if M.mode == "Threat" or NS.issecret(kind) or NS.issecret(id) then return end
-      if id ~= nil and id ~= 0 then return end
+      if type(M.scope) == "number" then
+        if id ~= M.scope then return end
+      elseif id ~= nil and id ~= 0 then return end
       local types = Enum and Enum.DamageMeterType
       if types and kind == types[M.mode] and M.frame:IsShown() then M.refresh() end
     end)
@@ -284,6 +500,9 @@ NS.module("meter", {name = "Combat meters", order = 15, other = {"DamageMeters"}
     end)
     NS.on("DAMAGE_METER_RESET", function()
       overall = {}
+      dismiss()
+      if type(M.scope) == "number" then M.scope, M.segment = "Current", nil end
+      M.scopeButton.t:SetText(M.scope == "Overall" and L["Overall"] or L["Current"])
       if M.mode ~= "Threat" then
         M.offset = 0
         for _, line in ipairs(M.rows) do line:Hide() end
