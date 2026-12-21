@@ -356,7 +356,7 @@ function UF.button(unit, id, parent)
     GameTooltip:Show()
   end)
   f:SetScript("OnLeave", function(self) UF.closeInspect(self); if GameTooltip then GameTooltip:Hide() end end)
-  f:SetScript("OnEvent", function(self, e, u) UF.onEvent(self, e, u) end)
+  f:SetScript("OnEvent", function(self, e, u, info) UF.onEvent(self, e, u, info) end)
   for _, e in ipairs({"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER",
       "UNIT_NAME_UPDATE", "UNIT_LEVEL", "UNIT_FACTION", "UNIT_CONNECTION", "UNIT_FLAGS", "UNIT_PORTRAIT_UPDATE", "UNIT_MODEL_CHANGED", "UNIT_THREAT_SITUATION_UPDATE",
       "UNIT_HEAL_PREDICTION", "UNIT_ABSORB_AMOUNT_CHANGED"}) do
@@ -387,6 +387,7 @@ function UF.make(unit, id, label, o)
   if o.small then f.hmode = function() return NS.get("unitframes", "healthText") == "none" and "none" or "percent" end end
   NS.scaleFrame(f)
   if unit == "player" or unit == "target" or unit == "focus" then
+    f.auraIDs = {buffs = {}, debuffs = {}}
     UF.auras(f, {max = 0, grid = true})
     f.auraRow.pool = f.auraIcons
   end
@@ -598,8 +599,12 @@ function UF.update(f)
     UF.powerText(f)
   end
 end
-function UF.onEvent(f, e, u)
-  if e == "UNIT_AURA" then if f.auraRow then UF.auraUpdate(f) end; UF.alert(f)
+function UF.onEvent(f, e, u, info)
+  if e == "UNIT_AURA" then
+    if u and u ~= f.unit then return end
+    if rawget(f, "auraIDs") then UF.noteAuras(f.auraIDs, info) end
+    if f.auraRow then UF.auraUpdate(f) end
+    UF.alert(f)
   elseif e == "UNIT_THREAT_SITUATION_UPDATE" then UF.alert(f)
   elseif e == "UNIT_PORTRAIT_UPDATE" or e == "UNIT_MODEL_CHANGED" then if f.port then UF.portraitUpdate(f) end
   elseif e == "UNIT_HEALTH" or e == "UNIT_MAXHEALTH" then
@@ -769,6 +774,77 @@ function UF.readAura(unit, i, filter)
   return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
 end
 local function plain(v) return not NS.issecret(v) and v ~= nil end
+-- Each unit owns its instance IDs. Never retain a texture or a timer after
+-- the game stops confirming the effect.
+function UF.noteAuras(known, info)
+  if not plain(info) or type(info) ~= "table" then return end
+  if plain(info.removedAuraInstanceIDs) then
+    for _, id in ipairs(info.removedAuraInstanceIDs) do
+      if plain(id) then known.buffs[id], known.debuffs[id] = nil, nil end
+    end
+  end
+  if plain(info.addedAuras) then
+    for _, a in ipairs(info.addedAuras) do
+      if plain(a) and plain(a.auraInstanceID) then
+        if plain(a.isHelpful) and a.isHelpful then known.buffs[a.auraInstanceID] = true
+        elseif plain(a.isHarmful) and a.isHarmful then known.debuffs[a.auraInstanceID] = true end
+      end
+    end
+  end
+end
+
+local function byID(get, unit, id)
+  local a = NS.raw(get, unit, id)
+  if not plain(a) or type(a) ~= "table" then return end
+  local icon = a.icon
+  if not NS.issecret(icon) and icon == nil then return end
+  return {aid = id, icon = icon, count = a.applications, kind = a.dispelName,
+    duration = a.duration, expires = a.expirationTime}
+end
+
+function UF.scanAuras(unit, filter, previous, out, limit)
+  local seen = {}
+  local get = NS.api("UnitAuras", "GetAuraDataByAuraInstanceID")
+  local combat = NS.LK.inCombat()
+  local ids = combat and get and NS.V(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), unit, filter)
+  local function add(aura, i)
+    if not aura then return end
+    if plain(aura.aid) then
+      if seen[aura.aid] then return end
+      seen[aura.aid] = true
+    end
+    aura.index = i
+    out[#out+1] = {index = i, aura = aura}
+  end
+  -- Prefer the game's ordered list during combat. A missing entry in the
+  -- middle must not discard the rest of the row.
+  if type(ids) == "table" and #ids > 0 then
+    for i, id in ipairs(ids) do
+      local aura
+      if plain(id) then aura = byID(get, unit, id) end
+      add(aura or UF.readAura(unit, i, filter), i)
+    end
+  else
+    local i = 1
+    while not limit or i <= limit do
+      local aura = UF.readAura(unit, i, filter)
+      if not aura then break end
+      add(aura, i)
+      i = i + 1
+    end
+    if combat and get and type(ids) ~= "table" then
+      for id in pairs(previous) do
+        if not seen[id] then add(byID(get, unit, id)) end
+      end
+    end
+  end
+  if combat and get and type(ids) ~= "table" then
+    -- Retry IDs on the next tick if a read failed. Never draw a cached icon.
+    for id in pairs(previous) do seen[id] = true end
+  end
+  return seen
+end
+
 function UF.showAura(b, a, harm, filter, size)
   b:SetSize(size, size)
   pcall(b.icon.SetTexture, b.icon, a.icon)
@@ -811,10 +887,13 @@ function UF.grid(f, row, inspect)
   local cols = math.max(1, math.floor(width / 24))
   if NS.V(UnitExists, f.unit) then
     for _, filter in ipairs({"HARMFUL", "HELPFUL"}) do
-      local i = 1
-      while true do
-        local a = UF.readAura(f.unit, i, filter)
-        if not a then break end
+      local list = {}
+      local key = filter == "HARMFUL" and "debuffs" or "buffs"
+      local known = rawget(f, "auraIDs")
+      local ids = UF.scanAuras(f.unit, filter, known and known[key] or {}, list)
+      if known then known[key] = ids end
+      for i, entry in ipairs(list) do
+        local a = entry.aura
         n = n + 1
         local b = icons[n]
         if not b then
@@ -826,9 +905,8 @@ function UF.grid(f, row, inspect)
         UF.showAura(b, a, filter == "HARMFUL", filter, 22)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", row, "TOPLEFT", ((i-1) % cols)*24, -(lines + math.floor((i-1)/cols))*24)
-        i = i + 1
       end
-      lines = lines + math.ceil((i-1)/cols)
+      lines = lines + math.ceil(#list/cols)
     end
   end
   for j = n+1, #icons do icons[j]:Hide() end
@@ -1125,16 +1203,30 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     for _, f in pairs(UF.frames) do NS.fader.add(f, show, nil, "unitframes") end
     NS.fader.add(UF.cast, show, nil, "unitframes")
     NS.fader.add(UF.bossHolder, show, nil, "unitframes")
-    NS.on("PLAYER_TARGET_CHANGED", targetChanged)
+    NS.on("PLAYER_TARGET_CHANGED", function()
+      UF.frames.target.auraIDs = {buffs = {}, debuffs = {}}
+      targetChanged()
+    end)
     local function refreshRows()
-      for _, f in pairs(UF.frames) do
-        if f.auraRow and f:IsShown() then UF.auraUpdate(f) end
+      for _, id in ipairs({"player", "target", "focus"}) do
+        local f = UF.frames[id]
+        if f and f:IsShown() then
+          local ok, err = pcall(UF.auraUpdate, f)
+          if not ok and NS.selfCheck and not NS.issecret(err) then NS.selfCheck.record(id .. " auras", err) end
+        end
       end
     end
+    NS.LK.tick("bui-unit-auras", .5, function()
+      if NS.LK.inCombat() then refreshRows() end
+    end)
     NS.on("PLAYER_REGEN_DISABLED", refreshRows)
     NS.on("PLAYER_REGEN_ENABLED", refreshRows)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
-    NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)
+    NS.on("PLAYER_FOCUS_CHANGED", function()
+      local f = UF.frames.focus
+      f.auraIDs = {buffs = {}, debuffs = {}}
+      if f:IsShown() then UF.update(f) end
+    end)
     NS.on("UNIT_PET", function(u) local f = UF.frames.pet; if u == "player" and f and f:IsShown() then UF.update(f) end end)
     local function happy() local f = UF.frames.pet; if f then UF.happyUpdate(f); UF.alert(f) end end
     NS.on("UNIT_HAPPINESS", happy); NS.on("PET_UI_UPDATE", happy)
@@ -1146,6 +1238,7 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     for _, n in ipairs(UF.GAME) do NS.giveBack(n) end
     for _, n in ipairs(UF.GAME_CAST) do NS.giveBack(n) end
     for _, n in pairs(UF.GAME_OWN) do NS.giveBack(n) end
+    NS.LK.untick("bui-unit-auras")
     NS.LK.untick("bui-tot")
   end,
 })

@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.63.1 (2026-12-20)
+- **Player, target and focus frames** now refresh their buff and debuff rows throughout combat.
+
 ## 1.63.0 (2026-12-20)
 - **Combat meters** have a padlock for dragging the heading. Hide quests with the minus button and restore them with /bui tracker.
 

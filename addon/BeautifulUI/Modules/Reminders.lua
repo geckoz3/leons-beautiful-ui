@@ -517,76 +517,18 @@ end
 local function changed(unit, info)
   if unit ~= "player" then return end
   A.dirty = true
-  if not plain(info) or type(info) ~= "table" then return end
-  if plain(info.removedAuraInstanceIDs) then
-    for _, id in ipairs(info.removedAuraInstanceIDs) do
-      if plain(id) then known.buffs[id], known.debuffs[id] = nil, nil end
-    end
-  end
-  if plain(info.addedAuras) then
-    for _, a in ipairs(info.addedAuras) do
-      if plain(a) then
-        if plain(a.isHelpful) and a.isHelpful then remember("buffs", a.auraInstanceID)
-        elseif plain(a.isHarmful) and a.isHarmful then remember("debuffs", a.auraInstanceID) end
-      end
-    end
-  end
-end
-
-local function byID(get, id)
-  local a = NS.raw(get, "player", id)
-  if not plain(a) or type(a) ~= "table" then return end
-  local icon = a.icon
-  if not NS.issecret(icon) and icon == nil then return end
-  return {aid = id, icon = icon, count = a.applications, kind = a.dispelName,
-    duration = a.duration, expires = a.expirationTime}
+  NS.uf.noteAuras(known, info)
 end
 
 function A.list(kind)
-  local out, seen = {}, {}
+  local out = {}
   local filter = A.FILTER[kind]
   if kind == "buffs" and NS.get("auras", "weapons") then
     for _, slot in ipairs({16, 17}) do if A.weapon(slot) then table.insert(out, {slot = slot}) end end
   end
-  local get = NS.api("UnitAuras", "GetAuraDataByAuraInstanceID")
-  local combat = NS.LK.inCombat()
-  local ids = combat and get and NS.V(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), "player", filter)
-  local function add(aura, i)
-    if not aura then return end
-    if plain(aura.aid) then
-      if seen[aura.aid] then return end
-      seen[aura.aid] = true
-    end
-    out[#out+1] = {index = i, aura = aura}
-  end
-  -- Prefer the game's ordered list during combat. A missing entry in the
-  -- middle must not discard the rest of the row.
-  if type(ids) == "table" and #ids > 0 then
-    for i, id in ipairs(ids) do
-      local aura
-      if plain(id) then aura = byID(get, id) end
-      add(aura or NS.uf.readAura("player", i, filter), i)
-    end
-  else
-    for i = 1, 40 do
-      local aura = NS.uf.readAura("player", i, filter)
-      if not aura then break end
-      add(aura, i)
-    end
-    if combat and get and type(ids) ~= "table" then
-      for id in pairs(known[kind]) do
-        if not seen[id] then add(byID(get, id)) end
-      end
-    end
-  end
-  if combat and get and type(ids) ~= "table" then
-    -- Retry IDs on the next tick if a read failed. Never draw a cached icon.
-    for id in pairs(known[kind]) do seen[id] = true end
-  end
-  known[kind] = seen
+  known[kind] = NS.uf.scanAuras("player", filter, known[kind], out, 40)
   return out
 end
-
 local function report(err)
   A.dirty = true
   if not NS.issecret(err) and NS.selfCheck then NS.selfCheck.record("player auras", err) end
