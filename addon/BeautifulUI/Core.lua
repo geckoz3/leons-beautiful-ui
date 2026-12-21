@@ -406,6 +406,7 @@ end)
 -- ---------------------------------------------------------------- slash command
 NS.HELP = {
   {"", "open or close the settings"},
+  {"tracker", "show or hide the quest tracker"},
   {"move", "move frames: drag, nudge with the arrow keys, click a frame for its settings"},
   {"quick", "open Quick"}, {"look", "open Look"}, {"profiles", "open Profiles"}, {"guide", "open the feature guide"},
   {"preset <centred|classic|compact>", "put every frame where a layout has it"},
@@ -424,6 +425,9 @@ function NS.slash(msg)
   cmd = (cmd or ""):lower()
   rest = (rest or ""):lower()
   if cmd == "" then if NS.ui then NS.ui.toggle() end
+  elseif cmd == "tracker" then
+    if NS.quests and NS.quests.on then NS.quests.toggle()
+    elseif NS.ui then NS.ui.open("skins") end
   elseif PAGES[cmd] then if NS.ui then NS.ui.open(PAGES[cmd]) end
   elseif cmd == "move" or cmd == "unlock" or cmd == "lock" then if NS.mover then NS.mover.toggle() end
   elseif cmd == "preset" then
