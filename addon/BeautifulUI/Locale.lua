@@ -6,6 +6,8 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["Threat restricted by the game"] = "Threat restricted by the game",
+  ["Partial threat"] = "Partial threat",
   ["Lock meters"] = "Lock meters",
   ["Show quest tracker"] = "Show quest tracker",
   ["show or hide the quest tracker"] = "show or hide the quest tracker",
@@ -921,8 +923,8 @@ T.GUIDE = {
     {"Show", "Always, in combat, out of combat or on mouse over (under More)."},
   }},
   {"Combat meters", "Click the padlock to unlock, drag the heading below the tabs outside combat, then click again to lock. Use /bui meters for settings.", {
-    {"Damage and healing", "Click Current or Overall to switch combat sessions. Each row shows a total and its rate per second. Scroll for more players. Last known means the game has temporarily stopped providing complete totals."},
-    {"Threat", "Players and pets are ranked by threat points. The unit holding aggro is marked with an asterisk and counts as 100%. Another player can exceed 100% before pulling aggro."},
+    {"Damage and healing", "Click Current or Overall to switch combat sessions. Each row shows the total and rate per second reported by the game. Scroll for more players. Last known means the game has temporarily stopped providing complete totals."},
+    {"Threat", "Players and pets are ranked by threat points. The unit holding aggro is marked with an asterisk and counts as 100%. Another player can exceed 100% before pulling aggro. Partial threat means the game withheld some readings."},
   }},
   {"Buff reminders", "Icons in the middle of the screen for what's missing from you (Buffs and reminders page, /bui reminders).", {
     {"Your class's buffs", "Your own buffs that you know: a paladin's aura and blessing, a priest's fortitude and Inner Fire, a mage's intellect and armour, a druid's Mark of the Wild, a warlock's demon armour, a hunter's aspect. Any one of a kind is enough."},

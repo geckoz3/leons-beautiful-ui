@@ -65,3 +65,11 @@ that settles one.
 
 The self-check also saves every Lua error that mentions the addon's folder while you play.
 | 54 | Your buffs and debuffs (1.60): `SecureAuraHeaderTemplate` (and `SecureAuraHeader_Update`) exists; children we make (`SecureActionButtonTemplate`, `type2 = cancelaura`, set as `child1`..`childN` and `tempEnchant1`-`2`) are reused, so right-click cancels a buff in combat; the game's icons are `BuffFrame`, `DebuffFrame` (modern) or `TemporaryEnchantFrame` (older), hidden under `NS.hidden` | Buffs and debuffs | **Unknown**: check `playerauras` says "secure header" and lists the frames hidden; without the header it falls back to plain icons (no right-click) |
+
+## Combat meters (1.63.3)
+
+The [Forever session window](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterSessionWindow.lua) reads Current or Overall by session type. Updates arrive in pairs. The typed view uses the unnumbered update and resets its scroll position only for a new Current session or a reset.
+
+The [entry implementation](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_DamageMeter/DamageMeterEntry.lua) uses the source totalAmount and amountPerSecond and scales each bar against the session maxAmount. The [session API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/DamageMeterDocumentation.lua) documents the fields. Keep restricted readings in source order and pass them directly to supported widgets.
+
+The [unit API](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/UnitDocumentation.lua) marks detailed threat as potentially restricted. Compare readable rawThreat against the aggro holder on the same target. Indicate partial coverage when some readings are restricted. A live comparison still requires the same enemy and session, at the same time, on the installed client.
