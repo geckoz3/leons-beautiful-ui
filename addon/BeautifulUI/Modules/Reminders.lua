@@ -353,6 +353,7 @@ end
 -- what an icon shows: its aura's picture, stacks, kind and time (or the weapon's)
 function A.fill(b, aura)
   local C = NS.kit.C
+  b.icon:SetAlpha(aura and aura.estimated and .65 or 1)
   b.aExp, b.aAid = false, false
   local secretTime = false
   if b.aSlot then
@@ -569,8 +570,7 @@ function A.shownOf(kind)
 end
 local function updateRow(kind, h)
   if not h.secure then A.plainUpdate(kind); return end
-  local list = NS.LK.inCombat() and A.list(kind) or {}
-  if not NS.LK.inCombat() then known[kind] = {} end
+  local list = A.list(kind)
   local n, regular = 0, 0
   for _, b in ipairs(h.kids) do
     if b:IsShown() then

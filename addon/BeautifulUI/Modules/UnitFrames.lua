@@ -859,7 +859,10 @@ function UF.scanAuras(unit, filter, previous, out, limit)
       -- stacks, timers or dispel types across a restricted refresh.
       local old = previous[id]
       if type(old) == "table" and old == aura then seen[id] = old
-      elseif plain(aura.icon) then seen[id] = {picture = aura.icon}
+      elseif plain(aura.icon) then
+        local expires = plain(aura.expires) and aura.expires or nil
+        seen[id] = {picture = aura.icon, expires = expires, position = i,
+          saved = not combat or (type(old) == "table" and old.saved)}
       elseif type(old) == "table" and old.picture then seen[id] = old
       else seen[id] = true end
     end
@@ -872,7 +875,10 @@ function UF.scanAuras(unit, filter, previous, out, limit)
     local old = previous[id]
     if type(old) ~= "table" then return end
     if old.picture then
-      if confirmed then add({aid=id, icon=old.picture}, i, "picture") end
+      if confirmed then
+        add({aid=id, icon=old.picture}, i, "picture")
+        seen[id] = old
+      end
     elseif not (plain(old.expires) and type(old.expires) == "number" and old.expires > 0 and old.expires <= GetTime()) then
       add(old, i, "event")
     end
@@ -913,7 +919,7 @@ function UF.scanAuras(unit, filter, previous, out, limit)
     for i, id in ipairs(ids) do
       if plain(id) and not seen[id] then recover(id, i, true) end
     end
-  elseif combat and type(ids) ~= "table" then
+  elseif combat and (type(ids) ~= "table" or #out == start) then
     local check = NS.api("UnitAuras", "IsAuraFilteredOutByInstanceID")
     for id, old in pairs(previous) do
       if not seen[id] then
@@ -927,6 +933,25 @@ function UF.scanAuras(unit, filter, previous, out, limit)
           end
         end
       end
+    end
+  end
+  -- Some fights blank every enumeration, even the ID list. Keep the
+  -- pre-pull pictures dimmed until a live scan, removal, expiry or unit reset.
+  if combat and not ordered and not paths.index and not paths.id and not paths.slot and not paths.list and next(previous)
+      and not UF.readAura(unit, 1, filter == "HELPFUL" and "HARMFUL" or "HELPFUL") then
+    local saved = {}
+    for id, old in pairs(previous) do
+      if type(old) == "table" and old.saved and old.picture and (not seen[id] or seen[id] == old) and
+          (type(old.expires) ~= "number" or old.expires <= 0 or old.expires > GetTime()) then
+        local filtered = NS.V(NS.api("UnitAuras", "IsAuraFilteredOutByInstanceID"), unit, id, filter)
+        if filtered ~= true then saved[#saved+1] = {id=id, old=old} end
+      end
+    end
+    table.sort(saved, function(a,b) return (a.old.position or 0) < (b.old.position or 0) end)
+    for _, item in ipairs(saved) do
+      seen[item.id] = nil
+      add({aid=item.id, icon=item.old.picture, estimated=true}, nil, "saved")
+      seen[item.id] = item.old
     end
   end
   if ordered and (paths.slot or paths.list or paths.picture or paths.event) then
@@ -949,6 +974,7 @@ end
 
 function UF.showAura(b, a, harm, filter, size)
   b:SetSize(size, size)
+  b.icon:SetAlpha(a.estimated and .65 or 1)
   pcall(b.icon.SetTexture, b.icon, a.icon)
   b.aid, b.index, b.filter, b.harm = plain(a.aid) and a.aid or false, a.index, filter, harm
   local c = harm and {0.8, 0.1, 0.1} or {0, 0, 0}
