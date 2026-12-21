@@ -340,7 +340,7 @@ function A.enter(b)
   elseif b.aIndex then pcall(GameTooltip.SetUnitAura, GameTooltip, "player", b.aIndex, b.aFilter) end
   GameTooltip:Show()
 end
-local function plain(v) return v ~= nil and not NS.issecret(v) end
+local function plain(v) return not NS.issecret(v) and v ~= nil end
 function A.tint(b, c) if b.edge and b.edge.SetVertexColor then b.edge:SetVertexColor(c[1], c[2], c[3], 1) end end
 -- a weapon slot's temporary enchant: on, seconds left, charges (main hand 16, off hand 17)
 function A.weapon(slot)
@@ -349,7 +349,7 @@ function A.weapon(slot)
   return ho and true or false, eo, co
 end
 -- what an icon shows: its aura's picture, stacks, kind and time (or the weapon's)
-function A.fill(b)
+function A.fill(b, aura)
   local C = NS.kit.C
   b.aExp, b.aAid = false, false
   local secretTime = false
@@ -361,7 +361,7 @@ function A.fill(b)
     b.count:SetText(type(charges) == "number" and charges > 1 and tostring(charges) or "")
     if type(ms) == "number" and ms > 0 then b.aExp = GetTime() + ms / 1000 end
   else
-    local a = b.aIndex and NS.uf.readAura("player", b.aIndex, b.aFilter)
+    local a = aura or (b.aIndex and NS.uf.readAura("player", b.aIndex, b.aFilter))
     if not a then return false end
     pcall(b.icon.SetTexture, b.icon, a.icon)
     b.aAid = a.aid or false
@@ -429,6 +429,7 @@ function A.makeSecure(kind)
     A.dress(b, kind)
     if b.HookScript then
       b:HookScript("OnAttributeChanged", function(self, k, v)
+        if NS.issecret(v) then return end
         if k == "index" then self.aIndex = v or false
         elseif k == "filter" then self.aFilter = v or false
         elseif k == "target-slot" then self.aSlot = v or false
@@ -457,12 +458,15 @@ function A.makeSecure(kind)
   return h
 end
 -- plain icons, laid out by us
-function A.makePlain(kind)
-  local h = CreateFrame("Frame", "BeautifulUI_" .. A.NAME[kind], UIParent)
+function A.makePlain(kind, backup)
+  local name = "BeautifulUI_" .. A.NAME[kind]
+  local h = CreateFrame("Frame", backup and (name .. "Display") or name, UIParent)
+  if backup then h:Hide() end
   h.kids, h.secure = {}, false
   for i = 1, A.MAX[kind] + (kind == "buffs" and 2 or 0) do
     local b = CreateFrame("Button", nil, h)
     A.dress(b, kind)
+    if backup then b:EnableMouse(false) end
     b:Hide()
     h.kids[i] = b
   end
@@ -481,6 +485,10 @@ function A.layout(kind)
     h:SetSize(w, hh)
     for _, b in ipairs(h.kids) do b:SetSize(size, size) end
     if h.secure then
+      local display = h.display
+      display.point, display.xOff, display.per, display.rowH, display.rows = h.point, h.xOff, h.per, h.rowH, h.rows
+      display:SetAllPoints(h)
+      for _, b in ipairs(display.kids) do b:SetSize(size, size) end
       h:SetAttribute("point", h.point)
       h:SetAttribute("xOffset", h.xOff)
       h:SetAttribute("yOffset", 0)
@@ -503,20 +511,21 @@ function A.list(kind)
     for _, slot in ipairs({16, 17}) do if A.weapon(slot) then table.insert(out, {slot = slot}) end end
   end
   for i = 1, 40 do
-    if not NS.uf.readAura("player", i, A.FILTER[kind]) then break end
-    table.insert(out, {index = i})
+    local aura = NS.uf.readAura("player", i, A.FILTER[kind])
+    if not aura then break end
+    table.insert(out, {index = i, aura = aura})
   end
   return out
 end
-function A.plainUpdate(kind)
-  local h = A.frames[kind]
+function A.plainUpdate(kind, display)
+  local h = display or A.frames[kind]
   local n = 0
   local most = (h.per or 12) * (h.rows or 1)
   for _, it in ipairs(A.list(kind)) do
     local b = h.kids[n + 1]
     if not b or n >= most then break end
     b.aIndex, b.aFilter, b.aSlot = it.index or false, A.FILTER[kind], it.slot or false
-    if A.fill(b) then
+    if A.fill(b, it.aura) then
       local tick, cycle = n % h.per, math.floor(n / h.per)
       b:ClearAllPoints()
       b:SetPoint(h.point, h, h.point, tick * h.xOff, -cycle * h.rowH)
@@ -531,6 +540,7 @@ end
 function A.shownOf(kind)
   local out = {}
   local h = A.frames[kind]
+  if h and h.secure and h.display:IsShown() then h = h.display end
   for _, b in ipairs(h and h.kids or {}) do if b:IsShown() then table.insert(out, b) end end
   return out
 end
@@ -540,7 +550,29 @@ function A.update()
   for kind, h in pairs(A.frames) do
     if h.secure then
       local n = 0
-      for _, b in ipairs(h.kids) do if b:IsShown() and A.fill(b) then n = n + 1 end end
+      local regular = 0
+      for _, b in ipairs(h.kids) do
+        if b:IsShown() then
+          -- The secure header can update its children without firing our hook.
+          b.aIndex = NS.V(b.GetAttribute, b, "index") or b.aIndex
+          b.aFilter = NS.V(b.GetAttribute, b, "filter") or A.FILTER[kind]
+          b.aSlot = NS.V(b.GetAttribute, b, "target-slot") or b.aSlot
+          if A.fill(b) then
+            n = n + 1
+            if not b.aSlot then regular = regular + 1 end
+          end
+        end
+      end
+      local display = h.display
+      -- Never move or show a protected button in combat. Only draw a separate
+      -- read-only row when the secure header has no working aura buttons.
+      if NS.LK.inCombat() and (regular == 0 or not h:IsShown()) then
+        if display:GetScale() ~= h:GetScale() then display:SetScale(h:GetScale()) end
+        A.plainUpdate(kind, display)
+        display:SetAlpha(h:GetAlpha())
+        display:SetShown(display.count > 0 and (n == 0 or display.count > n or not h:IsShown()))
+        if display:IsShown() then n = display.count end
+      else display:Hide() end
       h.count = n
     else A.plainUpdate(kind) end
   end
@@ -548,7 +580,7 @@ end
 function A.tick()
   A.ticks = (A.ticks or 0) + 1
   -- plain mode has no event for a weapon buff running out: a fresh look every couple of seconds
-  if A.dirty or (not (A.frames.buffs and A.frames.buffs.secure) and A.ticks % 4 == 0) then A.update(); return end
+  if A.dirty or NS.LK.inCombat() or (not (A.frames.buffs and A.frames.buffs.secure) and A.ticks % 4 == 0) then A.update(); return end
   for _, h in pairs(A.frames) do for _, b in ipairs(h.kids) do if b.aExp and b:IsShown() then A.clock(b) end end end
 end
 
@@ -582,7 +614,7 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
     if NS.mover and NS.mover.PAGE then NS.mover.PAGE.auras = "reminders" end
     for _, kind in ipairs({"buffs", "debuffs"}) do
       local h = A.makeSecure(kind)
-      if h then h.secure = true; A.secure = true else h = A.makePlain(kind); h.secure = false end
+      if h then h.secure = true; h.display = A.makePlain(kind, true); A.secure = true else h = A.makePlain(kind); h.secure = false end
       A.frames[kind] = h
       A.layout(kind)
       NS.scaleFrame(h)
@@ -595,6 +627,8 @@ NS.module("auras", {name = "Buffs and debuffs", order = 13.5, other = {"BuffFram
     for _, ev in ipairs({"PLAYER_ENTERING_WORLD", "UNIT_INVENTORY_CHANGED", "PLAYER_EQUIPMENT_CHANGED"}) do
       NS.on(ev, function() A.dirty = true end)
     end
+    NS.on("PLAYER_REGEN_DISABLED", function() A.dirty = true end)
+    NS.on("PLAYER_REGEN_ENABLED", A.update)
     NS.on("BUI_MOVER", function() A.dirty = true end)
     NS.LK.tick("bui-auras", 0.5, A.tick)
     A.update()

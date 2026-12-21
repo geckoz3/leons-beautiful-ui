@@ -2292,6 +2292,30 @@ return A.secure, h._template, #h.kids, b.icon.file, b.time:GetText(), w.icon.fil
   h:GetAttribute('child1') == h.kids[1], h:GetAttribute('wrapAfter'), h:GetAttribute('point'), h:GetAttribute('includeWeapons')""", ns61)
 check("(1.60) with the game's secure header: our children (buffs right-click to cancel, debuffs don't), dressed and filled from the aura it gives them (and a weapon slot); its rows from the settings",
       r == (True, "SecureAuraHeaderTemplate", 34, 135987, "50 m", 135225, 2, "cancelaura", None, True, 12, "TOPRIGHT", 1), r)
+r = lua(L61, """local A = NS.auras; local h,d = A.frames.buffs,A.frames.debuffs
+local b = h.kids[2]; b:Hide(); h.kids[33]:Hide(); h:SetScale(1.2)
+local api = C_UnitAuras; local get = api.GetAuraDataByIndex
+api.GetBuffDataByIndex = function(u,i) return get(u,i,'HELPFUL') end
+api.GetDebuffDataByIndex = function(u,i) return get(u,i,'HARMFUL') end
+api.GetAuraDataByIndex = function() return nil end
+__combat=true; __fire('PLAYER_REGEN_DISABLED'); A.tick()
+local buffs, debuffs = #A.shownOf('buffs'), #A.shownOf('debuffs')
+local first = h.display.kids[2].icon.file
+h:SetAlpha(.4); A.tick(); local matches = h.display:GetAlpha()==.4 and h.display:GetScale()==1.2; h:SetAlpha(1)
+local dot = d.display.kids[1].icon.file
+local f = NS.uf.frames.player
+NS.uf.auraUpdate(f); local count = f.auraCount
+__auras.player.HARMFUL = {}; A.tick()
+local gone = not d.display:IsShown()
+b:Show(); A.tick(); local restored = not h.display:IsShown() and b:IsShown()
+b:Hide(); A.tick(); __combat=false; __fire('PLAYER_REGEN_ENABLED')
+api.GetAuraDataByIndex=get; api.GetBuffDataByIndex=nil; api.GetDebuffDataByIndex=nil
+return buffs,debuffs,first,dot,count,gone,restored,h.display:IsShown(),matches""", ns61)
+check("Combat rows recover missing secure icons, track removals and hand back to secure buttons", r == (3,1,135987,136071,3,True,True,False,True), r)
+r = lua(L61, """local f=NS.uf.frames.player; local a=__auras.player.HELPFUL[1]
+a.icon=nil; NS.uf.auraUpdate(f)
+return f.auraCount, f.auraRow.pool[1].icon.file, f.auraRow.pool[2].icon.file""", ns61)
+check("A missing texture does not hide later buffs", r == (2,134400,135932), r)
 check("no errors from 1.60 (secure header)", ns61.lastError is None, ns61.lastError)
 L62, ns62 = boot(saved="{schema = 2, setupDone = true, profiles = {Default = {mods = {auras = {enabled = false}}, pos = {}}}}", before=AURAS)
 r = lua(L62, "return NS.modules.auras.state, BeautifulUI_Buffs == nil, NS.taken.BuffFrame == nil", ns62)

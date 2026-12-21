@@ -682,21 +682,31 @@ end
 -- the older one if this client lacks it.
 function UF.readAura(unit, i, filter)
   local get = NS.api("UnitAuras", "GetAuraDataByIndex")
-  if get then
+  local byKind
+  if filter == "HELPFUL" then byKind = NS.api("UnitAuras", "GetBuffDataByIndex")
+  elseif filter == "HARMFUL" then byKind = NS.api("UnitAuras", "GetDebuffDataByIndex") end
+  if get or byKind then
     local a = NS.raw(get, unit, i, filter)
-    if type(a) ~= "table" then return nil end
-    local r = {}
+    if (NS.issecret(a) or type(a) ~= "table") and byKind then a = NS.raw(byKind, unit, i) end
+    if NS.issecret(a) or type(a) ~= "table" then return nil end
+    -- A restricted field must not end the scan or suppress later icons.
+    local r = {index = i}
+    pcall(function() r.icon = a.icon end)
+    pcall(function() r.aid = a.auraInstanceID end)
+    if NS.issecret(r.aid) then r.aid = nil end
+    if not NS.issecret(r.icon) and r.icon == nil then
+      if not r.aid then return nil end
+      r.icon = 134400 -- unknown icon, still an active aura
+    end
     pcall(function()
-      r.icon, r.count, r.kind = a.icon, a.applications, a.dispelName
-      r.duration, r.expires, r.aid = a.duration, a.expirationTime, a.auraInstanceID
+      r.count, r.kind = a.applications, a.dispelName
+      r.duration, r.expires = a.duration, a.expirationTime
       r.steal = a.isStealable
     end)
-    if not NS.issecret(r.icon) and r.icon == nil then return nil end
-    r.index = i
     return r
   end
   local name, icon, count, kind, duration, expires, _, steal = NS.raw(rawget(_G, "UnitAura"), unit, i, filter)
-  if name == nil then return nil end
+  if not NS.issecret(name) and name == nil then return nil end
   return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
 end
 local function plain(v) return not NS.issecret(v) and v ~= nil end
@@ -711,7 +721,7 @@ function UF.showAura(b, a, harm, filter, size)
   local cdShown = false
   if plain(a.duration) and plain(a.expires) and type(a.duration) == "number" and a.duration > 0 then
     cdShown = pcall(b.cd.SetCooldown, b.cd, a.expires - a.duration, a.duration)
-  elseif a.aid and not plain(a.duration) then
+  elseif b.aid and (not plain(a.duration) or not plain(a.expires)) then
     -- hidden timer: the game's own duration object, where this client has one
     local dur = NS.api("UnitAuras", "GetAuraDuration")
     local obj = dur and NS.raw(dur, b.f.unit, a.aid)
@@ -1057,6 +1067,13 @@ NS.module("unitframes", {name = "Unit frames", order = 1, other = {"UnitFrame"},
     NS.fader.add(UF.cast, show, nil, "unitframes")
     NS.fader.add(UF.bossHolder, show, nil, "unitframes")
     NS.on("PLAYER_TARGET_CHANGED", targetChanged)
+    local function refreshRows()
+      for _, f in pairs(UF.frames) do
+        if f.auraRow and f:IsShown() then UF.auraUpdate(f) end
+      end
+    end
+    NS.on("PLAYER_REGEN_DISABLED", refreshRows)
+    NS.on("PLAYER_REGEN_ENABLED", refreshRows)
     NS.on("UNIT_TARGET", function(u) if u == "target" then targetChanged() end end)
     NS.on("PLAYER_FOCUS_CHANGED", function() local f = UF.frames.focus; if f and f:IsShown() then UF.update(f) end end)
     NS.on("UNIT_PET", function(u) local f = UF.frames.pet; if u == "player" and f and f:IsShown() then UF.update(f) end end)
