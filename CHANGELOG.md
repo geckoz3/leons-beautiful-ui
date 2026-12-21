@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.66.3 (2026-12-21)
+- **Unit frames** use the game’s aura display for the player, target and focus in combat when available.
+
 ## 1.66.2 (2026-12-21)
 - **Action bars** replace the game's experience and reputation bars, including while moving frames.
 

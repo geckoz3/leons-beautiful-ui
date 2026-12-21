@@ -677,6 +677,41 @@ __fire('READY_CHECK_FINISHED'); __runTimers()
 return off,waiting,ready,no,held,nextCheck,gone,not p:IsShown(),p.points[1][1],r.points[1][1],p:GetWidth()>0,r:GetWidth()>0""", nsready)
 check("Centred party and raid ready icons follow replies, roster changes, finish and consecutive checks", r == (True,)*8+("CENTER","CENTER",True,True), r)
 
+Lnative, nsnative = boot(saved="{schema=2, setupDone=true}",before="""
+local original=CreateFrame
+function CreateFrame(kind,name,parent,template)
+ local row=original(kind,name,parent,template)
+ if kind=="AuraContainer" then
+  assert(template=="TargetFrameAuraContainerTemplate")
+  function row:SetUnit(u) self.token=u end
+  function row:GetUnit() return self.token end
+  function row:GetNumVisibleFlowLayoutLines() return self.num end
+  function row:UpdateAllAuras() self.num=2 end
+ end
+ return row
+end
+""")
+r=lua(Lnative,"""local F=NS.uf.frames
+for _,unit in ipairs({"player","target","focus"}) do
+ __units[unit]=__units.player
+ __auras[unit]={HELPFUL={{auraInstanceID=7,icon=123}},HARMFUL={}}
+ local f=F[unit]; f:Show(); NS.uf.auraUpdate(f)
+ local a=f.combatAuras
+ assert(a:GetUnit()==unit and a:GetParent():GetParent()==f and f.auraRow:IsShown())
+ assert(__drivers[a:GetParent()]=="[combat] show; hide")
+end
+__combat=true; __fire("PLAYER_REGEN_DISABLED")
+local active=not F.player.auraRow:IsShown() and not F.target.auraRow:IsShown() and not F.focus.auraRow:IsShown()
+F.target.combatAuras.num=0; NS.LK.ticks["bui-unit-auras"].fn()
+local fallback=F.target.auraRow:IsShown() and not F.player.auraRow:IsShown()
+__fire("PLAYER_TARGET_CHANGED")
+assert(F.target.combatAuras.num==2 and not F.target.auraRow:IsShown())
+F.focus.combatAuras.num=0
+__fire("PLAYER_FOCUS_CHANGED")
+assert(F.focus.combatAuras.num==2)
+__combat=false; __fire("PLAYER_REGEN_ENABLED")
+return active,fallback,F.player.auraRow:IsShown(),F.focus.auraRow:IsShown()""",nsnative)
+check("Combat aura containers bind independently, fall back when empty and hand back after combat",r==(True,)*4,r)
 Lgrid, nsgrid = boot(saved="{schema=2, setupDone=true}")
 r = lua(Lgrid, """local F,api = NS.uf.frames,C_UnitAuras
 local base = {player=100,target=200,focus=300}
