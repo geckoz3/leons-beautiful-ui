@@ -23,19 +23,27 @@ local function session(rows, mode, period)
   if not (get and kind and scope) then return L["Combat sessions unavailable"] end
   local data = NS.V(get, scope, kind)
   local sources = type(data) == "table" and readable(data.combatSources)
+  local native = false
   local hidden = type(data) == "table" and NS.issecret(data.combatSources)
   if type(sources) == "table" then
     for _, src in ipairs(sources) do
       if not NS.issecret(src) and type(src) == "table" then
         local total, rate = amount(src.totalAmount), amount(src.amountPerSecond)
         local name = readable(src.name)
-        if total and type(name) == "string" then
+        if NS.issecret(src.totalAmount) or NS.issecret(src.amountPerSecond) or NS.issecret(src.name) then
+          -- Opaque values can be passed to supported widgets. Do not use
+          -- them in comparisons, arithmetic, concatenation or a saved snapshot.
+          native = true
+          rows[#rows+1] = {native = true, name = src.name, class = readable(src.classFilename),
+            value = src.totalAmount, rate = src.amountPerSecond}
+        elseif total and type(name) == "string" then
           rows[#rows+1] = {name = name, class = readable(src.classFilename), value = total,
             text = short(total) .. (rate and ("   " .. short(rate) .. "/s") or "")}
         else hidden = true end
       else hidden = true end
     end
   end
+  if native then return L["Some combat data is hidden"], false, true end
   if hidden then return L["Some combat data is hidden"] end
   return L["Waiting for combat data"], #rows > 0
 end
@@ -45,7 +53,8 @@ end
 local overall = {}
 local function results(mode, period)
   local rows = {}
-  local ok, message, complete = pcall(session, rows, mode, period)
+  local ok, message, complete, native = pcall(session, rows, mode, period)
+  if native then return rows, message, false, true end
   if not ok then rows, message = {}, L["Some combat data is hidden"] end
   if period == "Overall" then
     local previous = overall[mode]
@@ -98,17 +107,30 @@ local function threat(rows)
   return L["No threat on this target"]
 end
 
+local function nativeTotal(label, total, rate)
+  local ab = rawget(_G, "AbbreviateLargeNumbers") or rawget(_G, "AbbreviateNumbers")
+  if ab then
+    if NS.issecret(rate) or type(rate) == "number" then
+      label:SetFormattedText("%s   %s/s", ab(total), ab(rate))
+    else label:SetText(ab(total)) end
+  else label:SetText(total) end
+end
+
 function M.refresh()
   local rows = {}
   local mode = M.mode
-  local empty, saved
-  if mode == "Threat" then empty = threat(rows) else rows, empty, saved = results(mode, M.scope) end
-  table.sort(rows, function(a,b)
-    if a.value == b.value then return a.name < b.name end
-    return a.value > b.value
-  end)
+  local empty, saved, native
+  if mode == "Threat" then empty = threat(rows) else rows, empty, saved, native = results(mode, M.scope) end
+  if not native then
+    table.sort(rows, function(a,b)
+      if a.value == b.value then return a.name < b.name end
+      return a.value > b.value
+    end)
+  end
   M.offset = math.max(0, math.min(M.offset, #rows - M.visible))
-  local max = rows[1] and math.max(1, rows[1].value) or 1
+  local max = 1
+  if native then max = rows[1].value
+  elseif rows[1] then max = math.max(1, rows[1].value) end
   local colours = rawget(_G, "RAID_CLASS_COLORS") or {}
   for i, line in ipairs(M.rows) do
     local v = rows[M.offset+i]
@@ -116,10 +138,22 @@ function M.refresh()
     if v then
       local c = colours[v.class]
       local accent = NS.kit.C.line
-      line.fill:SetColorTexture(c and c.r or accent[1], c and c.g or accent[2], c and c.b or accent[3], .48)
-      line.fill:SetWidth(math.max(1, 268 * v.value / max))
-      line.name:SetText((M.offset+i) .. ". " .. v.name)
-      line.total:SetText(v.text)
+      line:SetStatusBarColor(c and c.r or accent[1], c and c.g or accent[2], c and c.b or accent[3], .48)
+      if not pcall(line.SetMinMaxValues, line, 0, max) or not pcall(line.SetValue, line, v.value) then
+        line:SetMinMaxValues(0, 1)
+        line:SetValue(0)
+      end
+      if v.native then
+        line.name:SetText("")
+        line.total:SetText("")
+        if not pcall(line.name.SetFormattedText, line.name, "%d. %s", M.offset+i, v.name) then
+          pcall(line.name.SetText, line.name, v.name)
+        end
+        if not pcall(nativeTotal, line.total, v.value, v.rate) then pcall(line.total.SetText, line.total, v.value) end
+      else
+        line.name:SetText((M.offset+i) .. ". " .. v.name)
+        line.total:SetText(v.text)
+      end
     end
   end
   M.empty:SetText(#rows == 0 and empty or "")
@@ -212,12 +246,10 @@ local function build()
   M.empty = K.text(f, 12, K.C.text)
   M.empty:SetPoint("CENTER", 0, -20)
   for i = 1, M.visible do
-    local line = CreateFrame("Frame", nil, f)
+    local line = CreateFrame("StatusBar", nil, f)
     line:SetSize(268, 19)
     line:SetPoint("TOPLEFT", 8, -56 - (i-1)*21)
-    line.fill = line:CreateTexture(nil, "BACKGROUND")
-    line.fill:SetPoint("LEFT")
-    line.fill:SetHeight(19)
+    line:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     line.name = NS.unitText(line, 11, true)
     line.name:SetPoint("LEFT", 4, 0)
     line.name:SetWidth(126)

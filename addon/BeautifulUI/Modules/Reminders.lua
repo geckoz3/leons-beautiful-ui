@@ -512,7 +512,7 @@ end
 -- confirmed by the game, so an expired effect cannot survive a failed scan.
 local known = {buffs = {}, debuffs = {}}
 local function remember(kind, id)
-  if plain(id) then known[kind][id] = true end
+  if plain(id) and not known[kind][id] then known[kind][id] = true end
 end
 local function changed(unit, info)
   if unit ~= "player" then return end

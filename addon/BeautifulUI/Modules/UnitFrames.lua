@@ -632,7 +632,7 @@ function UF.alertKind(unit)
   local t = NS.V(UnitThreatSituation, unit)
   if type(t) == "number" and t >= 2 then return "aggro" end
   local a = UF.readAura(unit, 1, "HARMFUL|RAID")
-  if a and a.kind ~= nil and not NS.issecret(a.kind) and UF.DEBUFF_COLOUR[a.kind] then return a.kind end
+  if a and not NS.issecret(a.kind) and a.kind ~= nil and UF.DEBUFF_COLOUR[a.kind] then return a.kind end
   return false
 end
 function UF.alert(f)
@@ -774,27 +774,9 @@ function UF.readAura(unit, i, filter)
   return {icon = icon, count = count, kind = kind, duration = duration, expires = expires, index = i, steal = steal}
 end
 local function plain(v) return not NS.issecret(v) and v ~= nil end
--- Each unit owns its instance IDs. Never retain a texture or a timer after
--- the game stops confirming the effect.
-function UF.noteAuras(known, info)
-  if not plain(info) or type(info) ~= "table" then return end
-  if plain(info.removedAuraInstanceIDs) then
-    for _, id in ipairs(info.removedAuraInstanceIDs) do
-      if plain(id) then known.buffs[id], known.debuffs[id] = nil, nil end
-    end
-  end
-  if plain(info.addedAuras) then
-    for _, a in ipairs(info.addedAuras) do
-      if plain(a) and plain(a.auraInstanceID) then
-        if plain(a.isHelpful) and a.isHelpful then known.buffs[a.auraInstanceID] = true
-        elseif plain(a.isHarmful) and a.isHarmful then known.debuffs[a.auraInstanceID] = true end
-      end
-    end
-  end
-end
-
-local function byID(get, unit, id)
-  local a = NS.raw(get, unit, id)
+-- A UNIT_AURA addition can arrive with its picture even when the indexed
+-- lookup is unavailable. Keep it only until removal, refresh or a full update.
+local function unpackAura(a, id)
   if not plain(a) or type(a) ~= "table" then return end
   local icon = a.icon
   if not NS.issecret(icon) and icon == nil then return end
@@ -802,8 +784,48 @@ local function byID(get, unit, id)
     duration = a.duration, expires = a.expirationTime}
 end
 
+function UF.noteAuras(known, info)
+  if not plain(info) or type(info) ~= "table" then return end
+  if plain(info.isFullUpdate) and info.isFullUpdate then
+    known.buffs, known.debuffs = {}, {}
+  end
+  if plain(info.removedAuraInstanceIDs) then
+    for _, id in ipairs(info.removedAuraInstanceIDs) do
+      if plain(id) then known.buffs[id], known.debuffs[id] = nil, nil end
+    end
+  end
+  if plain(info.updatedAuraInstanceIDs) then
+    for _, id in ipairs(info.updatedAuraInstanceIDs) do
+      if plain(id) then
+        if known.buffs[id] then known.buffs[id] = true end
+        if known.debuffs[id] then known.debuffs[id] = true end
+      end
+    end
+  end
+  if plain(info.addedAuras) then
+    for _, a in ipairs(info.addedAuras) do
+      if plain(a) and plain(a.auraInstanceID) then
+        local id = a.auraInstanceID
+        local entry = unpackAura(a, id) or true
+        if plain(a.isHelpful) and a.isHelpful then known.buffs[id] = entry
+        elseif plain(a.isHarmful) and a.isHarmful then known.debuffs[id] = entry end
+      end
+    end
+  end
+end
+
+local function byID(get, unit, id, event)
+  local live = unpackAura(NS.raw(get, unit, id), id)
+  if live then return live end
+  if type(event) == "table" then
+    if plain(event.expires) and type(event.expires) == "number" and event.expires > 0 and event.expires <= GetTime() then return end
+    return event
+  end
+end
+
+UF.combatScans = {}
 function UF.scanAuras(unit, filter, previous, out, limit)
-  local seen = {}
+  local seen, start = {}, #out
   local get = NS.api("UnitAuras", "GetAuraDataByAuraInstanceID")
   local combat = NS.LK.inCombat()
   local ids = combat and get and NS.V(NS.api("UnitAuras", "GetUnitAuraInstanceIDs"), unit, filter)
@@ -811,7 +833,7 @@ function UF.scanAuras(unit, filter, previous, out, limit)
     if not aura then return end
     if plain(aura.aid) then
       if seen[aura.aid] then return end
-      seen[aura.aid] = true
+      seen[aura.aid] = previous[aura.aid] == aura and aura or true
     end
     aura.index = i
     out[#out+1] = {index = i, aura = aura}
@@ -821,7 +843,7 @@ function UF.scanAuras(unit, filter, previous, out, limit)
   if type(ids) == "table" and #ids > 0 then
     for i, id in ipairs(ids) do
       local aura
-      if plain(id) then aura = byID(get, unit, id) end
+      if plain(id) then aura = byID(get, unit, id, previous[id]) end
       add(aura or UF.readAura(unit, i, filter), i)
     end
   else
@@ -832,15 +854,28 @@ function UF.scanAuras(unit, filter, previous, out, limit)
       add(aura, i)
       i = i + 1
     end
-    if combat and get and type(ids) ~= "table" then
-      for id in pairs(previous) do
-        if not seen[id] then add(byID(get, unit, id)) end
+    if combat and #out == start then
+      local packed = NS.V(NS.api("UnitAuras", "GetUnitAuras"), unit, filter)
+      if type(packed) == "table" then
+        for index, a in ipairs(packed) do
+          if plain(a) then
+            local id = plain(a.auraInstanceID) and a.auraInstanceID or nil
+            add(unpackAura(a, id), index)
+          end
+        end
+      end
+    end
+    if combat and type(ids) ~= "table" then
+      for id, event in pairs(previous) do
+        if not seen[id] then add(byID(get, unit, id, event)) end
       end
     end
   end
   if combat and get and type(ids) ~= "table" then
-    -- Retry IDs on the next tick if a read failed. Never draw a cached icon.
-    for id in pairs(previous) do seen[id] = true end
+    for id in pairs(previous) do if not seen[id] then seen[id] = true end end
+  end
+  if combat and (unit == "player" or unit == "target" or unit == "focus") then
+    UF.combatScans[unit .. filter] = #out - start
   end
   return seen
 end

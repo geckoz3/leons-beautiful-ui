@@ -102,7 +102,8 @@ m.scope='Current'; m.refresh()
 local secret = NS.issecret
 NS.issecret = function(v) return v == 100 or secret(v) end
 m.refresh()
-local filtered = m.rows[1].name:GetText()
+local filtered = m.rows[2].name:GetText()
+local opaque = m.rows[2].total:GetText()
 NS.issecret = secret
 __fire('DAMAGE_METER_RESET')
 C_DamageMeter = nil; m.refresh()
@@ -116,8 +117,8 @@ __fire('PLAYER_TARGET_CHANGED')
 local cleared = not m.rows[1]:IsShown()
 C_DamageMeter, Enum, UnitDetailedThreatSituation, UnitCanAttack = old, oldEnum, oldThreat, oldAttack
 m.scope='Current'; m.select('DamageDone')
-return d,scroll,h,rate,tank,cleared,filtered,missing""", ns)
-check("Meters rank and scroll sessions, switch to overall healing and clear target threat", r == ("1. D","2. B","1. H","200   12/s","* 600   100%",True,"1. B","Combat sessions unavailable"), r)
+return d,scroll,h,rate,tank,cleared,filtered,opaque,missing""", ns)
+check("Meters rank and scroll sessions, switch to overall healing and clear target threat", r == ("1. D","2. B","1. H","200   12/s","* 600   100%",True,"2. H","100   12/s","Combat sessions unavailable"), r)
 r = lua(L, """local m = NS.meter
 local old, enums = C_DamageMeter, Enum
 Enum = {DamageMeterSessionType={Current=1, Overall=0}, DamageMeterType={DamageDone=0, HealingDone=2}}
@@ -165,6 +166,38 @@ local result={locked,safe,moved,pos[3],pos[4],NS.get('meter','locked'),not m.dra
 NS.mover.reset('meter')
 return unpack(result)""",ns)
 check("Meter unlock, drag, save, relock and combat guard", r == (True,True,True,43,-11,True,True),r)
+Lboss, nsboss = boot(saved="{schema=2, setupDone=true}")
+r = lua(Lboss, """local m=NS.meter
+Enum={DamageMeterSessionType={Current=1,Overall=0},DamageMeterType={DamageDone=0,HealingDone=2}}
+local hidden=__secret(3400)
+C_DamageMeter={GetCombatSessionFromType=function(scope,kind)
+ return {combatSources={{name='First', totalAmount=hidden, amountPerSecond=__secret(170)},
+ {name=__secret('Second'),totalAmount=__secret(2400),amountPerSecond=__secret(120)}}}
+end}
+__combat=true; m.select('DamageDone')
+local live=m.rows[1]:IsShown() and m.rows[2]:IsShown() and m.empty:GetText()==''
+local bar=issecretvalue(m.rows[1]._val) and issecretvalue(m.rows[2]._max)
+m.select('HealingDone')
+local result=m.rows[1].total:GetText()
+local liveAPI=C_DamageMeter.GetCombatSessionFromType
+m.scope='Overall'
+C_DamageMeter.GetCombatSessionFromType=function() return {combatSources={{name='First',totalAmount=600}}} end
+m.refresh()
+C_DamageMeter.GetCombatSessionFromType=liveAPI; m.refresh()
+C_DamageMeter.GetCombatSessionFromType=function() return {combatSources={}} end; m.refresh()
+local saved=m.rows[1].total:GetText()=='600' and m.caption:GetText()=='Last known'
+local A,F=NS.auras,NS.uf.frames.player
+local added={auraInstanceID=33,icon=__secret(136071),isHarmful=true,applications=__secret(2)}
+__fire('UNIT_AURA','player',{addedAuras={added}}); A.update()
+local active=F.auraCount==1 and #A.shownOf('debuffs')==1
+__fire('UNIT_AURA','player',{removedAuraInstanceIDs={33}}); A.update()
+local gone=F.auraCount==0 and #A.shownOf('debuffs')==0
+C_UnitAuras.GetUnitAuras=function(unit,filter)
+ if unit=='player' and filter=='HELPFUL' then return {{icon=88,auraInstanceID=123}} end
+end
+A.update(); NS.uf.auraUpdate(F)
+return live,bar,result,saved,active,gone,F.auraCount,#A.shownOf('buffs'),NS.uf.combatScans.playerHELPFUL""",nsboss)
+check("Boss combat passes restricted data to native bars and refreshes auras from events and lists",r==(True,True,"12.3K   12.3K/s",True,True,True,1,1,1),r)
 check("no errors at login", ns.lastError is None and "error" not in chat(L).lower(), (ns.lastError, chat(L)[-300:]))
 res = lua(L, '''local out = {}
 for _, k in ipairs(NS.ui.order) do local ok, e = pcall(NS.ui.open, k); if not ok or NS.ui.pages[k].failed then
