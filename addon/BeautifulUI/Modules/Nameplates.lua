@@ -391,23 +391,33 @@ end
 function NP.plateOf(unit)
   local get = NS.api("NamePlate", "GetNamePlateForUnit")
   local plate = get and NS.V(get, unit)
-  return type(plate) == "table" and plate or nil
+  if type(plate) ~= "table" or (plate.IsForbidden and plate:IsForbidden()) then return nil end
+  return plate
 end
--- friendly plates join only with Friendly plates on
+function NP.party(unit)
+  if not NS.V(UnitIsPlayer, unit) then return false end
+  if NS.V(UnitInParty, unit) then return true end
+  local guid = NS.V(UnitGUID, unit)
+  if not guid then return false end
+  for i = 1, 4 do
+    if guid == NS.V(UnitGUID, "party" .. i) then return true end
+  end
+  return false
+end
 function NP.wanted(unit)
   -- Gathering objects can receive a plate token without being a unit.
   local guid = NS.V(UnitGUID, unit)
   if type(guid) == "string" and guid:match("^GameObject%-") then return false end
   if NS.V(UnitIsPlayer, unit) == false and NS.V(UnitIsConnected, unit) == false
       and not NS.V(UnitName, unit) and (NS.V(UnitHealthMax, unit) or 0) == 0 then return false end
-  if NS.get("nameplates", "friendly") then return true end
+  if NP.party(unit) or NS.get("nameplates", "friendly") then return true end
   return NS.V(UnitCanAttack, "player", unit) and true or false
 end
 -- (1.38.2) name only: a friend outside your group. Your party and raid keep the whole plate (health matters there),
 -- and so does anyone the game won't call a friend (a hidden answer must never take an enemy's bar away)
 function NP.nameOnly(unit)
   if NS.V(rawget(_G, "UnitIsFriend"), "player", unit) ~= true then return false end
-  if NS.V(rawget(_G, "UnitInParty"), unit) or NS.V(rawget(_G, "UnitInRaid"), unit) then return false end
+  if NP.party(unit) or NS.V(rawget(_G, "UnitInRaid"), unit) then return false end
   return true
 end
 -- the game's own look on a plate fades out (alpha only: its frames keep working), and back when ours isn't on it.
@@ -425,6 +435,12 @@ function NP.fadeOne(part, on)
 end
 function NP.fadeGame(plate, on)
   local mine = NP.plates[plate]
+  -- Some group labels are drawn directly on the plate.
+  if plate.GetRegions then
+    for _, region in ipairs({plate:GetRegions()}) do
+      if region.GetObjectType and region:GetObjectType() == "FontString" then NP.fadeOne(region, on) end
+    end
+  end
   NP.fadeOne(rawget(plate, "UnitFrame"), on)
   local ok, kids = pcall(function() return {plate:GetChildren()} end)
   if ok then for _, k in ipairs(kids) do if k ~= mine then NP.fadeOne(k, on) end end end
@@ -458,11 +474,17 @@ function NP.added(unit)
   NP.fadeGame(plate, true)
   f:SetShown(NP.allowed())
   NP.update(f)
+  if NP.party(unit) and C_Timer and C_Timer.After then
+    C_Timer.After(0.2, function()
+      if NP.on and NP.byUnit[unit] == f and NP.plateOf(unit) == plate then NP.fadeGame(plate, true) end
+    end)
+  end
 end
 function NP.removed(unit)
   local f = NP.byUnit[unit]
   if not f then return end
   NP.byUnit[unit] = nil
+  NP.fadeGame(f.plate, false)
   f.unit = false
   f.cast.casting = false
   f.cast:Hide()
@@ -505,6 +527,8 @@ function NP.each(fn) for _, f in pairs(NP.byUnit) do fn(f) end end
 NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
   enable = function()
     NP.on = true
+    NS.on("GROUP_ROSTER_UPDATE", function() if NP.on then NP.rebind() end end)
+    NS.on("PLAYER_ENTERING_WORLD", function() if NP.on then NP.rebind() end end)
     NS.on("PLAYER_GUILD_UPDATE", function() if NP.on then NP.each(NP.identity) end end)
     NS.on("NAME_PLATE_UNIT_ADDED", function(u) if NP.on then NP.added(u) end end)
     NS.on("NAME_PLATE_UNIT_REMOVED", function(u) if NP.on then NP.removed(u) end end)

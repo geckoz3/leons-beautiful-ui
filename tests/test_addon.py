@@ -2358,8 +2358,17 @@ NP.identity(f)
 return name, guild, visible, npc, hidden, f.name:GetText()""", ns51)
 check("Player plates show surnames and guilds and clear them on reuse", r == ("Baliwood Haomarush", "<Dragonforce>", True, "Baliwood", True, "Mira"), r)
 r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2; local h = f.htext:IsShown()
-__units.nameplate2.group = true; NP.added('nameplate2'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
-__units.nameplate2.group = nil; NP.added('nameplate2')
+__units.nameplate2.group = true; __fire('GROUP_ROSTER_UPDATE'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
+NS.set('nameplates', 'friendly', false)
+assert(NP.byUnit.nameplate2 == f and f.body.shown and NamePlate2.UnitFrame:GetAlpha() == 0)
+__units.nameplate2.group = nil; __fire('GROUP_ROSTER_UPDATE')
+assert(not NP.byUnit.nameplate2 and NamePlate2.UnitFrame:GetAlpha() == 1)
+local original = UnitGUID
+UnitGUID = function(u) if u == 'party1' or u == 'nameplate2' then return 'Player-1-1234' end return original(u) end
+__fire('GROUP_ROSTER_UPDATE')
+assert(NP.byUnit.nameplate2 == f and not f.nameOnly)
+UnitGUID = original
+NS.set('nameplates', 'friendly', true)
 return h, g[1], g[2], g[3], f.nameOnly""", ns51)
 check("(1.38.2) a name-only plate has no health text over the name; your party or raid keeps the whole plate", r == (False, False, True, True, True), r)
 r = lua(L51, """local NP = NS.plates; NamePlate1.UnitFrame:SetAlpha(1); local a = NamePlate1.UnitFrame:GetAlpha()
