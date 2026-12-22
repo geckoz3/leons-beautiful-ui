@@ -5,6 +5,7 @@ for fixes and restyles.
 
 ## 1.67.1 (2026-12-21)
 - **Nameplates** include personal effects visible only on plates and use a game-rendered row when combat scans are empty. Chat identifies blocked actions when WoW supplies details.
+- **Action bars** 4 and 5 stack buttons vertically by default. Use Fill down columns on each bar to change the order without moving keybinds.
 
 ## 1.67.0 (2026-12-21)
 - **Action bars** 4 and 5 fill down columns by default. Toggle Fill down columns on each bar to choose its order without changing keybinds.
