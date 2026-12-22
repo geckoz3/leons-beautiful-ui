@@ -787,7 +787,7 @@ local function unpackAura(a, id)
   local icon = a.icon
   if not NS.issecret(icon) and icon == nil then return end
   return {aid = id, icon = icon, count = a.applications, kind = a.dispelName,
-    duration = a.duration, expires = a.expirationTime}
+    duration = a.duration, expires = a.expirationTime, source = a.sourceUnit}
 end
 
 function UF.noteAuras(known, info)

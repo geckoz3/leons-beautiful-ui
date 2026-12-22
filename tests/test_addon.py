@@ -1123,6 +1123,30 @@ __castUnit = "player"; __units.target, __auras.target, __auras.nameplate1 = old,
 __fire("UNIT_AURA", "nameplate1")
 return count,icon,spell,stopped,drain,not f.cast.casting""", ns14)
 check("target events supply only my debuff and the matching plate cast", r == (1,222,"Bolt",True,"Drain",True), r)
+r = lua(L14, """local f = NS.plates.byUnit.nameplate1
+local prev, list = __auras.nameplate1, C_UnitAuras.GetUnitAuras
+__combat = true
+__auras.nameplate1 = nil
+C_UnitAuras.GetUnitAuras = function(u, filter)
+  if u == "nameplate1" and filter == "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY" then
+    return {{icon=555, auraInstanceID=171, applications=2}}
+  end
+end
+__fire("UNIT_AURA","nameplate1")
+local count, icon = f.auraCount, f.debuffs[1].icon.file
+C_UnitAuras.GetUnitAuras = list
+__fire("UNIT_AURA","nameplate1")
+local native = f.personalRow and f.personalRow:IsShown()
+NS.plates.removed("nameplate1")
+assert(not f.personalRow:IsShown() and not f.rowUnit)
+NS.plates.added("nameplate1")
+assert(f.rowUnit == "nameplate1" and f.personalRow:IsShown())
+__combat = false
+__auras.nameplate1 = prev
+__fire("PLAYER_REGEN_ENABLED")
+__fire("ADDON_ACTION_BLOCKED","Example","ExampleAction")
+return count,icon,native,not f.personalRow:IsShown(),NS.lastBlocked.action""", ns14)
+check("combat plate list, native fallback, recovery and blocked action reporting", r == (1,555,True,True,"ExampleAction"), r)
 r = lua(L14, """__units.nameplate1.hp = 250; __fire('UNIT_HEALTH', 'nameplate1'); local f = NS.plates.byUnit.nameplate1; local t = f.htext:GetText(); local v = f.health:GetValue()
 NS.set('nameplates', 'size', 'S'); local small = f.htext.shown; NS.set('nameplates', 'size', 'M'); __units.nameplate1.hp = 700
 return t, v, small, f.body:GetWidth()""", ns14)

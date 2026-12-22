@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.67.1 (2026-12-21)
+- **Nameplates** include personal effects visible only on plates and use a game-rendered row when combat scans are empty. Chat identifies blocked actions when WoW supplies details.
+
 ## 1.67.0 (2026-12-21)
 - **Action bars** 4 and 5 fill down columns by default. Toggle Fill down columns on each bar to choose its order without changing keybinds.
 

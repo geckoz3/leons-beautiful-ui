@@ -6,6 +6,7 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["WoW blocked %s from calling %s."] = "WoW blocked %s from calling %s.",
   ["Fill down columns"] = "Fill down columns",
   ["Fill each column from top to bottom before moving right. Turn off to fill across rows. Keybinds stay with their buttons."] = "Fill each column from top to bottom before moving right. Turn off to fill across rows. Keybinds stay with their buttons.",
   ["Casters, elites and rares"] = "Casters, elites and rares",
