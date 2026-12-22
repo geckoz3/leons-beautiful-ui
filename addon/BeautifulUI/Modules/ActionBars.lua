@@ -51,7 +51,7 @@ function AB.modern()
 end
 -- is this bar wanted by the settings
 function AB.rows() return math.max(1, math.min(3, tonumber(NS.get("actionbars", "rows")) or 2)) end
--- (1.39) a bar's own settings (Each bar card): {buttons, columns, shown, size}; nil where it follows the others
+-- (1.39) a bar's own settings (Each bar card): {buttons, columns, shown, size, downFirst}; nil where it follows the others
 function AB.own(d)
   local t = NS.get("actionbars", "shapes")
   return type(t) == "table" and type(t[d.id]) == "table" and t[d.id] or nil
@@ -452,11 +452,29 @@ function AB.drifted(d)
   end
   return n
 end
+-- The two side bars are vertical by default. Only change visual positions,
+-- keeping the native slot, hotkey and paging on each original button.
+function AB.downFirst(d)
+  local o = AB.own(d)
+  if o and o[5] ~= nil then return o[5] end
+  return d.side == true
+end
+function AB.cell(index, n, cols, down)
+  if not down then return index % cols, math.floor(index / cols) end
+  -- Give the first columns one extra slot when the last row is incomplete.
+  local short = math.floor(n / cols)
+  local tall = n % cols
+  local split = tall * (short + 1)
+  if index < split then return math.floor(index / (short + 1)), index % (short + 1) end
+  index = index - split
+  return tall + math.floor(index / short), index % short
+end
 function AB.layout(d)
   if not d.holder then return end
   NS.LK.safe("ab layout " .. d.id, function()
     local s = AB.size(d)
     local n, cols = AB.shape(d)
+    local down = AB.downFirst(d)
     AB.placing = true
     for i, b in ipairs(d.buttons) do
       if i <= n then
@@ -464,7 +482,8 @@ function AB.layout(d)
         b:SetSize(s, s)
         AB.fit(b)
         b:ClearAllPoints()
-        local x, y = ((i - 1) % cols) * (s + AB.GAP), -math.floor((i - 1) / cols) * (s + AB.GAP)
+        local col, row = AB.cell(i - 1, n, cols, down)
+        local x, y = col * (s + AB.GAP), -row * (s + AB.GAP)
         rawset(b, "buiSpot", {x, y})
         b:SetPoint("TOPLEFT", d.holder, "TOPLEFT", x, y)
       else

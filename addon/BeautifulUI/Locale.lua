@@ -6,6 +6,8 @@ local _, NS = ...
 NS = NS or {}
 
 local T = {
+  ["Fill down columns"] = "Fill down columns",
+  ["Fill each column from top to bottom before moving right. Turn off to fill across rows. Keybinds stay with their buttons."] = "Fill each column from top to bottom before moving right. Turn off to fill across rows. Keybinds stay with their buttons.",
   ["Casters, elites and rares"] = "Casters, elites and rares",
   ["General includes conversations from the dedicated tabs. Resize the window to fit more tabs or click the final count to see the rest."] = "General includes conversations from the dedicated tabs. Resize the window to fit more tabs or click the final count to see the rest.",
   ["Right-click food or drinks outside combat. At a merchant, right-click sells the item."] = "Right-click food or drinks outside combat. At a merchant, right-click sells the item.",
@@ -857,7 +859,7 @@ T.GUIDE = {
     {"Group changes", "A member who changes group in a fight keeps their spot until it ends; their frame always shows the right person."},
   }},
   {"Action bars", "Your bars in Beautiful UI's places and look; the buttons, keybinds and paging stay the game's own.", {
-    {"Action bar 1 to 8", "The bars are numbered like the game's: Action bar 1 to 8, plus the stance and pet bars. The Each bar card has a tab for each one: whether it shows, its scale and its buttons, rows and columns. Click a bar's box in move-frames mode for the same settings. Out of the box bars 1 and 2 stack at the bottom, 4 and 5 stand at the right edge, and 6 to 8 show when the game had them on; turn on any other with Show this bar."},
+    {"Action bar 1 to 8", "The bars are numbered like the game's: Action bar 1 to 8, plus the stance and pet bars. The Each bar card has a tab for each one: whether it shows, its scale and its buttons, rows and columns. Bars 4 and 5 fill down columns by default. Use Fill down columns to change the order on any bar. Click a bar's box in move-frames mode for the same settings. Out of the box bars 1 and 2 stack at the bottom, 4 and 5 stand at the right edge, and 6 to 8 show when the game had them on; turn on any other with Show this bar."},
     {"Pet and stance bars", "Above the bottom bars: your pet's buttons while you have a pet, and your stances, forms or auras. Every game action bar is taken over: none stays on screen."},
     {"Placing them, keybinds", "Each bar moves on its own in move-frames mode. Until you move one, it follows the size and position of the bars below it. Shortened: S for Shift, C for Ctrl, A for Alt, M4 for mouse button 4. Macro names can go too."},
     {"Experience and reputation", "These strips replace the game's experience and reputation bars. Experience is purple with rested progress in blue and a tick every tenth. The watched faction uses its standing colour. Point at one for its numbers. At the top level reputation takes experience's place (Action bars card)."},

@@ -2463,6 +2463,28 @@ c.rows[1][3](10); c.rows[2][3](2); local v = NS.get('actionbars', 'shapes').bar1
 local a, b = v[1], v[2]; c.rows[3][3](10); local r2 = c.rows[2][2](); NS.set('actionbars', 'shapes', nil)
 return fail, a, b, r2, c.rows[1][2]()""", ns53)
 check("(1.37) the Each bar card: Buttons 10, then Rows 2 makes 5 columns; Columns 10 makes 1 row", r == (None, 10, 5, 1, 12), r)
+r = lua(L53, """local AB = NS.bars
+NS.set("actionbars","shapes",{bar4={12,3},bar5={12,3}})
+for _, id in ipairs({"bar4","bar5"}) do
+  for i, button in ipairs(AB.bars[id].buttons) do
+    local p = button.points[1]
+    assert(p[4] == math.floor((i-1)/4)*40 and p[5] == -((i-1)%4)*40)
+  end
+end
+for n=1,12 do for cols=1,n do
+  local used = {}
+  for i=0,n-1 do
+    local x,y = AB.cell(i,n,cols,true)
+    assert(x >= 0 and x < cols and y >= 0 and y < math.ceil(n/cols) and not used[y*cols+x])
+    used[y*cols+x] = true
+  end
+end end
+NS.set("actionbars","shapes",{bar4={12,3,nil,nil,false},bar1={12,3,nil,nil,true}})
+local s = NS.profiles.export()
+NS.set("actionbars","shapes",nil)
+assert(NS.profiles.import(s))
+return AB.downFirst(AB.byId.bar4), AB.downFirst(AB.byId.bar1)""", ns53)
+check("side bars stack vertically, partial grids fit and per-bar overrides survive sharing", r == (False, True), r)
 check("no errors from the 1.37 bar shapes", ns53.lastError is None, ns53.lastError)
 L54, ns54 = boot(saved="{schema = 2, setupDone = true}", before="""function IsEquippedAction(a) return a == 3 end""")
 r = lua(L54, """local B = NS.bars.bars; NS.set('actionbars', 'shapes', {bar2 = {12, 3}}); __runTimers()
