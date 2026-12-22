@@ -249,13 +249,71 @@ function NP.alias(unit)
   if NS.V(UnitIsUnit, unit, "target") then return "target" end
   if NS.V(UnitIsUnit, unit, "focus") then return "focus" end
 end
+local personal = "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY"
+local function initEffect(button)
+  local icon = button:CreateTexture(nil, "ARTWORK")
+  icon:SetAllPoints()
+  icon:SetTexCoord(.08, .92, .08, .92)
+  button:SetIcon(icon)
+  local cd = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate")
+  cd:SetAllPoints()
+  cd:EnableMouse(false)
+  button:SetDurationCooldown(cd)
+  local count = NS.unitText(button, 10)
+  count:SetPoint("BOTTOMRIGHT", -1, 1)
+  button:SetApplicationCount(count, {})
+end
+
+-- A client-managed row can still render effects when no icon data reaches Lua.
+-- Keep one per reusable plate, and never display both renderers together.
+local function nativeEffects(f, enabled, below)
+  local row = rawget(f, "personalRow")
+  if not enabled then
+    if row then row:Hide() end
+    return
+  end
+  if row == false or (rawget(f, "rowRetry") and NS.LK.inCombat()) then return end
+  f.rowRetry = false
+  local ok = pcall(function()
+    if not row then
+      row = CreateFrame("AuraContainer", nil, f, "CustomAuraContainerTemplate")
+      row:SetSize(1, 1)
+      row:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4)
+      row:AddAuraGroup("personal", personal, {
+        maxFrameCount = NP.MAX_DEBUFFS, initializeFrame = initEffect,
+        layout = {elementWidth = 20, elementHeight = 20, elementSpacing = 2, lineSpacing = 2},
+      })
+      row:SetFlowLayoutMaximumLineSize(100)
+      f.personalRow = row
+    end
+    if rawget(f, "rowBelow") ~= below then
+      row:ClearAllPoints()
+      if below then row:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -21)
+      else row:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4) end
+      f.rowBelow = below
+    end
+    if rawget(f, "rowUnit") ~= f.unit then
+      row:SetUnit(f.unit)
+      f.rowUnit = f.unit
+    end
+    row:Show()
+    row:UpdateAllAuras()
+  end)
+  if not ok then
+    if row then row:Hide() end
+    if NS.LK.inCombat() then f.rowRetry = true else f.personalRow = false end
+  end
+end
+
 function NP.auras(f)
   local n = 0
+  local enemy = false
   local function scan(unit, filter)
-    for i = 1, 40 do
+    local effects = {}
+    NS.uf.scanAuras(unit, filter, {}, effects, filter == "HARMFUL" and 40 or NP.MAX_DEBUFFS)
+    for _, entry in ipairs(effects) do
+      local a = entry.aura
       if n >= NP.MAX_DEBUFFS then break end
-      local a = NS.uf.readAura(unit, i, filter)
-      if not a then break end
       if filter ~= "HARMFUL" or (not NS.issecret(a.source) and a.source == "player") then
         n = n + 1
         local b = f.debuffs[n]
@@ -271,7 +329,9 @@ function NP.auras(f)
   if NS.get("nameplates", "debuffs") then
     local alt = NP.alias(f.unit)
     if NS.V(UnitCanAttack, "player", f.unit) or (alt and NS.V(UnitCanAttack, "player", alt)) then
-      if alt then scan(alt, "HARMFUL|PLAYER") end
+      enemy = true
+      scan(f.unit, personal)
+      if n == 0 and alt then scan(alt, "HARMFUL|PLAYER") end
       if n == 0 then scan(f.unit, "HARMFUL|PLAYER") end
       -- When the filtered list is unavailable, require explicit ownership.
       if n == 0 and alt then scan(alt, "HARMFUL") end
@@ -280,6 +340,7 @@ function NP.auras(f)
   end
   for i = n + 1, NP.MAX_DEBUFFS do f.debuffs[i]:Hide(); f.debuffs[i].dur = false end
   local below = NS.get("nameplates", "auraPlace") == "below"
+  nativeEffects(f, enemy and n == 0, below)
   local prev
   for i = 1, n do
     local b = f.debuffs[i]
@@ -490,7 +551,7 @@ function NP.added(unit)
     NP.count = NP.count + 1
   end
   if f.unit and NP.byUnit[f.unit] == f then NP.byUnit[f.unit] = nil end
-  if not NP.wanted(unit) then f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
+  if not NP.wanted(unit) then nativeEffects(f, false); f.rowUnit = false; f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
   f.unit, f.cast.unit = unit, unit
   f.nameOnly = NP.nameOnly(unit)
   NP.byUnit[unit] = f
@@ -507,6 +568,8 @@ function NP.removed(unit)
   local f = NP.byUnit[unit]
   if not f then return end
   NP.byUnit[unit] = nil
+  nativeEffects(f, false)
+  f.rowUnit = false
   NP.fadeGame(f.plate, false)
   f.unit = false
   f.cast.casting = false
@@ -583,7 +646,8 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     end)
     NS.on("CVAR_UPDATE", function(name) if NP.on and (name == nil or tostring(name):lower() == "nameplateshowenemies") then NP.showAll() end end)
     NS.on("RAID_TARGET_UPDATE", function() NP.each(NP.marker) end)
-    NS.on("PLAYER_REGEN_ENABLED", function() NP.each(NP.paint) end)
+    NS.on("PLAYER_REGEN_ENABLED", function() NP.each(NP.paint); NP.each(NP.auras) end)
+    NS.on("PLAYER_REGEN_DISABLED", function() NP.each(NP.auras) end)
     NS.on("UNIT_CLASSIFICATION_CHANGED", function(u) local f = NP.on and NP.byUnit[u]; if f then NP.paint(f); NP.target(f) end end)
     -- the refresh warning's pulse, a few times a second
     NS.LK.tick("bui np refresh", 0.1, NP.refreshTick)

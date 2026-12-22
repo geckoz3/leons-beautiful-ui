@@ -377,6 +377,19 @@ function FD.snap()
 end
 NS.on("BUI_SET", function(mod, key) if key == "show" or key == "sideHover" or key == "hide" then FD.sync() end end)
 
+-- Keep the client-provided culprit and action visible when the default
+-- warning reports only that an addon was blocked.
+local function reportBlocked(addon, action)
+  if NS.issecret(addon) or NS.issecret(action) or type(addon) ~= "string" or type(action) ~= "string" then return end
+  local now = GetTime()
+  local last = NS.lastBlocked
+  if last and last.addon == addon and last.action == action and now - last.time < 10 then return end
+  NS.lastBlocked = {addon = addon, action = action, time = now}
+  NS.say(string.format(L["WoW blocked %s from calling %s."], addon, action))
+end
+NS.on("ADDON_ACTION_BLOCKED", reportBlocked)
+NS.on("ADDON_ACTION_FORBIDDEN", reportBlocked)
+
 -- ---------------------------------------------------------------- login
 NS.on("ADDON_LOADED", function(name)
   if name ~= NS.ADDON then return end
