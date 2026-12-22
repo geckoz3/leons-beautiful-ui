@@ -220,15 +220,17 @@ function O.control(parent, K, d, x, y, w)
     c = CreateFrame("Frame", nil, parent)
     c.pick, c.parts = d.pick or "bar1", {}
     local function shape() return AB.shape(AB.byId[c.pick]) end
-    local function put(n, cols, on, size)
+    local function put(n, cols, on, size, down)
       local all = NS.LK.copy(get() or {})
       local b = AB.byId[c.pick]
       local o = all[c.pick] or {}
       if on == nil then on = o[3] elseif on == "same" then on = nil end
+      if down == nil then down = o[5] end
+      if down == (b.side == true) then down = nil end
       if size == nil then size = o[4] elseif size == "same" then size = nil end
       n = math.max(1, math.min(b.n, n)); cols = math.max(1, math.min(n, cols))
-      if n == b.n and cols == (b.side and 1 or b.n) and on == nil and size == nil then all[c.pick] = nil
-      else all[c.pick] = {n, cols, on, size} end
+      if n == b.n and cols == (b.side and 1 or b.n) and on == nil and size == nil and down == nil then all[c.pick] = nil
+      else all[c.pick] = {n, cols, on, size, down} end
       set(next(all) and all or nil)
     end
     local function own() return AB.own(AB.byId[c.pick]) or {} end
@@ -255,6 +257,12 @@ function O.control(parent, K, d, x, y, w)
     show:SetPoint("TOPLEFT", 0, top); show:SetWidth(w)
     tipOn(show, L["Show this bar"], L["On or off for this bar. Out of the box bars 1 and 2 show, the side bars 4 and 5, bars 6 to 8 when the game had them on, and the stance and pet bars."])
     table.insert(c.parts, show)
+    local order = K.toggle(c, L["Fill down columns"], function() return AB.downFirst(AB.byId[c.pick]) end,
+      function(v) local n, cols = nc(); put(n, cols, nil, nil, v) end)
+    order:SetPoint("TOPLEFT", 0, top - 28); order:SetWidth(w)
+    tipOn(order, L["Fill down columns"], L["Fill each column from top to bottom before moving right. Turn off to fill across rows. Keybinds stay with their buttons."])
+    table.insert(c.parts, order)
+    top = top - 28
     -- (1.47.0) the bar's scale, in place of its Small/Medium/Large; from a bar's own box the card's Scale slider does it
     local sz = false
     if d.pick then top = top + 28

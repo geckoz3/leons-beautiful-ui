@@ -3,6 +3,9 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.67.0 (2026-12-21)
+- **Action bars** 4 and 5 fill down columns by default. Toggle Fill down columns on each bar to choose its order without changing keybinds.
+
 ## 1.66.10 (2026-12-21)
 - **Nameplates** use matching target and focus updates for your debuffs and enemy casts. Cast bars are taller.
 - **Chat** has a dotted handle for moving the window outside combat. General includes conversations from dedicated tabs. Click the count at the end of the tab row to see the rest.
