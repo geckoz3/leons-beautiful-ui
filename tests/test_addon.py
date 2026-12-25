@@ -937,6 +937,28 @@ local n = NS.uf.detail.total; NS.uf.closeInspect(f); return n""", ns8)
 check("Raid hover shows all three effects even when only two fit", r == 3, r)
 r = lua(L8, "local f = NS.raid.frames[2]; NS.uf.auraUpdate(f); local d = f.auraIcons[1]; local p = d.points[1]; return f.auraCount, p[1], p[2] == f.health, d:GetWidth()", ns8)
 check("debuffs inside the frame at the bottom left, small; one buff fits beside it", r == (2, "BOTTOMLEFT", True, 16), r)
+r = lua(L8, """local f = NS.raid.frames[2]
+local before, guid = __auras.raid2, UnitGUID
+local owner = "A"
+UnitGUID = function(u) if u == "raid2" then return owner end return guid(u) end
+__auras.raid2 = {HARMFUL={{icon=710, auraInstanceID=41}}, HELPFUL={{icon=720, mine=true, auraInstanceID=42}}}
+NS.uf.auraUpdate(f)
+__combat = true; __auras.raid2 = nil
+NS.uf.auraUpdate(f)
+local a = f.auraCount
+NS.uf.onEvent(f, "UNIT_AURA", "raid2", {removedAuraInstanceIDs={41}})
+local b = f.auraCount
+owner = "B"; NS.uf.auraUpdate(f)
+local c = f.auraCount
+local old = C_UnitAuras.GetUnitAuras
+C_UnitAuras.GetUnitAuras = function(u, filter) if u == "raid2" then return {{icon=730,auraInstanceID=43}} end end
+NS.uf.auraUpdate(f)
+local d = f.auraCount
+C_UnitAuras.GetUnitAuras = old
+__combat = false; __auras.raid2 = before; UnitGUID = guid
+NS.uf.auraUpdate(f)
+return a,b,c,d""",ns8)
+check("raid icons recover blank combat scans, clear removals and reset on slot reuse",r == (2,1,0,2),r)
 r = lua(L8, "NS.raid.rangeTick(); local F = NS.raid.frames; return F[1]:GetAlpha(), F[3]:GetAlpha()", ns8)
 check("a raid member out of range fades (the party's Fade out of range)", r == (1, 0.45), r)
 r = lua(L8, "NS.set('party', 'healthText', 'none'); local a = NS.raid.frames[2].htext:GetText(); NS.set('party', 'healthText', 'percent'); return a", ns8)
@@ -1090,6 +1112,32 @@ C_UnitAuras.GetPlayerAuraBySpellID = nil; local r2 = NP.role(); __role = 'DAMAGE
 return table.concat(out, ' | '), quiet, fl, shown, gone, r1, r2""", ns14)
 check("(1.40) tank threat: yellow coming back, blue on another tank, red on anyone else; losing it flashes the plate for a moment (from your own threat event); Righteous Fury means tank colours",
       r == ("1.00 0.85 0.20 | 0.35 0.60 1.00 | 0.90 0.20 0.20", False, 1001.5, True, False, "tank", "dps"), r)
+r = lua(L14, """local NP = NS.plates
+local saved, party, old = UnitGroupRolesAssigned, __units.party1, __units.nameplate1target
+local role = "TANK"
+__units.party1 = {name="Frontline", player=true, hp=10, hpMax=10}
+__units.nameplate1target = __units.party1
+UnitGroupRolesAssigned = function(u) return u == "party1" and role or "NONE" end
+__combat = true
+local f = NP.byUnit.nameplate1
+__fire("UNIT_TARGET","nameplate1")
+local tank = f.threat
+role = "HEALER"; __fire("PLAYER_ROLES_ASSIGNED")
+local heal = f.threat
+role = "DAMAGER"; local dps = NP.threatState("nameplate1")
+__units.nameplate1target = __units.player
+local self = NP.threatState("nameplate1")
+local savedThreat = UnitThreatSituation
+__units.nameplate1target = nil
+role = "TANK"
+UnitThreatSituation = function(u) return u == "party1" and 3 or nil end
+assert(NP.threatState("nameplate1") == "cotank")
+UnitThreatSituation = savedThreat
+__combat = false
+UnitGroupRolesAssigned, __units.party1, __units.nameplate1target = saved, party, old
+NP.paint(f)
+return tank,heal,dps,self""", ns14)
+check("roster roles distinguish a tank from healer and DPS without player threat", r == ("cotank","lost","lost","aggro"),r)
 r = lua(L14, """local old = __units.target; __units.target = __units.nameplate1; __fire('PLAYER_TARGET_CHANGED')
 local f1, f2 = NS.plates.byUnit.nameplate1, NS.plates.byUnit.nameplate2; local L = NS.kit.C.line; local e = f1.body.edge.rgba
 local a = {f1:GetAlpha(), f2:GetAlpha(), e[1] == L[1] and e[2] == L[2]}
@@ -1124,6 +1172,7 @@ __fire("UNIT_AURA", "nameplate1")
 return count,icon,spell,stopped,drain,not f.cast.casting""", ns14)
 check("target events supply only my debuff and the matching plate cast", r == (1,222,"Bolt",True,"Drain",True), r)
 r = lua(L14, """local f = NS.plates.byUnit.nameplate1
+f.personalRow, f.rowUnit = nil, false
 local prev, list = __auras.nameplate1, C_UnitAuras.GetUnitAuras
 __combat = true
 __auras.nameplate1 = nil
@@ -1136,14 +1185,26 @@ __fire("UNIT_AURA","nameplate1")
 local count, icon = f.auraCount, f.debuffs[1].icon.file
 C_UnitAuras.GetUnitAuras = list
 __fire("UNIT_AURA","nameplate1")
+assert(not f.rowUnit and (not rawget(f, "personalRow") or not f.personalRow:IsShown()))
+__combat = false
+__fire("PLAYER_REGEN_ENABLED")
 local native = f.personalRow and f.personalRow:IsShown()
+__combat = true
 NS.plates.removed("nameplate1")
 assert(not f.personalRow:IsShown() and not f.rowUnit)
 NS.plates.added("nameplate1")
+assert(not f.rowUnit and not f.personalRow:IsShown())
+__combat = false
+__fire("PLAYER_REGEN_ENABLED")
 assert(f.rowUnit == "nameplate1" and f.personalRow:IsShown())
 __combat = false
 __auras.nameplate1 = prev
 __fire("PLAYER_REGEN_ENABLED")
+local oldStack = debugstack
+debugstack = function() return "test stack" end
+__fire("ADDON_ACTION_BLOCKED",NS.ADDON,"UNKNOWN()")
+assert(NS.DB().lastBlocked.stack == "test stack")
+debugstack = oldStack
 __fire("ADDON_ACTION_BLOCKED","Example","ExampleAction")
 return count,icon,native,not f.personalRow:IsShown(),NS.lastBlocked.action""", ns14)
 check("combat plate list, native fallback, recovery and blocked action reporting", r == (1,555,True,True,"ExampleAction"), r)
@@ -2396,7 +2457,7 @@ return r1.bg.shown, math.abs(c[1] - t[1]) < 0.01 and math.abs(c[2] - t[2]) < 0.0
 check("(1.36.1) the bag sidebar's pick: a faint wash of the theme's colour with its words in the text colour, so they always read", r == (True, True, 0.2, True), r)
 r = lua(L51, """local NP = NS.plates; local e, f = NP.byUnit.nameplate1, NP.byUnit.nameplate2
 return f.nameOnly, f.body.shown, f.name:GetText(), e.nameOnly, e.body.shown""", ns51)
-check("(1.36.1) a friendly player's plate is just the name, no bar; an enemy keeps its whole plate", r == (True, False, "Mira", False, True), r)
+check("(1.36.1) a friendly player's plate is just the name, no bar; an enemy keeps its whole plate", r == (True, False, "Nora", False, True), r)
 r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2
 local oldName, oldGuild, oldPlayer = UnitName, GetGuildInfo, UnitIsPlayer
 UnitName = function() return "Baliwood", "Haomarush" end
@@ -2410,13 +2471,22 @@ local npc, hidden = f.name:GetText(), not f.guild:IsShown()
 UnitName, GetGuildInfo, UnitIsPlayer = oldName, oldGuild, oldPlayer
 NP.identity(f)
 return name, guild, visible, npc, hidden, f.name:GetText()""", ns51)
-check("Player plates show surnames and guilds and clear them on reuse", r == ("Baliwood Haomarush", "<Dragonforce>", True, "Baliwood", True, "Mira"), r)
+check("Player plates show surnames and guilds and clear them on reuse", r == ("Baliwood Haomarush", "<Dragonforce>", True, "Baliwood", True, "Nora"), r)
 r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2; local h = f.htext:IsShown()
 __units.nameplate2.group = true; __fire('GROUP_ROSTER_UPDATE'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
 NS.set('nameplates', 'friendly', false)
 assert(NP.byUnit.nameplate2 == f and f.body.shown and NamePlate2.UnitFrame:GetAlpha() == 0)
 __units.nameplate2.group = nil; __fire('GROUP_ROSTER_UPDATE')
 assert(not NP.byUnit.nameplate2 and NamePlate2.UnitFrame:GetAlpha() == 1)
+local savedParty, savedRaid = __units.party1, UnitInRaid
+__units.party1 = __units.nameplate2
+__fire('GROUP_ROSTER_UPDATE')
+assert(NP.byUnit.nameplate2 == f and f.body.shown and not f.nameOnly)
+__units.party1 = savedParty
+UnitInRaid = function(u) if u == 'nameplate2' then return 8 end end
+__fire('GROUP_ROSTER_UPDATE')
+assert(NP.byUnit.nameplate2 == f and f.body.shown and not f.nameOnly)
+UnitInRaid = savedRaid
 local original = UnitGUID
 UnitGUID = function(u) if u == 'party1' or u == 'nameplate2' then return 'Player-1-1234' end return original(u) end
 __fire('GROUP_ROSTER_UPDATE')

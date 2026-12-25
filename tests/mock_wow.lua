@@ -360,7 +360,7 @@ function SetItemRef(link, text, button) end
 -- two plates on screen: an enemy creature (nameplate1, skull marker, one of your debuffs on it) and a friendly player
 -- (nameplate2). Each of the game's plates has its own look in a UnitFrame child.
 __units.nameplate1 = {name = "Defias Thug", level = 15, hp = 700, hpMax = 1000, pp = 0, ppMax = 0, reaction = 2}
-__units.nameplate2 = {name = "Mira", class = {"Paladin", "PALADIN"}, level = 60, hp = 3000, hpMax = 4000, pp = 0, ppMax = 0, player = true}
+__units.nameplate2 = {name = "Nora", class = {"Paladin", "PALADIN"}, level = 60, hp = 3000, hpMax = 4000, pp = 0, ppMax = 0, player = true}
 __auras.nameplate1 = {HARMFUL = {{icon = 135812, applications = 0, dispelName = nil, duration = 12, expirationTime = 1010, auraInstanceID = 21, mine = true}}, HELPFUL = {}}
 __plates = {}
 for i = 1, 2 do
