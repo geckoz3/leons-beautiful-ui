@@ -3,6 +3,12 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.68.0 (2026-12-24)
+- **Nameplates** turn blue on another tank and red on a healer or damage dealer. Your own secure tank threat stays green.
+- **Group members** keep full overhead bars when the game exposes their raid membership.
+- New or reused nameplates wait until combat ends to connect the fallback debuff row. Normal debuff icons still update in combat.
+- BeautifulUI saves the latest blocked action and available call stack for troubleshooting.
+
 ## 1.67.1 (2026-12-21)
 - **Nameplates** include personal effects visible only on plates and use a game-rendered row when combat scans are empty. Chat identifies blocked actions when WoW supplies details.
 - **Action bars** 4 and 5 stack buttons vertically by default. Use Fill down columns on each bar to change the order without moving keybinds.
