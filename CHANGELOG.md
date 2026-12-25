@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.70.0 (2026-12-25)
+Your group has styled nameplates again. Reload UI is enough.
+
+- **Nameplates > Group members**: your party and raid show a name and a slim health bar in class colour, styled like
+  your enemies' plates and sized by **Size**. This is the default again. **Name only** still hides the bar.
+- **In dungeons and raids** WoW draws your group's plates and lets no addon touch them. There you now get WoW's thin,
+  small bar in class colour, about as long as ours, with Beautiful UI's font and no buff icons. WoW's level box stays.
+  Your own WoW nameplate options come back when you leave.
+- **Fixed:** the Nameplates page showed WoW friendly plates as Unknown.
+
 ## 1.69.0 (2026-12-24)
 Clean names over your party and raid. Reload UI is enough.
 

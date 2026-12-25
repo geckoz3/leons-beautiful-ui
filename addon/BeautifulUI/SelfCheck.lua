@@ -317,11 +317,13 @@ add("nameplates", "Nameplates", function()
   -- (1.69) the game's own settings for the group plates it draws itself in dungeons and raids
   local game, off = {}, false
   for _, w in ipairs(NP.gameWants()) do
-    local v = NP.gameGet(w[1], w[2])
+    local v = NP.gameGet(w[1], w[2], type(w[3]) == "string")
     if v ~= w[3] then off = true end
     table.insert(game, string.format("%s%s %s", w[1], w[2] and (":" .. w[2]) or "", v == nil and "missing" or v == w[3] and "ok" or "not taken"))
   end
-  return off and "warn" or "pass", string.format("game settings: %s; ", table.concat(game, ", ")) .. string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s; UnitClassification: %s; your class can purge: %s; one plate's game parts: %s",
+  local ok, pw, ph = pcall(NS.api("NamePlate", "GetNamePlateSize") or error)
+  return off and "warn" or "pass", string.format("game settings: %s; small bars in this instance: %s; game plate size: %s; game fonts ours: %d of %d; ", table.concat(game, ", "),
+    NP.compact() and "yes" or "no", ok and string.format("%.0f x %.0f", pw or 0, ph or 0) or "?", NP.fontsSet or 0, #NP.FONTS) .. string.format("plates made: %d; on screen now: %d (game look faded on %d); GetNamePlates: %s; UnitThreatSituation: %s; GetSpecializationRole: %s; threat role now: %s; UnitClassification: %s; your class can purge: %s; one plate's game parts: %s",
     NP.count, shown, faded, NS.api("NamePlate", "GetNamePlates") and "yes" or "no", NS.LK.fn("UnitThreatSituation") and "yes" or "no",
     NS.LK.fn("GetSpecializationRole") and "yes" or "no", NP.role(), NS.LK.fn("UnitClassification") and "yes" or "no",
     NP.canPurge and (NP.canPurge() and "yes" or "no") or "?", #parts > 0 and table.concat(parts, ", ") or "none")

@@ -616,12 +616,13 @@ end, function() drawStates() end)
 local function updateFriendlyStatus()
   if not O.friendlyStatus then return end
   local get = C_CVar and C_CVar.GetCVar or GetCVar
-  local value = NS.V(get, "nameplateShowFriends")
+  local value = NS.V(get, "nameplateShowFriendlyPlayers") or NS.V(get, "nameplateShowFriends")
   local state = value == "1" and L["On"] or value == "0" and L["Off"] or L["Unknown"]
   O.friendlyStatus:SetText(L["WoW friendly plates"] .. ": " .. state)
 end
 NS.on("CVAR_UPDATE", function(key)
-  if not key or tostring(key):lower() == "nameplateshowfriends" then updateFriendlyStatus() end
+  key = key and tostring(key):lower()
+  if not key or key == "nameplateshowfriendlyplayers" or key == "nameplateshowfriends" then updateFriendlyStatus() end
 end)
 
 UI.addPage("nameplates", L["Nameplates"], function(pf, K)

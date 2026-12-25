@@ -279,9 +279,9 @@ opt({mod = "nameplates", key = "healthText", kind = "choice", default = "percent
   choices = {{"percent", "Percent"}, {"value", "Health"}, {"both", "Both"}, {"none", "None"}}})
 opt({mod = "nameplates", key = "friendly", kind = "toggle", default = true, card = "Nameplates", label = "Friendly plates",
   tip = "Shift+V toggles friendly plates in WoW. This switch shows friends outside your group with their name and guild. Your party and raid follow Group members."})
-opt({mod = "nameplates", key = "group", kind = "choice", default = "name", card = "Nameplates", label = "Group members",
-  tip = "How your party and raid show overhead. Name: just the name in class colour. Health bar: a slim bar under it. In dungeons and raids WoW draws these itself, so its own bar and level show there.",
-  choices = {{"name", "Name"}, {"bar", "Health bar"}}})
+opt({mod = "nameplates", key = "group", kind = "choice", default = "bar", card = "Nameplates", label = "Group members",
+  tip = "How your party and raid show overhead. Name and bar: a slim plate in class colour, like your enemies' plates. Name only: no bar. WoW draws these itself in dungeons and raids, so its own thin bar and level box show there.",
+  choices = {{"bar", "Name and bar"}, {"name", "Name only"}}})
 opt({mod = "nameplates", key = "targetSize", kind = "choice", default = 125, card = "Nameplates", label = "Target size",
   tip = "How much bigger your target's plate is than the others.",
   choices = {{100, "100%"}, {115, "115%"}, {125, "125%"}, {140, "140%"}}})
