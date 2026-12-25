@@ -606,6 +606,14 @@ function UF.onEvent(f, e, u, info)
   if e == "UNIT_AURA" then
     if u and u ~= f.unit then return end
     if rawget(f, "auraIDs") then UF.noteAuras(f.auraIDs, info) end
+    local compact = rawget(f, "raidPictures")
+    if compact and not NS.issecret(info) and type(info) == "table" and not NS.issecret(info.removedAuraInstanceIDs) and type(info.removedAuraInstanceIDs) == "table" then
+      for _, id in ipairs(info.removedAuraInstanceIDs) do
+        if not NS.issecret(id) then
+          for _, known in pairs(compact) do known[id] = nil end
+        end
+      end
+    end
     if f.auraRow then UF.auraUpdate(f) end
     UF.alert(f)
   elseif e == "UNIT_THREAT_SITUATION_UPDATE" then UF.alert(f)
@@ -1157,7 +1165,26 @@ function UF.auraUpdate(f)
   if o.side and o.side() == "inside" then big = math.min(16, math.max(10, math.floor(h * 0.42))); small = big end
   local n = 0
   local exists = NS.V(UnitExists, f.unit)
+  -- Raid slots are reused. Never replay icons for a previous occupant.
+  local pictures
+  if o.insideLimit then
+    local guid = NS.V(UnitGUID, f.unit)
+    if not exists or (guid and guid ~= rawget(f, "raidAuraGUID")) then f.raidPictures = nil end
+    if guid then f.raidAuraGUID = guid end
+    pictures = rawget(f, "raidPictures") or {}
+    f.raidPictures = pictures
+  end
   local function fill(filter, harm, size)
+    if pictures then
+      local list = {}
+      pictures[filter] = UF.scanAuras(f.unit, filter, pictures[filter] or {}, list, max)
+      for _, entry in ipairs(list) do
+        if n >= o.insideLimit then break end
+        n = n + 1
+        UF.showAura(icons[n], entry.aura, harm, filter, size)
+      end
+      return
+    end
     local got = 0
     for i = 1, 40 do
       if got >= max or (o.insideLimit and n >= o.insideLimit) then break end

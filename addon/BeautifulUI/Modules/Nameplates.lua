@@ -134,7 +134,7 @@ function NP.role()
   if mode ~= "auto" then return mode end
   local spec = NS.V(rawget(_G, "GetSpecialization"))
   local role = spec and NS.V(rawget(_G, "GetSpecializationRole"), spec)
-  if role == "TANK" then return "tank" end
+  if role == "TANK" or NS.V(rawget(_G, "UnitGroupRolesAssigned"), "player") == "TANK" then return "tank" end
   if role == nil and NP.tankAura() then return "tank" end
   return "dps"
 end
@@ -145,34 +145,60 @@ function NP.tankAura()
   for _, id in ipairs(NP.TANK_AURAS) do if NS.V(get, id) then return true end end
   return false
 end
--- (1.40) who the creature is hitting is another tank (their group role, or the raid's main tank)
-function NP.onOtherTank(unit)
-  local t = unit .. "target"
-  if not NS.V(UnitExists, t) or NS.V(UnitIsUnit, t, "player") then return false end
-  if NS.V(rawget(_G, "UnitGroupRolesAssigned"), t) == "TANK" then return true end
-  return NS.V(rawget(_G, "GetPartyAssignment"), "MAINTANK", t) and true or false
+-- Some clients report roles only on the roster token, not nameplateNtarget.
+local function groupRole(t)
+  if NS.V(rawget(_G, "GetPartyAssignment"), "MAINTANK", t) then return "TANK" end
+  local r = NS.V(rawget(_G, "UnitGroupRolesAssigned"), t)
+  if r == "TANK" or r == "HEALER" or r == "DAMAGER" then return r end
 end
--- a creature in a fight, by your threat on it (1.40: a state, then its colour). Tank: secure (green) while you hold it,
--- losing (orange) when someone is about to take it, gaining (yellow) when it's coming back to you, cotank (blue) when
--- another tank has it, lost (red) when it's on anyone else. Damage or healer: close (orange) when you're about to pull
--- it, aggro (red) when it's on you. nil: no threat colour (out of a fight, a player, or the game hides it)
+
+local function targetRole(unit)
+  local t = unit .. "target"
+  if not NS.V(UnitExists, t) then return end
+  if NS.V(UnitIsUnit, t, "player") then return "self" end
+  local r = groupRole(t)
+  if r then return r end
+  local index = NS.V(rawget(_G, "UnitInRaid"), t)
+  if type(index) == "number" and index > 0 then
+    r = groupRole("raid" .. index)
+    if r then return r end
+  end
+  for i = 1, 4 do
+    local token = "party" .. i
+    if NS.V(UnitIsUnit, t, token) then return groupRole(token) end
+  end
+end
+
+-- Some enemies expose no target token. A party member with tanking threat
+-- still identifies the holder, even if the player has no threat entry.
+local function victim(unit)
+  local role = targetRole(unit)
+  if role then return role end
+  local threat = rawget(_G, "UnitThreatSituation")
+  for i = 1, 4 do
+    local token = "party" .. i
+    if NS.V(UnitExists, token) then
+      local status = NS.V(threat, token, unit)
+      if type(status) == "number" and status >= 2 then return groupRole(token) end
+    end
+  end
+end
+
 function NP.threatState(unit)
   local role = NP.role()
   if role == "off" or NS.V(UnitIsPlayer, unit) then return nil end
   local s = NS.V(rawget(_G, "UnitThreatSituation"), "player", unit)
-  if role == "tank" then
-    if s == 3 then return "secure" end
-    if s == 2 then return "losing" end
-    if s == 1 then return "gaining" end
-    if NS.V(UnitAffectingCombat, unit) and NS.V(UnitCanAttack, "player", unit) then
-      return NP.onOtherTank(unit) and "cotank" or "lost"
-    end
-    return nil
+  if type(s) == "number" and s >= 2 then
+    if role ~= "tank" then return "aggro" end
+    return s == 3 and "secure" or "losing"
   end
-  if type(s) ~= "number" then return nil end
-  if s >= 2 then return "aggro" end
-  if s == 1 then return "close" end
-  return nil
+  if NS.V(UnitAffectingCombat, unit) and NS.V(UnitCanAttack, "player", unit) then
+    local who = victim(unit)
+    if who == "self" then return role == "tank" and "secure" or "aggro" end
+    if who == "TANK" then return "cotank" end
+    if who == "HEALER" or who == "DAMAGER" or (role == "tank" and s ~= 1) then return "lost" end
+  end
+  if s == 1 then return role == "tank" and "gaining" or "close" end
 end
 function NP.threatColour(unit)
   local st = NP.threatState(unit)
@@ -213,7 +239,9 @@ function NP.health(f)
 end
 function NP.paint(f)
   NP.threatChange(f)
-  local r, g, b = NP.colour(f.unit)
+  local colour = NP.THREAT[NP.STATE[f.threat]]
+  local r, g, b
+  if colour then r, g, b = colour[1], colour[2], colour[3] else r, g, b = NP.baseColour(f.unit) end
   f.health:Paint(r, g, b)
   NP.kind(f)
   if NS.V(UnitIsPlayer, f.unit) then f.name:SetTextColor(r, g, b)
@@ -273,6 +301,12 @@ local function nativeEffects(f, enabled, below)
     return
   end
   if row == false or (rawget(f, "rowRetry") and NS.LK.inCombat()) then return end
+  -- A recycled plate can now represent a different enemy. Wait for the
+  -- existing regen refresh before creating or rebinding a native row.
+  if NS.LK.inCombat() and (not row or rawget(f, "rowUnit") ~= f.unit) then
+    if row then row:Hide() end
+    return
+  end
   f.rowRetry = false
   local ok = pcall(function()
     if not row then
@@ -401,6 +435,13 @@ end
 function NP.refreshTick()
   NP.each(NP.refresh)
   local now = (GetTime and GetTime()) or 0
+  -- Some target changes arrive only on the roster or target token.
+  if now >= (NP.nextThreat or 0) then
+    NP.nextThreat = now + 0.25
+    NP.each(function(f)
+      if (NP.threatState(f.unit) or false) ~= f.threat then NP.paint(f) end
+    end)
+  end
   NP.each(function(f) NP.flash(f, now) end)
 end
 -- your target's plate is edged in your theme's colour; the others fade a little while you have one (Fade the others)
@@ -479,12 +520,12 @@ function NP.plateOf(unit)
   return plate
 end
 function NP.party(unit)
-  if not NS.V(UnitIsPlayer, unit) then return false end
-  if NS.V(UnitInParty, unit) then return true end
+  if NS.V(UnitInParty, unit) or NS.V(rawget(_G, "UnitInRaid"), unit) then return true end
+  if NS.V(UnitIsPlayer, unit) == false then return false end
   local guid = NS.V(UnitGUID, unit)
-  if not guid then return false end
   for i = 1, 4 do
-    if guid == NS.V(UnitGUID, "party" .. i) then return true end
+    local member = "party" .. i
+    if NS.V(UnitIsUnit, unit, member) or (guid and guid == NS.V(UnitGUID, member)) then return true end
   end
   return false
 end
@@ -551,16 +592,32 @@ function NP.added(unit)
     NP.count = NP.count + 1
   end
   if f.unit and NP.byUnit[f.unit] == f then NP.byUnit[f.unit] = nil end
-  if not NP.wanted(unit) then nativeEffects(f, false); f.rowUnit = false; f.unit = false; f:Hide(); NP.fadeGame(plate, false); return end
+  if not NP.wanted(unit) then
+    nativeEffects(f, false)
+    f.rowUnit, f.unit = false, false
+    f:Hide()
+    NP.fadeGame(plate, false)
+    if NS.V(UnitIsPlayer, unit) and C_Timer and C_Timer.After then
+      C_Timer.After(0.2, function()
+        if NP.on and not f.unit and NP.plateOf(unit) == plate and NP.party(unit) then NP.added(unit) end
+      end)
+    end
+    return
+  end
   f.unit, f.cast.unit = unit, unit
   f.nameOnly = NP.nameOnly(unit)
   NP.byUnit[unit] = f
   NP.fadeGame(plate, true)
   f:SetShown(NP.allowed())
   NP.update(f)
-  if NP.party(unit) and C_Timer and C_Timer.After then
+  -- The plate may arrive before the group token. Recheck once after
+  -- creation, but never attach to a frame recycled for a different unit.
+  if NS.V(UnitIsPlayer, unit) and C_Timer and C_Timer.After then
     C_Timer.After(0.2, function()
-      if NP.on and NP.byUnit[unit] == f and NP.plateOf(unit) == plate then NP.fadeGame(plate, true) end
+      if NP.on and NP.byUnit[unit] == f and NP.plateOf(unit) == plate and NP.party(unit) then
+        if f.nameOnly then f.nameOnly = false; NP.update(f) end
+        NP.fadeGame(plate, true)
+      end
     end)
   end
 end
@@ -601,7 +658,7 @@ NP.CAST = {UNIT_SPELLCAST_START = 1, UNIT_SPELLCAST_STOP = 1, UNIT_SPELLCAST_FAI
 NP.PAINT = {UNIT_THREAT_SITUATION_UPDATE = 1, UNIT_THREAT_LIST_UPDATE = 1, UNIT_FACTION = 1, UNIT_FLAGS = 1}
 function NP.onUnit(e, unit)
   local f = NP.byUnit[unit]
-  if not f and (unit == "target" or unit == "focus") and (NP.CAST[e] or e == "UNIT_AURA") then
+  if not f and (unit == "target" or unit == "focus") and (NP.CAST[e] or e == "UNIT_AURA" or e == "UNIT_TARGET" or NP.PAINT[e]) then
     for token, plate in pairs(NP.byUnit) do
       if NS.V(UnitIsUnit, token, unit) then f = plate; break end
     end
@@ -623,6 +680,7 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NP.on = true
     NS.on("GROUP_ROSTER_UPDATE", function() if NP.on then NP.rebind() end end)
     NS.on("PLAYER_ENTERING_WORLD", function() if NP.on then NP.rebind() end end)
+    NS.on("PLAYER_ROLES_ASSIGNED", function() if NP.on then NP.each(NP.paint) end end)
     NS.on("PLAYER_GUILD_UPDATE", function() if NP.on then NP.each(NP.identity) end end)
     NS.on("NAME_PLATE_UNIT_ADDED", function(u) if NP.on then NP.added(u) end end)
     NS.on("NAME_PLATE_UNIT_REMOVED", function(u) if NP.on then NP.removed(u) end end)
