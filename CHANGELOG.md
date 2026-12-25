@@ -4,6 +4,7 @@ Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MIN
 for fixes and restyles.
 
 ## 1.68.0 (2026-12-24)
+- **Raid frames** recover buff and debuff icons when the first combat scan returns nothing.
 - **Nameplates** turn blue on another tank and red on a healer or damage dealer. Your own secure tank threat stays green.
 - **Group members** keep full overhead bars when the game exposes their raid membership.
 - New or reused nameplates wait until combat ends to connect the fallback debuff row. Normal debuff icons still update in combat.
