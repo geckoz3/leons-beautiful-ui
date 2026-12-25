@@ -385,6 +385,12 @@ local function reportBlocked(addon, action)
   local last = NS.lastBlocked
   if last and last.addon == addon and last.action == action and now - last.time < 10 then return end
   NS.lastBlocked = {addon = addon, action = action, time = now}
+  if addon == NS.ADDON and debugstack then
+    local ok, trace = pcall(debugstack, 2, 16, 0)
+    if ok and not NS.issecret(trace) and type(trace) == "string" then
+      NS.DB().lastBlocked = {action = action, stack = trace, combat = LK.inCombat()}
+    end
+  end
   NS.say(string.format(L["WoW blocked %s from calling %s."], addon, action))
 end
 NS.on("ADDON_ACTION_BLOCKED", reportBlocked)

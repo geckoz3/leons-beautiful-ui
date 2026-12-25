@@ -911,13 +911,13 @@ T.GUIDE = {
   }},
   {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks. V controls all Beautiful UI plates. Shift+V toggles friendly plates in WoW. The Nameplates page shows the current WoW setting. WoW can restrict friendly plates in dungeons.", {
     {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},
-    {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, yellow when it's coming back to you, blue when another tank has it and red when it's on someone else; as damage or a healer, orange when you're close to pulling it and red when it's on you. A plate flashes red the moment you lose it (or, as damage, pull it). By your spec picks for you, from your spec or your tank stance, Righteous Fury or bear form."},
+    {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, yellow when it's coming back to you, blue when another tank has it and red when it's on someone else; as damage or a healer, blue when a tank holds it, red on damage or healers, orange when close to pulling with no known target role. A plate flashes red the moment you lose it (or, as damage, pull it). By your spec picks for you, from your spec or your tank stance, Righteous Fury or bear form."},
     {"Your target", "Its plate is 25% bigger (Target size) and edged in your theme's colour; the others fade a little (Fade the others, under More)."},
     {"Picking out the pack", "A plate grows while its unit casts; a buff you can purge glows beside it; casters have violet names and elites a gold edge. A plus marks an elite, a star marks a rare and both mark a rare elite."},
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
-    {"Friendly plates", "Players show their first and last names in class colour with their guild underneath when available. Friends outside your group have no bar. Health numbers hide at full health on every plate. Party members keep full plates even when this is off."},
+    {"Friendly plates", "Players show their first and last names in class colour with their guild underneath when available. Friends outside your group have no bar. Health numbers hide at full health on every plate. Party and raid members keep full overhead bars even when this is off, wherever WoW allows custom plates."},
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},
