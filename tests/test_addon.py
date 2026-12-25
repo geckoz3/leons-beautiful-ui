@@ -328,7 +328,7 @@ check("every module's settings fit its budget", not over, over)
 total = sum(counts.values())
 # round 2 of the redesign (1.31-1.36) added its boards on top of the plan's 135: 1.50 adds two optional chat controls
 # (1.60) buffs and debuffs: a part of their own, 7 more
-check("settings ceiling including tracker visibility and meter lock", total <= 159, total)
+check("settings ceiling including tracker visibility and meter lock", total <= 160, total)
 groups = set(lua(L, "local o = {}; for _, k in ipairs(NS.moduleOrder) do o[#o+1] = NS.groupOf(k) end; return o", ns).values())
 check("every module has a budget", all(g in budget for g in groups), [g for g in groups if g not in budget])
 r = lua(L, "NS.set('unitframes', 'healthText', 'percent'); local a = NS.mods('unitframes').healthText; NS.set('unitframes', 'healthText', 'both'); return a, NS.mods('unitframes').healthText, NS.get('unitframes', 'healthText')", ns)
@@ -2473,6 +2473,7 @@ NP.identity(f)
 return name, guild, visible, npc, hidden, f.name:GetText()""", ns51)
 check("Player plates show surnames and guilds and clear them on reuse", r == ("Baliwood Haomarush", "<Dragonforce>", True, "Baliwood", True, "Nora"), r)
 r = lua(L51, """local NP = NS.plates; local f = NP.byUnit.nameplate2; local h = f.htext:IsShown()
+NS.set('nameplates', 'group', 'bar')
 __units.nameplate2.group = true; __fire('GROUP_ROSTER_UPDATE'); local g = {f.nameOnly, f.body.shown, f.htext:IsShown()}
 NS.set('nameplates', 'friendly', false)
 assert(NP.byUnit.nameplate2 == f and f.body.shown and NamePlate2.UnitFrame:GetAlpha() == 0)
@@ -2492,9 +2493,41 @@ UnitGUID = function(u) if u == 'party1' or u == 'nameplate2' then return 'Player
 __fire('GROUP_ROSTER_UPDATE')
 assert(NP.byUnit.nameplate2 == f and not f.nameOnly)
 UnitGUID = original
-NS.set('nameplates', 'friendly', true)
+NS.set('nameplates', 'friendly', true); NS.set('nameplates', 'group', 'name')
 return h, g[1], g[2], g[3], f.nameOnly""", ns51)
-check("(1.38.2) a name-only plate has no health text over the name; your party or raid keeps the whole plate", r == (False, False, True, True, True), r)
+check("(1.69) Group members on Health bar: your party or raid gets a bar without numbers", r == (False, False, True, False, True), r)
+r = lua(L51, """local NP = NS.plates; local e, f = NP.byUnit.nameplate1, NP.byUnit.nameplate2
+local u, guild = __units.nameplate2, GetGuildInfo
+GetGuildInfo = function() return 'Dragonforce' end
+u.group = true; __marks.nameplate2 = 3; __fire('GROUP_ROSTER_UPDATE'); __fire('RAID_TARGET_UPDATE')
+local c = f.name.color
+local name = f.nameOnly and f.mate and not f.body.shown and not f.htext.shown and not f.mark.shown and not f.guild.shown
+  and f.name:GetText() == 'Nora' and c[1] == 0.96
+local ew, eh = e.body:GetWidth(), e.body:GetHeight()
+NS.set('nameplates', 'group', 'bar')
+local bar = f.body.shown and f.body:GetWidth() == 90 and f.body:GetHeight() == 5 and not f.htext.shown and not f.guild.shown and f.mark.shown
+local enemy = e.body.shown and e.body:GetWidth() == ew and e.body:GetHeight() == eh and ew == 140 and eh == 11 and not e.mate
+NS.set('nameplates', 'group', 'name')
+local attack = UnitCanAttack; UnitCanAttack = function() return true end; NP.added('nameplate2')
+local foe = f.body.shown and not f.nameOnly and f.body:GetWidth() == 140
+UnitCanAttack = attack; u.group = nil; __marks.nameplate2 = nil; __fire('GROUP_ROSTER_UPDATE')
+local stranger = f.guild.shown and not f.mate
+GetGuildInfo = guild; __fire('GROUP_ROSTER_UPDATE')
+return name, bar, enemy, foe, stranger""", ns51)
+check("(1.69) a group member is just a class-coloured name; Health bar gives a slim bar; enemies and attackable members keep the whole plate", r == (True, True, True, True, True), r)
+r = lua(L51, """local c, b = __cvars, __bits; local only = 'nameplateShowOnlyNameForFriendlyPlayerUnits'
+local a = c[only] == '1' and c.nameplateUseClassColorForFriendlyPlayerUnitNames == '1' and b.nameplateStackingTypes[2] == true
+  and b.nameplateStackingTypes[1] == true and not b.nameplateFriendlyPlayerAuraDisplay[1] and not b.nameplateFriendlyPlayerAuraDisplay[2]
+__combat = true; NS.set('nameplates', 'group', 'bar'); local waits = c[only]; __combat = false; NS.LK.flush(); local after = c[only]
+NS.set('nameplates', 'group', 'name'); local again = c[only]
+local keep = BeautifulUIDB.plateCVars
+local kept = keep[only .. ':0'] == false and keep['nameplateStackingTypes:2'] == false and keep['nameplateStackingTypes:1'] == nil
+NS.plates.on = false; NS.emit('BUI_MODULES')
+local back = c[only] == '0' and b.nameplateStackingTypes[2] == false and b.nameplateStackingTypes[1] == true
+  and b.nameplateFriendlyPlayerAuraDisplay[1] and b.nameplateFriendlyPlayerAuraDisplay[2] and BeautifulUIDB.plateCVars == nil
+NS.plates.on = true; NS.plates.gameSet()
+return a, waits, after, again, kept, back""", ns51)
+check("(1.69) the game's own group plates follow Group members (after combat), stack, and go back when nameplates are off", r == (True, "1", "0", "1", True, True), r)
 r = lua(L51, """local NP = NS.plates; NamePlate1.UnitFrame:SetAlpha(1); local a = NamePlate1.UnitFrame:GetAlpha()
 local extra = CreateFrame('Frame', nil, NamePlate2); extra:SetAlpha(1)
 rawset(NamePlate2, '_kids', {NamePlate2.UnitFrame, extra, NP.plates[NamePlate2]})

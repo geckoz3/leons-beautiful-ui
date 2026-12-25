@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.69.0 (2026-12-24)
+Clean names over your party and raid. Reload UI is enough.
+
+- **Nameplates > Group members** (new, Name): your party and raid show just their name in class colour, with no bar,
+  level or icons. Health bar shows a slim bar under the name instead. Enemy plates look the same as before.
+- **Friendly plates** stack instead of covering each other.
+- In dungeons and raids WoW draws your group's plates itself, so Beautiful UI now sets WoW's own nameplate options to
+  match. With Health bar, you see WoW's bar and level there. Turning Nameplates off puts those options back.
+- **Fixed:** group members in raids showed WoW's large plates with two icons and a level box. Addons can't restyle those
+  plates, so earlier changes to Beautiful UI's own plates never reached them.
+
 ## 1.68.0 (2026-12-24)
 - **Raid frames** recover buff and debuff icons when the first combat scan returns nothing.
 - **Nameplates** turn blue on another tank and red on a healer or damage dealer. Your own secure tank threat stays green.
