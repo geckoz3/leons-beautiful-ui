@@ -138,6 +138,10 @@ function R.updateAll()
   for _, f in ipairs(R.frames) do if f:IsShown() then NS.uf.update(f) end end
 end
 function R.roster()
+  for _, f in ipairs(R.frames) do
+    local guid = NS.V(UnitGUID, f.unit)
+    if not guid or guid ~= rawget(f, "raidAuraGUID") then f.raidPictures = nil end
+  end
   R.layout()
   R.updateAll()
 end
@@ -339,6 +343,7 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
     for _, n in ipairs(R.GAME) do NS.hideGame(n) end
     NS.mover.add(R.holder, "raid", L["Raid frames"], "raid")
     NS.on("GROUP_ROSTER_UPDATE", R.roster)
+    NS.on("PLAYER_REGEN_ENABLED", function() if R.on then R.updateAll() end end)
     NS.on("PARTY_LEADER_CHANGED", function() R.updateAll(); R.toolsSync() end)
     NS.on("GROUP_ROSTER_UPDATE", R.toolsSync)
     NS.on("BUI_SET", function(mod, key) if mod == "raid" and key == "tools" then R.toolsSync() end end)
