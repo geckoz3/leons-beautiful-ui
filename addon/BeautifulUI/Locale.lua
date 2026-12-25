@@ -15,7 +15,10 @@ local T = {
   ["Select Current, Overall or a past fight. After combat, click a player to inspect spells or compare DPS or HPS with values you paste."] = "Select Current, Overall or a past fight. After combat, click a player to inspect spells or compare DPS or HPS with values you paste.",
   ["Move each row separately in Move frames. With Always or In combat selected, WoW displays its own rows during combat."] = "Move each row separately in Move frames. With Always or In combat selected, WoW displays its own rows during combat.",
   ["Casters have violet names. A gold + marks elites, a silver * marks rares and *+ marks rare elites."] = "Casters have violet names. A gold + marks elites, a silver * marks rares and *+ marks rare elites.",
-  ["Shift+V toggles friendly plates in WoW. This switch styles other friends with names and guilds only. Party members keep full health bars where WoW allows customization."] = "Shift+V toggles friendly plates in WoW. This switch styles other friends with names and guilds only. Party members keep full health bars where WoW allows customization.",
+  ["Shift+V toggles friendly plates in WoW. This switch shows friends outside your group with their name and guild. Your party and raid follow Group members."] = "Shift+V toggles friendly plates in WoW. This switch shows friends outside your group with their name and guild. Your party and raid follow Group members.",
+  ["How your party and raid show overhead. Name: just the name in class colour. Health bar: a slim bar under it. In dungeons and raids WoW draws these itself, so its own bar and level show there."] = "How your party and raid show overhead. Name: just the name in class colour. Health bar: a slim bar under it. In dungeons and raids WoW draws these itself, so its own bar and level show there.",
+  ["Group members"] = "Group members",
+  ["Name"] = "Name",
   ["WoW friendly plates"] = "WoW friendly plates",
   ["Choose a fight on the meter. Clear resets all fights. After combat, click a player for spell details and sample comparisons."] = "Choose a fight on the meter. Clear resets all fights. After combat, click a player for spell details and sample comparisons.",
   ["With Always or In combat selected, WoW shows its own rows during combat. Your custom rows return afterward."] = "With Always or In combat selected, WoW shows its own rows during combat. Your custom rows return afterward.",
@@ -909,7 +912,7 @@ T.GUIDE = {
     {"Web links", "Web addresses turn into links; click one and it's selected in a box for Ctrl+C (the game can't open web pages)."},
     {"Copy", "The copy button opens the last 300 lines as plain text. If another supported chat tool already supplies the button, its copy action remains available instead."},
   }},
-  {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks. V controls all Beautiful UI plates. Shift+V toggles friendly plates in WoW. The Nameplates page shows the current WoW setting. WoW can restrict friendly plates in dungeons.", {
+  {"Nameplates", "Slim plates over the game's nameplates (Nameplates page, /bui plates). The game's plates stay underneath and take your clicks. V controls all Beautiful UI plates. Shift+V toggles friendly plates in WoW. The Nameplates page shows the current WoW setting.", {
     {"Look", "A health bar in friend-or-foe colours (players in their class colour), the name above it and the health as a percent; small, medium or large."},
     {"Threat colours", "In a fight: as a tank, green while you hold a creature, orange when you're losing it, yellow when it's coming back to you, blue when another tank has it and red when it's on someone else; as damage or a healer, blue when a tank holds it, red on damage or healers, orange when close to pulling with no known target role. A plate flashes red the moment you lose it (or, as damage, pull it). By your spec picks for you, from your spec or your tank stance, Righteous Fury or bear form."},
     {"Your target", "Its plate is 25% bigger (Target size) and edged in your theme's colour; the others fade a little (Fade the others, under More)."},
@@ -917,7 +920,7 @@ T.GUIDE = {
     {"Cast bars", "A thin bar under a plate while that unit casts."},
     {"Your debuffs", "Up to four of your own debuffs above an enemy's plate (or under it, Aura place), with their timers. One pulses in gold when it needs putting back up (Refresh warning)."},
     {"Raid markers", "A unit's raid marker beside its plate."},
-    {"Friendly plates", "Players show their first and last names in class colour with their guild underneath when available. Friends outside your group have no bar. Health numbers hide at full health on every plate. Party and raid members keep full overhead bars even when this is off, wherever WoW allows custom plates."},
+    {"Friendly plates", "Your party and raid show just their name in class colour (Group members: Name), or a slim bar under it (Health bar). Other friends show their first and last names with their guild underneath. Friendly plates stack instead of covering each other. In dungeons and raids WoW draws these plates itself, so Beautiful UI sets WoW's own nameplate options to match, and Health bar there is WoW's bar with its level. Turning Nameplates off puts those options back."},
   }},
   {"Game windows", "Seven of the game's windows in Beautiful UI's look (Windows and quests page, /bui windows).", {
     {"Which", "Character, spellbook, talents, mail, merchant, friends and the game menu (Escape). On the friends list, names are in their class colour with a dot for online, away or busy."},

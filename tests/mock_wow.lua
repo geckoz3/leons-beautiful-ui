@@ -449,7 +449,13 @@ end
 __equipped = {[5] = 1010}
 function GetInventoryItemLink(unit, slot) local id = __equipped[slot]; return id and __links[id] or nil end
 __cvars = {combinedBags = "0"}
-C_CVar = {GetCVar = function(k) return __cvars[k] end, SetCVar = function(k, v) __cvars[k] = v end}
+C_CVar = {GetCVar = function(k) return __cvars[k] end, SetCVar = function(k, v) if __combat then error("blocked in combat") end; __cvars[k] = v end}
+-- settings of several bits: __bits[name][bit]; the text GetCVar gives for one is the game's own packing
+__bits = {nameplateStackingTypes = {[1] = true}, nameplateFriendlyPlayerAuraDisplay = {[1] = true, [2] = true}}
+for k, v in pairs({nameplateShowOnlyNameForFriendlyPlayerUnits = "0", nameplateUseClassColorForFriendlyPlayerUnitNames = "0",
+  nameplateShowFriendlyClassColor = "1", nameplateStackingTypes = "A", nameplateFriendlyPlayerAuraDisplay = "A"}) do __cvars[k] = v end
+C_CVar.GetCVarBitfield = function(k, i) return __bits[k] and __bits[k][i] or false end
+C_CVar.SetCVarBitfield = function(k, i, v) if __combat then error("blocked in combat") end; __bits[k][i] = v; return true end
 __sorted, __bankSorted, __used = 0, 0, {}
 C_Container = {
   GetContainerItemInfo = function(bag, slot) return __bagItems[bag] and __bagItems[bag][slot] end,

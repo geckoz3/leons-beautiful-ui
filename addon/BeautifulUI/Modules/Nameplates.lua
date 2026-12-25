@@ -4,8 +4,8 @@
 -- takes the clicks and does the stacking); only its look fades out, and it comes back when the part is off.
 -- Plates are reused by the game for different units, so each of ours is bound to whichever unit its plate shows now
 -- (NAME_PLATE_UNIT_ADDED / _REMOVED), and the module's events find it by unit (NP.byUnit).
--- Plates the game keeps to itself (friendly plates in dungeons) can't be read or restyled by addons: they're left as
--- the game draws them.
+-- Plates the game keeps to itself (friendly plates in dungeons and raids) can't be read or restyled by addons: those
+-- follow the game's own nameplate settings, which NP.gameSet sets to match Group members.
 -- Hidden values: health may be hidden in combat; it goes straight to the bar and the game's own formatting.
 local _, NS = ...
 NS = NS or {}
@@ -14,6 +14,8 @@ NS.plates = NP
 -- the health bar's width and height for each size
 NP.SIZE = {S = {110, 8}, M = {140, 11}, L = {170, 14}}
 NP.MAX_DEBUFFS = 4
+-- (1.69) the slim bar of someone in your group (Group members: Health bar)
+NP.MATE = {90, 5}
 NP.THREAT = {red = {0.9, 0.2, 0.2}, orange = {1, 0.55, 0.1}, green = {0.25, 0.8, 0.35}, yellow = {1, 0.85, 0.2},
   blue = {0.35, 0.6, 1}}
 -- (1.40) each threat state's colour, and the states that flash the plate when it turns to them
@@ -36,7 +38,7 @@ function NP.make(plate)
   local K = NS.kit
   local C = K.C
   local f = CreateFrame("Frame", nil, plate)
-  f.unit, f.plate, f.debuffs, f.isTarget, f.auraCount, f.nameOnly = false, plate, {}, false, 0, false
+  f.unit, f.plate, f.debuffs, f.isTarget, f.auraCount, f.nameOnly, f.mate = false, plate, {}, false, 0, false, false
   f:SetPoint("CENTER", plate, "CENTER", 0, 0)
   f.body = CreateFrame("Frame", nil, f)
   K.dress(f.body, C.card, 0.9, C.edge, 4)
@@ -91,7 +93,7 @@ function NP.make(plate)
   return f
 end
 function NP.layout(f)
-  local s = NP.SIZE[NS.get("nameplates", "size")] or NP.SIZE.M
+  local s = f.mate and NP.MATE or NP.SIZE[NS.get("nameplates", "size")] or NP.SIZE.M
   f:SetSize(s[1], s[2] + 14)
   f.body:ClearAllPoints()
   f.body:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
@@ -265,7 +267,8 @@ function NP.kind(f)
 end
 function NP.marker(f)
   local i = NS.V(rawget(_G, "GetRaidTargetIndex"), f.unit)
-  if type(i) == "number" and i > 0 and i <= 8 then
+  -- (1.69) a group member's name stands alone, with nothing beside it
+  if type(i) == "number" and i > 0 and i <= 8 and not (f.mate and f.nameOnly) then
     local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
     f.mark:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
     f.mark:Show()
@@ -469,7 +472,7 @@ function NP.cast(f)
   local function read(unit)
     return unit and (NS.uf.castStart(cb, false, unit) or NS.uf.castStart(cb, true, unit))
   end
-  if not (NS.get("nameplates", "cast") and (read(NP.alias(f.unit)) or read(f.unit))) then
+  if f.mate or not (NS.get("nameplates", "cast") and (read(NP.alias(f.unit)) or read(f.unit))) then
     cb.casting = false
     cb:Hide()
   end
@@ -494,7 +497,7 @@ function NP.identity(f)
     guild = NS.V(GetGuildInfo, u)
   end
   f.name:SetText(name or "")
-  local show = type(guild) == "string" and guild ~= ""
+  local show = not f.mate and type(guild) == "string" and guild ~= ""
   f.guild:SetText(show and ("<" .. guild .. ">") or "")
   f.guild:SetShown(show)
   NP.layout(f)
@@ -538,12 +541,77 @@ function NP.wanted(unit)
   if NP.party(unit) or NS.get("nameplates", "friendly") then return true end
   return NS.V(UnitCanAttack, "player", unit) and true or false
 end
--- (1.38.2) name only: a friend outside your group. Your party and raid keep the whole plate (health matters there),
--- and so does anyone the game won't call a friend (a hidden answer must never take an enemy's bar away)
+-- (1.69) someone in your group, unless they can be attacked (a duel, mind control): then they get an enemy's plate
+function NP.isMate(unit)
+  return NP.party(unit) and NS.V(UnitCanAttack, "player", unit) ~= true
+end
+-- (1.38.2) name only: friends outside your group, and (1.69) your group too unless Group members says Health bar.
+-- Anyone the game won't call a friend keeps the bar (a hidden answer must never take an enemy's bar away)
 function NP.nameOnly(unit)
-  if NS.V(rawget(_G, "UnitIsFriend"), "player", unit) ~= true then return false end
-  if NP.party(unit) or NS.V(rawget(_G, "UnitInRaid"), unit) then return false end
-  return true
+  if NP.isMate(unit) then return NS.get("nameplates", "group") ~= "bar" end
+  if NP.party(unit) then return false end
+  return NS.V(rawget(_G, "UnitIsFriend"), "player", unit) == true
+end
+-- (1.69) In dungeons and raids the game draws your group's plates itself and lets no addon touch them, so those follow
+-- the game's own nameplate settings: name only or a bar, class colours, no aura icons, and friendly plates stack
+-- instead of overlapping. Each is {setting, bit, value}; a bit is one part of a setting that holds several.
+-- What the player had is kept in BeautifulUIDB.plateCVars and comes back when the nameplates part is off.
+function NP.gameWants()
+  local names, colours = NS.get("nameplates", "group") ~= "bar", NS.get("nameplates", "classColours") and true or false
+  return {
+    {"nameplateShowOnlyNameForFriendlyPlayerUnits", false, names},
+    {"nameplateUseClassColorForFriendlyPlayerUnitNames", false, colours},
+    {"nameplateShowFriendlyClassColor", false, colours},
+    {"nameplateStackingTypes", 2, true},
+    {"nameplateFriendlyPlayerAuraDisplay", 1, false},
+    {"nameplateFriendlyPlayerAuraDisplay", 2, false},
+    {"nameplateFriendlyPlayerAuraDisplay", 3, false},
+  }
+end
+-- one of those settings now: true, false, or nil when this client doesn't have it
+function NP.gameGet(name, bit)
+  local v = NS.V(NS.api("CVar", "GetCVar"), name)
+  if v == nil then return nil end
+  if bit then return NS.V(NS.api("CVar", "GetCVarBitfield"), name, bit) end
+  return v == "1"
+end
+local function gamePut(name, bit, value)
+  if bit then
+    local set = NS.api("CVar", "SetCVarBitfield")
+    if set then pcall(set, name, bit, value) end
+  else
+    local set = NS.api("CVar", "SetCVar")
+    if set then pcall(set, name, value and "1" or "0") end
+  end
+end
+-- the game refuses these in combat: both wait for its end
+function NP.gameSet()
+  NS.LK.safe("bui np game settings", function()
+    if not NP.on then return end
+    local db = NS.DB()
+    for _, w in ipairs(NP.gameWants()) do
+      local name, bit, value = w[1], w[2], w[3]
+      local now = NP.gameGet(name, bit)
+      if now ~= nil and now ~= value then
+        if type(db.plateCVars) ~= "table" then db.plateCVars = {} end
+        local key = name .. ":" .. (bit or 0)
+        if db.plateCVars[key] == nil then db.plateCVars[key] = now end
+        gamePut(name, bit, value)
+      end
+    end
+  end)
+end
+function NP.gameBack()
+  if type(NS.DB().plateCVars) ~= "table" then return end
+  NS.LK.safe("bui np game settings", function()
+    local db = NS.DB()
+    for key, value in pairs(db.plateCVars or {}) do
+      local name, bit = key:match("^(.-):(%d+)$")
+      bit = tonumber(bit)
+      if name then gamePut(name, bit ~= 0 and bit or false, value) end
+    end
+    db.plateCVars = nil
+  end)
 end
 -- the game's own look on a plate fades out (alpha only: its frames keep working), and back when ours isn't on it.
 -- (1.39.1) the game sets its alpha again (range, target, stacking): while ours is on it, it goes straight back to 0.
@@ -605,7 +673,7 @@ function NP.added(unit)
     return
   end
   f.unit, f.cast.unit = unit, unit
-  f.nameOnly = NP.nameOnly(unit)
+  f.nameOnly, f.mate = NP.nameOnly(unit), NP.isMate(unit)
   NP.byUnit[unit] = f
   NP.fadeGame(plate, true)
   f:SetShown(NP.allowed())
@@ -615,7 +683,8 @@ function NP.added(unit)
   if NS.V(UnitIsPlayer, unit) and C_Timer and C_Timer.After then
     C_Timer.After(0.2, function()
       if NP.on and NP.byUnit[unit] == f and NP.plateOf(unit) == plate and NP.party(unit) then
-        if f.nameOnly then f.nameOnly = false; NP.update(f) end
+        local only, mate = NP.nameOnly(unit), NP.isMate(unit)
+        if f.nameOnly ~= only or f.mate ~= mate then f.nameOnly, f.mate = only, mate; NP.update(f) end
         NP.fadeGame(plate, true)
       end
     end)
@@ -709,10 +778,15 @@ NS.module("nameplates", {name = "Nameplates", order = 9, other = {"Nameplate"},
     NS.on("UNIT_CLASSIFICATION_CHANGED", function(u) local f = NP.on and NP.byUnit[u]; if f then NP.paint(f); NP.target(f) end end)
     -- the refresh warning's pulse, a few times a second
     NS.LK.tick("bui np refresh", 0.1, NP.refreshTick)
+    NP.gameSet()
     NP.rebind()
   end,
   disable = function() NP.on = false; NS.LK.untick("bui np refresh") end,
 })
 NS.on("BUI_SET", function(mod)
-  if mod == "nameplates" and NP.on then NP.rebind() end
+  if mod == "nameplates" and NP.on then NP.gameSet(); NP.rebind() end
+end)
+-- the part is off (or another addon does it): the game's own nameplate settings go back to what they were
+NS.on("BUI_MODULES", function()
+  if not NP.on then NP.gameBack() end
 end)
