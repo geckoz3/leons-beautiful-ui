@@ -282,6 +282,7 @@ function NP.alias(unit)
   if NS.V(UnitIsUnit, unit, "focus") then return "focus" end
 end
 local personal = "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY"
+local harmful = "HARMFUL|INCLUDE_NAME_PLATE_ONLY" -- (1.71) on your group: whoever put it there
 local function initEffect(button)
   local icon = button:CreateTexture(nil, "ARTWORK")
   icon:SetAllPoints()
@@ -298,7 +299,16 @@ end
 
 -- A client-managed row can still render effects when no icon data reaches Lua.
 -- Keep one per reusable plate, and never display both renderers together.
-local function nativeEffects(f, enabled, below)
+-- (1.71) A plate reused between an enemy and your group has a row for each filter; the one not in use stays hidden.
+local function nativeEffects(f, enabled, below, filter)
+  filter = filter or personal
+  if enabled and (rawget(f, "rowFilter") or personal) ~= filter then
+    local rows = rawget(f, "rows") or {}
+    rows[rawget(f, "rowFilter") or personal] = rawget(f, "personalRow")
+    if rawget(f, "personalRow") then f.personalRow:Hide() end
+    f.rows, f.rowFilter, f.personalRow = rows, filter, rows[filter]
+    f.rowUnit, f.rowBelow, f.rowRetry = false, nil, false
+  end
   local row = rawget(f, "personalRow")
   if not enabled then
     if row then row:Hide() end
@@ -317,7 +327,7 @@ local function nativeEffects(f, enabled, below)
       row = CreateFrame("AuraContainer", nil, f, "CustomAuraContainerTemplate")
       row:SetSize(1, 1)
       row:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4)
-      row:AddAuraGroup("personal", personal, {
+      row:AddAuraGroup("personal", filter, {
         maxFrameCount = NP.MAX_DEBUFFS, initializeFrame = initEffect,
         layout = {elementWidth = 20, elementHeight = 20, elementSpacing = 2, lineSpacing = 2},
       })
@@ -326,7 +336,7 @@ local function nativeEffects(f, enabled, below)
     end
     if rawget(f, "rowBelow") ~= below then
       row:ClearAllPoints()
-      if below then row:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -21)
+      if below then row:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, f.mate and -4 or -21)
       else row:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4) end
       f.rowBelow = below
     end
@@ -343,28 +353,46 @@ local function nativeEffects(f, enabled, below)
   end
 end
 
+-- (1.71) someone in your group by their party or raid token, which can answer when the plate's token doesn't
+function NP.groupToken(unit)
+  local i = NS.V(rawget(_G, "UnitInRaid"), unit)
+  if type(i) == "number" and i > 0 and NS.V(UnitIsUnit, unit, "raid" .. i) then return "raid" .. i end
+  for n = 1, 4 do if NS.V(UnitIsUnit, unit, "party" .. n) then return "party" .. n end end
+end
+-- (1.71) a debuff on your group counts unless a player is known to have put it there (Forbearance, Weakened Soul)
+function NP.fromEnemy(a)
+  return NS.issecret(a.source) or type(a.source) ~= "string" or NS.V(UnitIsPlayer, a.source) ~= true
+end
 function NP.auras(f)
-  local n = 0
+  local n, seen = 0, 0
   local enemy = false
+  local mate = f.mate and not f.nameOnly
   local function scan(unit, filter)
     local effects = {}
     NS.uf.scanAuras(unit, filter, {}, effects, filter == "HARMFUL" and 40 or NP.MAX_DEBUFFS)
     for _, entry in ipairs(effects) do
       local a = entry.aura
+      seen = seen + 1
       if n >= NP.MAX_DEBUFFS then break end
-      if filter ~= "HARMFUL" or (not NS.issecret(a.source) and a.source == "player") then
+      if mate and NP.fromEnemy(a) or not mate and (filter ~= "HARMFUL" or not NS.issecret(a.source) and a.source == "player") then
         n = n + 1
         local b = f.debuffs[n]
-        NS.uf.showAura(b, a, true, filter, 20)
+        NS.uf.showAura(b, a, true, filter, mate and 18 or 20)
         -- the timer, for the refresh warning, only when the game shows it
         local d, e = a.duration, a.expires
-        local plain = type(d) == "number" and type(e) == "number" and not NS.issecret(d) and not NS.issecret(e) and d > 0
+        local plain = type(d) == "number" and type(e) == "number" and not NS.issecret(d) and not NS.issecret(e) and d > 0 and not mate
         b.dur, b.exp, b.warn = plain and d or false, plain and e or false, false
         b:SetAlpha(1)
       end
     end
   end
-  if NS.get("nameplates", "debuffs") then
+  if mate then
+    scan(f.unit, "HARMFUL")
+    if seen == 0 then
+      local token = NP.groupToken(f.unit)
+      if token then scan(token, "HARMFUL") end
+    end
+  elseif NS.get("nameplates", "debuffs") then
     local alt = NP.alias(f.unit)
     if NS.V(UnitCanAttack, "player", f.unit) or (alt and NS.V(UnitCanAttack, "player", alt)) then
       enemy = true
@@ -378,13 +406,13 @@ function NP.auras(f)
   end
   for i = n + 1, NP.MAX_DEBUFFS do f.debuffs[i]:Hide(); f.debuffs[i].dur = false end
   local below = NS.get("nameplates", "auraPlace") == "below"
-  nativeEffects(f, enemy and n == 0, below)
+  if mate then nativeEffects(f, seen == 0, below, harmful) else nativeEffects(f, enemy and n == 0, below) end
   local prev
   for i = 1, n do
     local b = f.debuffs[i]
     b:ClearAllPoints()
     if prev then b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
-    elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, -21)
+    elseif below then b:SetPoint("TOPLEFT", f.body, "BOTTOMLEFT", 0, f.mate and -4 or -21)
     else b:SetPoint("BOTTOMLEFT", f.name, "TOPLEFT", -1, 4) end
     prev = b
   end
@@ -554,7 +582,7 @@ function NP.nameOnly(unit)
   return NS.V(rawget(_G, "UnitIsFriend"), "player", unit) == true
 end
 -- (1.69) In dungeons and raids the game draws your group's plates itself and lets no addon touch them, so those follow
--- the game's own nameplate settings: name only or a bar, class colours, no aura icons, and friendly plates stack
+-- the game's own nameplate settings: name only or a bar, class colours, debuffs with the bar, and friendly plates stack
 -- instead of overlapping. Each is {setting, bit, value}; a bit is one part of a setting that holds several.
 -- What the player had is kept in BeautifulUIDB.plateCVars and comes back when the nameplates part is off.
 -- (1.70) With Health bar, inside an instance only, the game's bar is also its thin, small one (NP.compact).
@@ -570,12 +598,14 @@ function NP.gameWants()
     {"nameplateShowFriendlyClassColor", false, colours},
     {"nameplateStackingTypes", 2, true},
     {"nameplateFriendlyPlayerAuraDisplay", 1, false},
-    {"nameplateFriendlyPlayerAuraDisplay", 2, false},
-    {"nameplateFriendlyPlayerAuraDisplay", 3, false},
+    {"nameplateFriendlyPlayerAuraDisplay", 2, not names},
+    {"nameplateFriendlyPlayerAuraDisplay", 3, not names}, -- stuns, fears and the like: the game keeps them apart
   }
   if NP.compact() then
     table.insert(wants, {"nameplateStyle", false, "1"}) -- Thin: the name above the bar
     table.insert(wants, {"nameplateSize", false, "1"}) -- Small
+    -- (1.71) without this the game leaves out every debuff not flagged for plates, most bosses' included
+    table.insert(wants, {"nameplateShowAllPersonalAuras", false, true})
   end
   return wants
 end

@@ -2559,6 +2559,40 @@ SystemFont_NamePlate = fam; NS.plates.gameFonts(); SystemFont_NamePlate = nil
 local g = rawget(roman, 'got'); return g[1] == NS.kit.BOLD, g[2], g[3], rawget(fam, 'got') == nil""", ns51)
 check("(1.70) the game's own plates write names in our font, at their size, and other alphabets keep theirs", r == (True, 9, "SLUG, OUTLINE", True), r)
 L70, ns70 = boot()
+r = lua(L51, """local NP, a, b, c = NS.plates, __auras, __bits.nameplateFriendlyPlayerAuraDisplay, __cvars
+local f = NP.byUnit.nameplate2; local u = __units.nameplate2
+local function au(id, src) return {icon = id, applications = 0, duration = 12, expirationTime = 1001, auraInstanceID = id, sourceUnit = src} end
+u.group = true; NS.set('nameplates', 'group', 'bar')
+a.nameplate2 = {HARMFUL = {au(101, 'nameplate1'), au(102, 'player'), au(103)}, HELPFUL = {}}
+__units.player.player = true
+__fire('UNIT_AURA', 'nameplate2')
+local shown = f.auraCount == 2 and f.debuffs[1].aid == 101 and f.debuffs[2].aid == 103 and not f.debuffs[3].shown
+local calm = f.debuffs[1].dur == false
+NS.set('nameplates', 'auraPlace', 'below'); local under = f.debuffs[1].points[1][5] == -4; NS.set('nameplates', 'auraPlace', 'above')
+local many = {}; for i = 1, 7 do many[i] = au(200 + i) end
+a.nameplate2.HARMFUL = many; __fire('UNIT_AURA', 'nameplate2'); local cap = f.auraCount == 4
+a.nameplate2.HARMFUL = {au(101)}
+c.nameplateShowAllPersonalAuras = '0'
+local outside = b[2] == true and b[3] == true and b[1] == false and c.nameplateShowAllPersonalAuras == '0'
+__instance = 'raid'; __fire('PLAYER_ENTERING_WORLD'); local inside = c.nameplateShowAllPersonalAuras == '1'
+__instance = nil; __fire('PLAYER_ENTERING_WORLD'); local left = c.nameplateShowAllPersonalAuras == '0'
+NS.set('nameplates', 'group', 'name'); local none = f.auraCount == 0 and not f.debuffs[1].shown and b[2] == false and b[3] == false
+u.group = nil; a.nameplate2 = nil; NP.rebind()
+return shown, calm, under, cap, outside, inside, left, none""", ns51)
+check("(1.71) group plates show up to four debuffs from mobs, not from players; in a raid the game's plates show them all; Name only shows none", r == (True,) * 8, r)
+r = lua(L51, """local NP, make = NS.plates, CreateFrame
+local f, u = NP.byUnit.nameplate2, __units.nameplate2; local filters = {}
+if f.personalRow then f.personalRow:Hide() end; f.personalRow, f.rows, f.rowFilter, f.rowUnit, f.rowBelow = nil, nil, nil, false, nil
+CreateFrame = function(kind, ...) local o = make(kind, ...)
+  if kind == 'AuraContainer' then o.AddAuraGroup = function(_, _, filter) table.insert(filters, filter) end; o.SetUnit = function(self, t) rawset(self, 'on', t) end end
+  return o end
+u.group = true; NS.set('nameplates', 'group', 'bar'); __fire('UNIT_AURA', 'nameplate2')
+local row = f.personalRow; local got = row and row:IsShown() and rawget(row, 'on') == 'nameplate2'
+u.reaction = 2; u.group = nil; NP.added('nameplate2')
+local other = f.personalRow ~= row and not row:IsShown()
+u.reaction = nil; NS.set('nameplates', 'group', 'name'); NP.added('nameplate2'); CreateFrame = make
+return got, other, filters[1], filters[2]""", ns51)
+check("(1.71) when debuffs are hidden from addons the game draws them on group plates; a plate reused for an enemy goes back to your own", r == (True, True, "HARMFUL|INCLUDE_NAME_PLATE_ONLY", "HARMFUL|PLAYER|INCLUDE_NAME_PLATE_ONLY"), r)
 check("(1.70) name and bar is how your group shows unless you choose Name only", lua(L70, "return NS.get('nameplates', 'group')", ns70) == "bar")
 r = lua(L51, """local NP = NS.plates; NamePlate1.UnitFrame:SetAlpha(1); local a = NamePlate1.UnitFrame:GetAlpha()
 local extra = CreateFrame('Frame', nil, NamePlate2); extra:SetAlpha(1)

@@ -3,6 +3,14 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.71.0 (2026-12-25)
+Debuffs from mobs and bosses on your group's nameplates. Reload UI is enough.
+
+- **Nameplates > Group members**, with Name and bar: a member's plate shows up to four debuffs with their timers, above
+  the name or under the bar (**Aura place**). Debuffs known to come from players, like Forbearance, are left out.
+- **In dungeons and raids** WoW draws the icons on its own plates: debuffs above the name, and a larger icon beside the
+  plate for stuns, fears and other loss of control. WoW can't leave out debuffs from players there.
+
 ## 1.70.0 (2026-12-25)
 Your group has styled nameplates again. Reload UI is enough.
 
