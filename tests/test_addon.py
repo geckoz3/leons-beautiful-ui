@@ -2505,7 +2505,7 @@ local name = f.nameOnly and f.mate and not f.body.shown and not f.htext.shown an
   and f.name:GetText() == 'Nora' and c[1] == 0.96
 local ew, eh = e.body:GetWidth(), e.body:GetHeight()
 NS.set('nameplates', 'group', 'bar')
-local bar = f.body.shown and f.body:GetWidth() == 90 and f.body:GetHeight() == 5 and not f.htext.shown and not f.guild.shown and f.mark.shown
+local bar = f.body.shown and f.body:GetWidth() == 110 and f.body:GetHeight() == 8 and not f.htext.shown and not f.guild.shown and f.mark.shown
 local enemy = e.body.shown and e.body:GetWidth() == ew and e.body:GetHeight() == eh and ew == 140 and eh == 11 and not e.mate
 NS.set('nameplates', 'group', 'name')
 local attack = UnitCanAttack; UnitCanAttack = function() return true end; NP.added('nameplate2')
@@ -2528,6 +2528,38 @@ local back = c[only] == '0' and b.nameplateStackingTypes[2] == false and b.namep
 NS.plates.on = true; NS.plates.gameSet()
 return a, waits, after, again, kept, back""", ns51)
 check("(1.69) the game's own group plates follow Group members (after combat), stack, and go back when nameplates are off", r == (True, "1", "0", "1", True, True), r)
+r = lua(L51, """local NP, c = NS.plates, __cvars
+c.nameplateSize, c.nameplateStyle = '3', '0'
+local size = {237, 85}
+C_NamePlate.GetNamePlateSize = function() return size[1], size[2] end
+C_NamePlate.SetNamePlateSize = function(w, h) if __combat then error('blocked in combat') end; size = {w, h} end
+local hits = {}
+for i = 1, 2 do local p = __plates['nameplate' .. i]
+  p.CanChangeHitTestPoints = function() return true end
+  p.SetHitTestPoints = function(_, t) hits[i] = t end end
+NS.set('nameplates', 'group', 'bar')
+local outside = c.nameplateSize == '3' and size[1] == 237 and not hits[1]
+__instance = 'raid'; __units.nameplate2.group = true; __fire('PLAYER_ENTERING_WORLD')
+local inside = c.nameplateSize == '1' and c.nameplateStyle == '1' and size[1] == 155 and size[2] == 85
+local click = hits[1] and hits[1][1].relativeTo == NP.byUnit.nameplate1 and not hits[2]
+size = {142, 53}; __fire('PLAYER_ENTERING_WORLD'); local again = size[1] == 155 and size[2] == 85
+__combat = true; NS.set('nameplates', 'group', 'name'); local waits = c.nameplateSize == '1' and size[1] == 155
+__combat = false; NS.LK.flush(); local name = c.nameplateSize == '3' and size[1] == 237 and size[2] == 85
+NS.set('nameplates', 'group', 'bar'); __instance = nil; __fire('PLAYER_ENTERING_WORLD')
+local left = c.nameplateSize == '3' and c.nameplateStyle == '0' and size[1] == 237 and size[2] == 85 and BeautifulUIDB.plateSize == nil
+__instance = 'raid'; __fire('PLAYER_ENTERING_WORLD'); NP.on = false; NS.emit('BUI_MODULES')
+local off = c.nameplateSize == '3' and size[1] == 237 and BeautifulUIDB.plateCVars == nil and BeautifulUIDB.plateSize == nil
+NP.on = true; __instance = nil; __units.nameplate2.group = nil; NS.set('nameplates', 'group', 'name'); NP.gameSet(); NP.rebind()
+return outside, inside, click, again, waits, name, left, off""", ns51)
+check("(1.70) in an instance the game's group bars go thin and small, enemies keep their height and clicks, and all of it goes back on leaving, on Name only and when off", r == (True,) * 8, r)
+r = lua(L51, """local function font() local o = CreateFrame('Frame'); o.GetFont = function() return 'Fonts/FRIZQT__.TTF', 9, 'SLUG' end
+  o.SetFont = function(self, f, s, fl) rawset(self, 'got', {f, s, fl}) end; return o end
+local roman, fam = font(), font(); fam.GetFontObjectForAlphabet = function(_, a) return a == 'roman' and roman end
+SystemFont_NamePlate = fam; NS.plates.gameFonts(); SystemFont_NamePlate = nil
+local g = rawget(roman, 'got'); return g[1] == NS.kit.BOLD, g[2], g[3], rawget(fam, 'got') == nil""", ns51)
+check("(1.70) the game's own plates write names in our font, at their size, and other alphabets keep theirs", r == (True, 9, "SLUG, OUTLINE", True), r)
+L70, ns70 = boot()
+check("(1.70) name and bar is how your group shows unless you choose Name only", lua(L70, "return NS.get('nameplates', 'group')", ns70) == "bar")
 r = lua(L51, """local NP = NS.plates; NamePlate1.UnitFrame:SetAlpha(1); local a = NamePlate1.UnitFrame:GetAlpha()
 local extra = CreateFrame('Frame', nil, NamePlate2); extra:SetAlpha(1)
 rawset(NamePlate2, '_kids', {NamePlate2.UnitFrame, extra, NP.plates[NamePlate2]})
