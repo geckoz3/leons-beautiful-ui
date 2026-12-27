@@ -283,6 +283,9 @@ NS.on("READY_CHECK", function()
   refreshReady()
 end)
 NS.on("READY_CHECK_CONFIRM", refreshReady)
+NS.on("RAID_TARGET_UPDATE", function()
+  for _, f in ipairs(UF.marked) do if f:IsShown() then NS.showMark(f.mark, f.unit) end end
+end)
 NS.on("GROUP_ROSTER_UPDATE", function()
   if finished then clearReady() else refreshReady() end
 end)
@@ -298,6 +301,7 @@ NS.on("PLAYER_ENTERING_WORLD", function()
   if (NS.V(GetReadyCheckTimeLeft) or 0) > 0 then check = {}; refreshReady() end
 end)
 
+UF.marked = {}
 function UF.button(unit, id, parent)
   local K = NS.kit
   local C = K.C
@@ -345,6 +349,10 @@ function UF.button(unit, id, parent)
   -- (1.15) the role tag (party and raid) and the alert edge
   f.role = NS.unitText(f.over, 9, true); f.role:Hide()
   f.roles, f.alerts, f.alertKind, f.happy = false, true, false, false
+  -- (1.73) the unit's target marker, on the middle of the top edge
+  f.mark = NS.markText(f.over, 16)
+  f.mark:SetPoint("CENTER", f, "TOP", 0, -1)
+  table.insert(UF.marked, f)
   f.portrait = function() return "off" end
   f.style = function() return NS.get("unitframes", "style") end
   f:SetScript("OnHide", function(self) UF.closeInspect(self) end)
@@ -590,6 +598,7 @@ function UF.update(f)
   if f.lead then f.lead:SetShown(NS.V(UnitIsGroupLeader, unit) and true or false) end
   if f.auraRow then UF.auraUpdate(f) end
   UF.alert(f)
+  NS.showMark(f.mark, unit)
   if f.happy then UF.happyUpdate(f) end
   if f.roles then UF.roleUpdate(f) end
   if f.power:IsShown() then

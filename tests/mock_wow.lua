@@ -57,8 +57,14 @@ function Obj:SetMinMaxValues(lo, hi) rawset(self, "_min", lo); rawset(self, "_ma
 function Obj:SetValue(v) rawset(self, "_val", v); local s = self.scripts and self.scripts.OnValueChanged; if s then s(self, v) end end
 function Obj:GetValue() return rawget(self, "_val") end
 function Obj:SetFormattedText(fmt, ...)
-  for i = 1, select("#", ...) do if issecretvalue(select(i, ...)) then __formattedSecret = true end end
-  self.text = string.format(fmt, ...)
+  local args, n = {...}, select("#", ...)
+  for i = 1, n do
+    if issecretvalue(args[i]) then
+      __formattedSecret = true
+      if fmt:find("%%d") then args[i] = rawget(args[i], "n") end
+    end
+  end
+  self.text = string.format(fmt, unpack(args, 1, n))
 end
 function Obj:GetStringWidth() return #(self.text or "") * 6 end
 function Obj:SetWordWrap(v) rawset(self, "_wrap", v and true or false) end

@@ -278,6 +278,21 @@ function NS.applyScale()
   end)
 end
 
+-- (1.73) a unit's target marker, drawn as a picture inside a text: the game can hide an enemy's marker number from addons,
+-- and its own formatting takes a hidden number where a texture may refuse it (it counted as no marker before)
+NS.MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+function NS.markText(parent, size)
+  local t = NS.unitText(parent, size)
+  t.markFormat = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:" .. size .. ":" .. size .. "|t"
+  t:Hide()
+  return t
+end
+function NS.showMark(t, unit)
+  local i = NS.raw(rawget(_G, "GetRaidTargetIndex"), unit)
+  local ok = NS.issecret(i) or (type(i) == "number" and i > 0 and i <= 8)
+  t:SetShown(ok and pcall(t.SetFormattedText, t, t.markFormat, i) or false)
+end
+
 -- ---------------------------------------------------------------- Show: always, in combat, out of combat, mouse over
 -- NS.fader.add(frame, get) fades a frame in and out by its part's Show choice (get() returns "always", "combat", "ooc" or
 -- "hover"). Only the alpha changes: a faded frame still works (keys, clicks, the game's unit watch), and alpha can

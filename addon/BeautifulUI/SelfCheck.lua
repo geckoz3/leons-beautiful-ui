@@ -492,9 +492,13 @@ end)
 add("extras", "Cursor ring, raid tools and friends list", function()
   local fn = function(n) return NS.LK.fn(n) and "yes" or "no" end
   local R, RD, S = NS.reminders, NS.raid, NS.skins
-  return "pass", string.format("cursor ring: %s (GetCursorPosition: %s, GCD from %s); raid tools: %s, you lead: %s (SetRaidTarget: %s, floor markers: %s, DoReadyCheck: %s, InitiateRolePoll: %s, leave: %s, countdown: %s, game's manager hidden: %s); friends rows hooked: %s (C_FriendList: %s)",
+  local mark = NS.raw(rawget(_G, "GetRaidTargetIndex"), "target")
+  mark = NS.issecret(mark) and "hidden number" or tostring(mark or "none")
+  local tf = NS.uf and NS.uf.frames and NS.uf.frames.target
+  if tf then mark = mark .. (tf.mark:IsShown() and " (shown)" or " (not shown)") end
+  return "pass", string.format("cursor ring: %s (GetCursorPosition: %s, GCD from %s); raid tools: %s, you lead: %s (SetRaidTarget: %s, floor markers: %s, your target's marker: %s, DoReadyCheck: %s, InitiateRolePoll: %s, leave: %s, countdown: %s, game's manager hidden: %s); friends rows hooked: %s (C_FriendList: %s)",
     tostring(NS.get("reminders", "cursor")), fn("GetCursorPosition"), NS.api("Spell", "GetSpellCooldown") and "C_Spell" or (NS.LK.fn("GetSpellCooldown") and "GetSpellCooldown" or "none"),
-    RD and RD.tools and "built" or "no", RD and RD.leads and tostring(RD.leads()) or "?", fn("SetRaidTarget"), RD and RD.floorReady() and "yes" or "no", fn("DoReadyCheck"), fn("InitiateRolePoll"),
+    RD and RD.tools and "built" or "no", RD and RD.leads and tostring(RD.leads()) or "?", fn("SetRaidTarget"), RD and RD.floorReady() and "yes" or "no", mark, fn("DoReadyCheck"), fn("InitiateRolePoll"),
     NS.api("PartyInfo", "LeaveParty") and "C_PartyInfo" or fn("LeaveParty"),
     NS.api("PartyInfo", "DoCountdown") and "the game's" or "chat", NS.taken and NS.taken.CompactRaidFrameManager and "yes" or "no", S and S.friendsHooked and "yes" or "no", NS.api("FriendList", "GetFriendInfoByIndex") and "yes" or "no")
 end)

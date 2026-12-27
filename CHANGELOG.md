@@ -3,6 +3,13 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.73.0 (2026-12-26)
+You can see target markers on enemies again. Reload UI is enough.
+
+- **Unit frames** (player, target, focus, bosses, party and raid) now show the unit's target marker on their top edge.
+- **Fixed:** enemies marked in dungeons and raids showed no marker on their nameplate, so marking looked broken. The game
+  hides an enemy's marker number from addons there, and Beautiful UI took that as no marker.
+
 ## 1.72.1 (2026-12-26)
 Raid tools without the blocked action warning. Reload UI is enough.
 
