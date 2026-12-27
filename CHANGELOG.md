@@ -3,6 +3,16 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.72.0 (2026-12-26)
+Floor markers in Raid tools. Reload UI is enough.
+
+- **Raid tools > Floor markers** (new): a second row with the same eight markers. Click one, then click the ground, and
+  it goes where your cursor is for the whole group to see. Right-click a marker to take it off the floor. In a raid you
+  need lead or assist, like the target markers.
+- **Clear floor** (new) takes them all off at once. It sits beside Clear marks, and Pull in 10 now has its own row.
+- **In combat** the Raid tools panel still opens and closes, and floor markers work. If you join or leave a group during
+  a fight, the Raid tools tab now appears or goes away when the fight ends.
+
 ## 1.71.0 (2026-12-25)
 Debuffs from mobs and bosses on your group's nameplates. Reload UI is enough.
 

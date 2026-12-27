@@ -149,11 +149,22 @@ end
 -- ---------------------------------------------------------------- (1.36) the raid tools, (1.38) a pop-out
 -- A small Raid tools tab while you're in a group; a click opens the panel under it (over it when the tab sits low on
 -- the screen): the eight raid markers (click: on your target; right-click: off it), Ready check, Role check, Pull in
--- 10 (the game's own countdown where it has one, else a countdown in group chat), Clear marks and Leave group. The
+-- 10 (the game's own countdown where it has one, else a countdown in group chat), Clear marks and Leave group. (1.72)
+-- Floor markers: a second row, placed on the ground where you click next (right-click: off the floor), and Clear floor.
+-- Only the game's secure buttons may place them, which makes the panel and the tab protected: the tab opens the panel
+-- through a secure click, so it works in combat, and everything else that shows or moves them waits for its end. The
 -- checks, the countdown and (in a raid) the markers need you to lead or assist: they grey out otherwise. It takes
 -- the place of the game's raid manager, which hides while the raid tools are on. The tab moves in move-frames mode.
 R.MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 R.PULL = 10
+-- the floor marker with the same picture as each target marker (the game numbers the two differently)
+R.FLOOR = {5, 6, 3, 2, 7, 1, 4, 8}
+-- the tab's click: the panel opens or closes (secure, so in combat too); the click that ends a drag does nothing
+R.TOGGLE = [[
+  if self:GetAttribute("dragged") then self:SetAttribute("dragged", nil) return end
+  local p = self:GetFrameRef("panel")
+  if p:IsShown() then p:Hide() else p:Show() end
+]]
 R.MANAGER = "CompactRaidFrameManager"
 function R.grouped()
   local inG = rawget(_G, "IsInGroup")
@@ -214,11 +225,41 @@ function R.leave()
   local fn = NS.api("PartyInfo", "LeaveParty") or rawget(_G, "LeaveParty")
   if fn then pcall(fn) end
 end
+-- where the panel's text buttons start, under the two rows of markers
+R.ROWS = -98
+-- does this client have floor markers, and are they on?
+function R.floorReady()
+  local on = rawget(_G, "IsRaidMarkerSystemEnabled")
+  return rawget(_G, "PlaceRaidMarker") ~= nil and not (on and NS.V(on) == false)
+end
+-- a secure button for the floor markers: marker n (click places it, right-click takes it off), or nil to clear them all
+function R.floorButton(p, w, marker, title, tip)
+  local b = CreateFrame("Button", nil, p, "SecureActionButtonTemplate")
+  b:SetSize(w, 22)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:SetAttribute("useOnKeyDown", false)
+  b:SetAttribute("*type*", "worldmarker")
+  b:SetAttribute("*action1", marker and "set" or "clear")
+  b:SetAttribute("*action2", "clear")
+  if marker then b:SetAttribute("marker", marker) end
+  if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
+  b.why = false
+  b:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine(title)
+    GameTooltip:AddLine(tip, 1, 1, 1, true)
+    if self.why then GameTooltip:AddLine(self.why, 1, 0.42, 0.5, true) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  return b
+end
 function R.makeTools()
   local K = NS.kit
   local C = K.C
   -- the tab
-  local f = CreateFrame("Button", "BeautifulUI_RaidTools", UIParent)
+  local f = CreateFrame("Button", "BeautifulUI_RaidTools", UIParent, "SecureHandlerClickTemplate")
   f:SetFrameStrata("MEDIUM")
   f:SetSize(116, 24)
   K.dress(f, C.card, 0.94, C.edge, 8)
@@ -228,29 +269,36 @@ function R.makeTools()
   f.label = K.text(f, 11, C.text, K.BOLD); f.label:SetPoint("LEFT", f.flag, "RIGHT", 5, 0); f.label:SetText(L["Raid tools"])
   f.arrow = K.text(f, 11, C.mute); f.arrow:SetPoint("RIGHT", -7, 0); f.arrow:SetText("+")
   f.count = K.text(f, 14, C.gold or C.text, K.BOLD); f.count:SetPoint("LEFT", f, "RIGHT", 6, 0); f.count:SetText("")
-  f:SetScript("OnClick", function(self) if self.dragged then self.dragged = false; return end; R.toggle() end)
+  f:SetAttribute("_onclick", R.TOGGLE)
   -- (1.38.3) drag the tab itself to move it (saved like move-frames mode); a click still opens the panel
-  f.dragged = false
+  f.moving = false
   f:SetMovable(true); f:SetClampedToScreen(true)
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", function(self)
     if NS.LK.inCombat() then return end
-    self.dragged = true
+    self.moving = true
+    self:SetAttribute("dragged", true)
     self:StartMoving()
   end)
   f:SetScript("OnDragStop", function(self)
+    if not self.moving then return end
+    self.moving = false
     self:StopMovingOrSizing()
+    NS.later(0, function() NS.LK.safe("raid tools drag", function() self:SetAttribute("dragged", nil) end) end)
     if self.SetUserPlaced then pcall(self.SetUserPlaced, self, false) end
     local x, y = NS.mover.centreOf(self)
     NS.mover.save("raidtools", x, y, true)
-    if self.panel:IsShown() then R.toggle(true) end
+    R.placePanel()
   end)
   -- the panel
-  local p = CreateFrame("Frame", "BeautifulUI_RaidToolsPanel", f)
+  local p = CreateFrame("Frame", "BeautifulUI_RaidToolsPanel", f, "SecureHandlerBaseTemplate")
   p:SetFrameStrata("DIALOG")
   K.dress(p, C.card, 0.97, C.edge, 8)
   NS.skin.lift(p, 8, true)
   f.panel = p
+  f:SetFrameRef("panel", p)
+  p:SetScript("OnShow", function() f.arrow:SetText("-"); R.placePanel(); R.toolsState() end)
+  p:SetScript("OnHide", function() f.arrow:SetText("+") end)
   local W = 8 * 26 - 4
   p.head = K.text(p, 10, C.mute); p.head:SetPoint("TOPLEFT", 10, -8); p.head:SetText(L["Target markers"])
   f.marks = {}
@@ -265,19 +313,37 @@ function R.makeTools()
     b:SetScript("OnClick", function(self, btn) R.call("SetRaidTarget", "target", btn == "RightButton" and 0 or self.mark) end)
     f.marks[i] = b
   end
+  p.floorHead = K.text(p, 10, C.mute); p.floorHead:SetPoint("TOPLEFT", 10, -52); p.floorHead:SetText(L["Floor markers"])
+  f.floor = {}
+  for i = 1, 8 do
+    local b = R.floorButton(p, 22, R.FLOOR[i], L["Floor marker"],
+      L["Click, then click the ground: the marker goes where your cursor is. Right-click takes it off the floor."])
+    b:SetPoint("TOPLEFT", 10 + (i - 1) * 26, -68)
+    b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(R.MARKS)
+    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    b.icon:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
+    f.floor[i] = b
+  end
   local half = (W - 4) / 2
   local function btn(txt, col, row, w, fn)
     local b = K.button(p, txt, w or half, 22)
-    b:SetPoint("TOPLEFT", 10 + col * (half + 4), -54 - row * 26)
+    b:SetPoint("TOPLEFT", 10 + col * (half + 4), R.ROWS - row * 26)
     b:SetScript("OnClick", fn)
     return b
   end
   f.ready = btn(L["Ready check"], 0, 0, nil, function() R.call("DoReadyCheck") end)
   f.role = btn(L["Role check"], 1, 0, nil, function() R.call("InitiateRolePoll") end)
-  f.pull = btn(string.format(L["Pull in %d"], R.PULL), 0, 1, nil, function() R.pull() end)
-  f.clear = btn(L["Clear marks"], 1, 1, nil, function() R.clearMarks() end)
-  f.leave = btn(L["Leave group"], 0, 2, W, function() R.leave() end)
-  p:SetSize(W + 20, 54 + 3 * 26 + 6)
+  f.pull = btn(string.format(L["Pull in %d"], R.PULL), 0, 1, W, function() R.pull() end)
+  f.clear = btn(L["Clear marks"], 0, 2, nil, function() R.clearMarks() end)
+  local cf = R.floorButton(p, half, nil, L["Clear floor"], L["Takes every floor marker off the ground."])
+  cf:SetPoint("TOPLEFT", 10 + half + 4, R.ROWS - 2 * 26)
+  K.dress(cf, C.card2, 1, C.edge, 8)
+  NS.skin.lift(cf, 8)
+  cf.hl = NS.skin.shape(cf, "HIGHLIGHT", {1, 1, 1}, 0.07, 8)
+  cf.t = K.text(cf, 12, C.text, K.BOLD); cf.t:SetPoint("CENTER"); cf.t:SetText(L["Clear floor"])
+  f.clearFloor = cf
+  f.leave = btn(L["Leave group"], 0, 3, W, function() R.leave() end)
+  p:SetSize(W + 20, -R.ROWS + 4 * 26 + 6)
   p:Hide()
   NS.scaleFrame(f)
   R.tools = f
@@ -285,21 +351,26 @@ function R.makeTools()
   NS.mover.add(f, "raidtools", L["Raid tools"], "raid", {shown = function() return NS.get("raid", "tools") and true or false end})
   return f
 end
--- open below the tab, or above it when the tab sits in the lower half of the screen
-function R.toggle(open)
+-- the panel opens below the tab, or above it when the tab sits in the lower half of the screen (out of combat only: in
+-- a fight it keeps the place it had when the fight began)
+function R.placePanel()
   local f = R.tools
   if not f then return end
-  if open == nil then open = not f.panel:IsShown() end
-  if open then
+  NS.LK.safe("raid tools panel", function()
     local p = f.panel
     p:ClearAllPoints()
     local b, H = f.GetBottom and f:GetBottom(), UIParent.GetHeight and UIParent:GetHeight()
     if type(b) == "number" and type(H) == "number" and H > 0 and b < H / 2 then p:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 0, 4)
     else p:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -4) end
-    R.toolsState()
-  end
-  f.panel:SetShown(open and true or false)
-  f.arrow:SetText(open and "-" or "+")
+  end)
+end
+-- just before a fight locks protected frames: end a drag, and put the panel where it opens
+function R.toolsFight()
+  local f = R.tools
+  if not f then return end
+  if f.moving then f:GetScript("OnDragStop")(f) end
+  f:SetAttribute("dragged", nil)
+  R.placePanel()
 end
 -- what you may use: the checks and the countdown need lead or assist; so do the markers in a raid
 function R.toolsState()
@@ -317,13 +388,28 @@ function R.toolsState()
     if b.SetEnabled then b:SetEnabled(ok) end
     b:SetAlpha(ok and 1 or 0.45)
   end
+  -- floor markers follow the target markers' rule; their buttons are secure, so they switch out of combat only
+  NS.LK.safe("raid tools floor", function()
+    local ready = R.floorReady()
+    local ok = ready and (R.leads() or not (rawget(_G, "IsInRaid") and NS.V(IsInRaid)))
+    local function use(b)
+      b.why = not ok and (ready and why or L["This game version has no floor markers."]) or false
+      b:SetEnabled(ok and true or false)
+      b:SetAlpha(ok and 1 or 0.45)
+    end
+    for _, b in ipairs(f.floor) do use(b) end
+    use(f.clearFloor)
+  end)
 end
 function R.toolsSync()
   local want = R.toolsWanted()
   if want and not R.tools then R.makeTools() end
   if R.tools then
-    R.tools:SetShown(want and true or false)
-    if not want then R.toggle(false) else R.toolsState() end
+    NS.LK.safe("raid tools shown", function()
+      R.tools:SetShown(want and true or false)
+      if not want then R.tools.panel:Hide() end
+    end)
+    if want then R.toolsState() end
   end
   -- the game's raid manager steps aside while ours is on
   if NS.get("raid", "tools") then NS.hideGame(R.MANAGER) else NS.giveBack(R.MANAGER) end
@@ -348,7 +434,9 @@ NS.module("raid", {name = "Raid frames", order = 6, other = {"Raid"},
     NS.on("GROUP_ROSTER_UPDATE", R.toolsSync)
     NS.on("BUI_SET", function(mod, key) if mod == "raid" and key == "tools" then R.toolsSync() end end)
     R.makeTools()
+    R.placePanel()
     R.toolsSync()
+    NS.on("PLAYER_REGEN_DISABLED", R.toolsFight)
     NS.on("PLAYER_ENTERING_WORLD", R.roster)
     R.setRange()
     NS.fader.add(R.holder, function() return NS.get("party", "show") end, nil, "party")

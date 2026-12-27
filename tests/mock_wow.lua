@@ -28,6 +28,19 @@ end
 -- secure attributes
 function Obj:SetAttribute(k, v) local a = rawget(self, "_attr") or {}; rawset(self, "_attr", a); a[k] = v end
 function Obj:GetAttribute(k) local a = rawget(self, "_attr"); return a and a[k] end
+-- secure handlers: frame references, and a click that runs the button's snippet as the game does (or its OnClick)
+function Obj:SetFrameRef(k, f) self:SetAttribute("frameref-" .. k, f) end
+function Obj:GetFrameRef(k) return self:GetAttribute("frameref-" .. k) end
+function Obj:Hide()
+  local was = self.shown
+  self.shown = false
+  if was and self.scripts and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function __click(b, button)
+  local body = b:GetAttribute("_onclick")
+  if body then assert(loadstring("local self, button = ...\n" .. body))(b, button or "LeftButton")
+  else b:GetScript("OnClick")(b, button or "LeftButton") end
+end
 -- unit events: kept with their unit
 function Obj:RegisterUnitEvent(e, u) self.events = self.events or {}; self.events[e] = u or true end
 function Obj:UnregisterEvent(e) if self.events then self.events[e] = nil end end

@@ -160,7 +160,7 @@ opt({mod = "raid", key = "enabled", kind = "toggle", default = true, card = "Rai
 opt({mod = "raid", key = "size", kind = "choice", default = "M", card = "Raid", label = "Size", choices = SIZES,
   tip = "Small, medium or large, for every raid member."})
 opt({mod = "raid", key = "tools", kind = "toggle", default = true, card = "Raid tools", label = "Raid tools",
-  tip = "A Raid tools tab while you're in a group, in place of the game's raid manager. Click it for the raid markers (click puts one on your target, right-click takes it off), Ready check, Role check, Pull in 10, Clear marks and Leave group. Move it in move-frames mode."})
+  tip = "A Raid tools tab while you're in a group, in place of the game's raid manager. Click it for the target markers (click puts one on your target, right-click takes it off), the floor markers (click one, then the ground), Ready check, Role check, Pull in 10, Clear marks, Clear floor and Leave group. Move it in move-frames mode."})
 opt({mod = "raid", key = "grow", kind = "choice", default = "columns", card = "Raid", label = "Groups",
   tip = "Each raid group in a column of its own, side by side, or each in a row, one under another.",
   choices = {{"columns", "Side by side"}, {"rows", "Stacked"}}})
