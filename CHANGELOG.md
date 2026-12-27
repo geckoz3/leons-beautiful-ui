@@ -3,6 +3,15 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.72.1 (2026-12-26)
+Raid tools without the blocked action warning. Reload UI is enough.
+
+- **Fixed:** clicking a target marker in Raid tools gave "BeautifulUI has been blocked from an action only available to
+  the Blizzard UI" and set no marker. WoW no longer lets addon code call SetRaidTarget. The target markers, Clear marks,
+  Ready check and Pull in 10 now go through the game's own secure buttons, like the floor markers.
+- **Clear marks** takes every target marker off, including those on enemies you aren't targeting.
+- **Pull in 10**: right-click cancels the countdown. Before, a second click did.
+
 ## 1.72.0 (2026-12-26)
 Floor markers in Raid tools. Reload UI is enough.
 

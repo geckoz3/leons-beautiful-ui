@@ -151,7 +151,7 @@ end
 -- the screen): the eight raid markers (click: on your target; right-click: off it), Ready check, Role check, Pull in
 -- 10 (the game's own countdown where it has one, else a countdown in group chat), Clear marks and Leave group. (1.72)
 -- Floor markers: a second row, placed on the ground where you click next (right-click: off the floor), and Clear floor.
--- Only the game's secure buttons may place them, which makes the panel and the tab protected: the tab opens the panel
+-- Only the game's secure buttons may set either kind of marker (1.72.1), which makes the panel and the tab protected: the tab opens the panel
 -- through a secure click, so it works in combat, and everything else that shows or moves them waits for its end. The
 -- checks, the countdown and (in a raid) the markers need you to lead or assist: they grey out otherwise. It takes
 -- the place of the game's raid manager, which hides while the raid tools are on. The tab moves in move-frames mode.
@@ -183,13 +183,8 @@ function R.say(msg)
   local send = (rawget(_G, "C_ChatInfo") and C_ChatInfo.SendChatMessage) or rawget(_G, "SendChatMessage")
   if send then pcall(send, msg, R.chat()) end
 end
--- Pull in 10: the game's countdown if it has one; otherwise 10, then 5 to 1, then Pull!, in group chat. Again cancels.
+-- Pull in 10 where the game has no countdown button: 10, then 5 to 1, then Pull!, in group chat. Again cancels.
 function R.pull()
-  local cd = NS.api("PartyInfo", "DoCountdown")
-  if cd then
-    if R.counting then pcall(cd, 0); R.counting = false else pcall(cd, R.PULL); R.counting = true; NS.later(R.PULL, function() R.counting = false end) end
-    return
-  end
   if R.counting then
     NS.LK.untick("bui pull"); R.counting = false; R.say(L["Pull cancelled"])
     if R.tools then R.tools.count:SetText("") end
@@ -204,18 +199,6 @@ function R.pull()
     if R.left <= 0 then NS.LK.untick("bui pull"); R.counting = false; R.say(L["Pull!"])
     elseif R.left <= 5 then R.say(tostring(R.left)) end
   end)
-end
-function R.clearMarks()
-  local set = rawget(_G, "SetRaidTarget")
-  if not set then return end
-  local units = {"target", "player"}
-  local inR = rawget(_G, "IsInRaid") and NS.V(IsInRaid)
-  local n = NS.V(rawget(_G, "GetNumGroupMembers")) or 0
-  for i = 1, (type(n) == "number" and n or 0) do table.insert(units, (inR and "raid" or "party") .. i) end
-  for _, u in ipairs(units) do
-    local idx = NS.V(rawget(_G, "GetRaidTargetIndex"), u)
-    if type(idx) == "number" and idx > 0 then pcall(set, u, 0) end
-  end
 end
 function R.call(name, ...)
   local fn = rawget(_G, name)
@@ -232,18 +215,29 @@ function R.floorReady()
   local on = rawget(_G, "IsRaidMarkerSystemEnabled")
   return rawget(_G, "PlaceRaidMarker") ~= nil and not (on and NS.V(on) == false)
 end
--- a secure button for the floor markers: marker n (click places it, right-click takes it off), or nil to clear them all
-function R.floorButton(p, w, marker, title, tip)
+-- (1.72.1) a secure button: WoW blocks addon code from marking, ready checks and the countdown, so the game's own secure
+-- click does them. attrs: its attributes; txt: a text button (else the caller gives it a picture)
+function R.secureButton(p, w, attrs, title, tip, txt)
+  local K = NS.kit
   local b = CreateFrame("Button", nil, p, "SecureActionButtonTemplate")
   b:SetSize(w, 22)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetAttribute("useOnKeyDown", false)
-  b:SetAttribute("*type*", "worldmarker")
-  b:SetAttribute("*action1", marker and "set" or "clear")
-  b:SetAttribute("*action2", "clear")
-  if marker then b:SetAttribute("marker", marker) end
+  for k, v in pairs(attrs) do b:SetAttribute(k, v) end
   if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
+  if txt then
+    K.dress(b, K.C.card2, 1, K.C.edge, 8)
+    NS.skin.lift(b, 8)
+    b.hl = NS.skin.shape(b, "HIGHLIGHT", {1, 1, 1}, 0.07, 8)
+    b.t = K.text(b, 12, K.C.text, K.BOLD); b.t:SetPoint("CENTER"); b.t:SetText(txt)
+  end
   b.why = false
+  -- out of combat only (toolsState waits for it)
+  function b:SetUsable(ok, why)
+    self.why = not ok and why or false
+    self:SetEnabled(ok and true or false)
+    self:SetAlpha(ok and 1 or 0.45)
+  end
   b:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -254,6 +248,15 @@ function R.floorButton(p, w, marker, title, tip)
   end)
   b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   return b
+end
+-- what a marker button does: kind "raidtarget" or "worldmarker"; click places marker n, right-click takes it off
+function R.markAttrs(kind, n)
+  return {["*type*"] = kind, ["*action1"] = "set", ["*action2"] = "clear", marker = n}
+end
+-- the game's own raid manager button for this job (hidden with the manager, but it still takes a click)
+function R.gameButton(name)
+  local b = rawget(_G, R.MANAGER .. "DisplayFrame" .. name)
+  return type(b) == "table" and b or nil
 end
 function R.makeTools()
   local K = NS.kit
@@ -303,20 +306,18 @@ function R.makeTools()
   p.head = K.text(p, 10, C.mute); p.head:SetPoint("TOPLEFT", 10, -8); p.head:SetText(L["Target markers"])
   f.marks = {}
   for i = 1, 8 do
-    local b = CreateFrame("Button", nil, p)
-    b:SetSize(22, 22); b:SetPoint("TOPLEFT", 10 + (i - 1) * 26, -24)
+    local b = R.secureButton(p, 22, R.markAttrs("raidtarget", i), L["Target marker"],
+      L["Click puts it on your target. Right-click takes it off."])
+    b:SetPoint("TOPLEFT", 10 + (i - 1) * 26, -24)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(R.MARKS)
     local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
     b.icon:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
-    b.mark = i
-    if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    b:SetScript("OnClick", function(self, btn) R.call("SetRaidTarget", "target", btn == "RightButton" and 0 or self.mark) end)
     f.marks[i] = b
   end
   p.floorHead = K.text(p, 10, C.mute); p.floorHead:SetPoint("TOPLEFT", 10, -52); p.floorHead:SetText(L["Floor markers"])
   f.floor = {}
   for i = 1, 8 do
-    local b = R.floorButton(p, 22, R.FLOOR[i], L["Floor marker"],
+    local b = R.secureButton(p, 22, R.markAttrs("worldmarker", R.FLOOR[i]), L["Floor marker"],
       L["Click, then click the ground: the marker goes where your cursor is. Right-click takes it off the floor."])
     b:SetPoint("TOPLEFT", 10 + (i - 1) * 26, -68)
     b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(R.MARKS)
@@ -331,17 +332,20 @@ function R.makeTools()
     b:SetScript("OnClick", fn)
     return b
   end
-  f.ready = btn(L["Ready check"], 0, 0, nil, function() R.call("DoReadyCheck") end)
+  local function secure(txt, col, row, w, attrs, tip)
+    local b = R.secureButton(p, w or half, attrs, txt, tip, txt)
+    b:SetPoint("TOPLEFT", 10 + col * (half + 4), R.ROWS - row * 26)
+    return b
+  end
+  local ready, count = R.gameButton("InitiateReadyCheck"), R.gameButton("Countdown")
+  f.ready = ready and secure(L["Ready check"], 0, 0, nil, {["*type*"] = "click", ["*clickbutton*"] = ready}, L["Asks everyone in the group if they're ready."])
+    or btn(L["Ready check"], 0, 0, nil, function() R.call("DoReadyCheck") end)
   f.role = btn(L["Role check"], 1, 0, nil, function() R.call("InitiateRolePoll") end)
-  f.pull = btn(string.format(L["Pull in %d"], R.PULL), 0, 1, W, function() R.pull() end)
-  f.clear = btn(L["Clear marks"], 0, 2, nil, function() R.clearMarks() end)
-  local cf = R.floorButton(p, half, nil, L["Clear floor"], L["Takes every floor marker off the ground."])
-  cf:SetPoint("TOPLEFT", 10 + half + 4, R.ROWS - 2 * 26)
-  K.dress(cf, C.card2, 1, C.edge, 8)
-  NS.skin.lift(cf, 8)
-  cf.hl = NS.skin.shape(cf, "HIGHLIGHT", {1, 1, 1}, 0.07, 8)
-  cf.t = K.text(cf, 12, C.text, K.BOLD); cf.t:SetPoint("CENTER"); cf.t:SetText(L["Clear floor"])
-  f.clearFloor = cf
+  local pull = string.format(L["Pull in %d"], R.PULL)
+  f.pull = count and secure(pull, 0, 1, W, {["*type1"] = "click", ["*clickbutton1"] = count, ["*type2"] = "macro", ["*macrotext2"] = "/countdown 0"},
+    L["Starts the game's countdown for the group. Right-click cancels it."]) or btn(pull, 0, 1, W, function() R.pull() end)
+  f.clear = secure(L["Clear marks"], 0, 2, nil, {["*type*"] = "raidtarget", ["*action*"] = "clear-all"}, L["Takes every target marker off."])
+  f.clearFloor = secure(L["Clear floor"], 1, 2, nil, {["*type*"] = "worldmarker", ["*action*"] = "clear"}, L["Takes every floor marker off the ground."])
   f.leave = btn(L["Leave group"], 0, 3, W, function() R.leave() end)
   p:SetSize(W + 20, -R.ROWS + 4 * 26 + 6)
   p:Hide()
@@ -377,28 +381,20 @@ function R.toolsState()
   local f = R.tools
   if not f then return end
   local lead = R.leads()
-  local inR = rawget(_G, "IsInRaid") and NS.V(IsInRaid)
   local why = L["Needs raid lead or assist"]
-  f.ready:SetUsable(lead, why)
   f.role:SetUsable(lead and rawget(_G, "InitiateRolePoll") ~= nil, why)
-  f.pull:SetUsable(lead, why)
-  f.clear:SetUsable(lead or not inR, why)
-  for _, b in ipairs(f.marks) do
-    local ok = lead or not inR
-    if b.SetEnabled then b:SetEnabled(ok) end
-    b:SetAlpha(ok and 1 or 0.45)
-  end
-  -- floor markers follow the target markers' rule; their buttons are secure, so they switch out of combat only
-  NS.LK.safe("raid tools floor", function()
-    local ready = R.floorReady()
-    local ok = ready and (R.leads() or not (rawget(_G, "IsInRaid") and NS.V(IsInRaid)))
-    local function use(b)
-      b.why = not ok and (ready and why or L["This game version has no floor markers."]) or false
-      b:SetEnabled(ok and true or false)
-      b:SetAlpha(ok and 1 or 0.45)
-    end
-    for _, b in ipairs(f.floor) do use(b) end
-    use(f.clearFloor)
+  -- the rest are secure buttons, so they switch out of combat only
+  NS.LK.safe("raid tools buttons", function()
+    local leads = R.leads()
+    local mark = leads or not (rawget(_G, "IsInRaid") and NS.V(IsInRaid))
+    f.ready:SetUsable(leads, why)
+    f.pull:SetUsable(leads, why)
+    f.clear:SetUsable(mark, why)
+    for _, b in ipairs(f.marks) do b:SetUsable(mark, why) end
+    local floor = R.floorReady()
+    local fwhy = floor and why or L["This game version has no floor markers."]
+    for _, b in ipairs(f.floor) do b:SetUsable(floor and mark, fwhy) end
+    f.clearFloor:SetUsable(floor and mark, fwhy)
   end)
 end
 function R.toolsSync()

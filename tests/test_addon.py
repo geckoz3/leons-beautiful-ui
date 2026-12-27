@@ -2415,8 +2415,8 @@ NS.set('reminders', 'cursor', 'off')
 return a, p[2] == UIParent, p[4], p[5], cd and cd[2], b, c, f.shown""", ns50)
 check("(1.36) the cursor ring: off by default; Always follows the pointer and fills with the global cooldown; In combat shows only in a fight", r == (True, True, 400, 300, 1.5, False, True, False), r)
 r = lua(L50, """local R = NS.raid; local t = R.tools; local a = t.shown
-t.marks[8]:GetScript('OnClick')(t.marks[8], 'LeftButton'); local m = __marked.target
-t.marks[8]:GetScript('OnClick')(t.marks[8], 'RightButton'); local m2 = __marked.target
+__click(t.marks[8], 'LeftButton'); local m = __marked.target
+__click(t.marks[8], 'RightButton'); local m2 = __marked.target
 t.ready:GetScript('OnClick')(t.ready)
 __lead = false; __fire('GROUP_ROSTER_UPDATE'); local b = t.shown; __lead = true; __fire('GROUP_ROSTER_UPDATE')
 NS.set('raid', 'tools', false); local c = t.shown; local gm = CompactRaidFrameManager:GetParent() == UIParent; NS.set('raid', 'tools', true)
@@ -2447,11 +2447,22 @@ t:GetScript('OnDragStop')(t); local p = NS.profile().pos.raidtools; local open =
 __click(t); local after = t.panel.shown; __click(t); local again = t.panel.shown; __click(t)
 return p[1], p[3], p[4], open, after, again""", ns50)
 check("(1.38.3) drag the Raid tools tab to move it: its place is saved; the click that ends a drag doesn't open the panel", r == ("CENTER", 200, -100, False, False, True), r)
+r = lua(L50, """local R = NS.raid; local t = R.tools; __cleared = 0; function RemoveRaidTargets() __cleared = __cleared + 1 end
+__click(t.clear); local secure = t.clear._template
+for i, b in ipairs(t.marks) do if b._template ~= 'SecureActionButtonTemplate' or b:GetScript('OnClick') or b:GetAttribute('marker') ~= i then secure = i end end
+local rc, cd = 0, 0
+local a = CreateFrame('Button', 'CompactRaidFrameManagerDisplayFrameInitiateReadyCheck', UIParent); a:SetScript('OnClick', function() rc = rc + 1 end)
+local c = CreateFrame('Button', 'CompactRaidFrameManagerDisplayFrameCountdown', UIParent); c:SetScript('OnClick', function() cd = cd + 1 end)
+local n = R.makeTools(); R.toolsState(); __click(n.ready); __click(n.pull); __click(n.pull, 'RightButton')
+local own = n.ready:GetScript('OnClick') == nil and n.pull:GetScript('OnClick') == nil
+R.tools = t; NS.mover.byId.raidtools.frame = t
+return __cleared, secure, rc, cd, __macro, own""", ns50)
+check("(1.72.1) no blocked calls: target markers and Clear marks are secure buttons; Ready check and Pull in 10 click the game's own buttons, right-click cancels the pull", r == (1, "SecureActionButtonTemplate", 1, 1, "/countdown 0", True), r)
 r = lua(L50, """function PlaceRaidMarker() end
 local R = NS.raid; local t = R.tools; R.toolsState(); local out = {}
 for i, b in ipairs(t.floor) do out[i] = b:GetAttribute('marker') end
 local b, c = t.floor[8], t.clearFloor
-return table.concat(out, ' '), b._template, b:GetAttribute('*type*'), b:GetAttribute('*action1'), b:GetAttribute('*action2'), c:GetAttribute('*action1'), c:GetAttribute('marker'), b:IsEnabled(), c:IsEnabled()""", ns50)
+return table.concat(out, ' '), b._template, b:GetAttribute('*type*'), b:GetAttribute('*action1'), b:GetAttribute('*action2'), c:GetAttribute('*action*'), c:GetAttribute('marker'), b:IsEnabled(), c:IsEnabled()""", ns50)
 check("(1.72) floor markers: secure buttons in the target markers' order with the game's floor numbers; click places, right-click takes off; Clear floor clears all", r == ("5 6 3 2 7 1 4 8", "SecureActionButtonTemplate", "worldmarker", "set", "clear", "clear", None, True, True), r)
 r = lua(L50, """local R = NS.raid; local t = R.tools; local old = IsInRaid; IsInRaid = function() return true end
 __lead = false; R.toolsState(); local a, why = t.floor[1]:IsEnabled(), t.floor[1].why
