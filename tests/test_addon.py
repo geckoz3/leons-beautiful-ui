@@ -2477,6 +2477,15 @@ NS.set('raid', 'tools', false); local still = t.shown
 __combat = false; __fire('PLAYER_REGEN_ENABLED'); local gone = t.shown; NS.set('raid', 'tools', true); __lead = true; __fire('GROUP_ROSTER_UPDATE')
 return was, moving, open, arrow, kept, still, gone, t.shown, t.panel.shown""", ns50)
 check("(1.72) a fight ends a drag; the panel still opens in combat; the tab and the floor buttons change only once it ends", r == (False, False, True, "-", True, True, False, True, False), r)
+r = lua(L50, """local f = NS.uf.frames.target; local cell
+f:Show(); __marks.target = 8; __fire('RAID_TARGET_UPDATE'); local a = f.mark:IsShown()
+__marks.target = nil; __fire('RAID_TARGET_UPDATE'); local b = f.mark:IsShown()
+__marks.target = __secret(8); __fire('RAID_TARGET_UPDATE'); local c = f.mark:IsShown(); cell = f.mark:GetText():match('Icon_%d')
+__marks.target = nil; NS.uf.update(f); local d = f.mark:IsShown()
+local p = {unit = 'target', mark = f.mark, mate = false, nameOnly = false}
+__marks.target = __secret(8); NS.plates.marker(p); local e = f.mark:IsShown(); __marks.target = nil; NS.uf.update(f)
+return a, b, c, cell, d, e""", ns50)
+check("(1.73) a unit's target marker shows on its frame and plate, also when the game hides the marker's number; no marker hides it", r == (True, False, True, "Icon_8", False, True), r)
 check("no errors from the cursor ring, raid tools and friends list", ns50.lastError is None, ns50.lastError)
 
 # ---------------------------------------------------------------- 51. 1.36.1: critique fixes (bag sidebar, city plates, tooltip beside the bags)

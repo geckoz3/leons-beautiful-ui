@@ -31,7 +31,6 @@ NP.ELITE = {elite = true, rareelite = true, worldboss = true}
 NP.PURGE = {0.35, 0.75, 1}
 -- classes that can take a magic buff off an enemy (a stealable buff counts for anyone the game says can steal it)
 NP.PURGERS = {PRIEST = true, SHAMAN = true, WARLOCK = true, MAGE = true}
-local MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 
 -- ---------------------------------------------------------------- one plate
 function NP.make(plate)
@@ -58,11 +57,8 @@ function NP.make(plate)
   f.htext = NS.unitText(f.over, 9)
   f.htext:SetPoint("RIGHT", f.body, "RIGHT", -3, 0)
   f.htext:SetJustifyH("RIGHT")
-  f.mark = f.over:CreateTexture(nil, "OVERLAY")
-  f.mark:SetSize(16, 16)
+  f.mark = NS.markText(f.over, 16)
   f.mark:SetPoint("RIGHT", f.body, "LEFT", -4, 0)
-  f.mark:SetTexture(MARKS)
-  f.mark:Hide()
   -- the cast bar under the plate: the unit frames' own cast bar, fed by this module's events (the unit changes)
   f.cast = NS.uf.castBar("player", nil, f.body)
   if f.cast.UnregisterAllEvents then f.cast:UnregisterAllEvents() end
@@ -267,13 +263,8 @@ function NP.kind(f)
   f.caster = (pt == 0 and type(pm) == "number" and pm > 0) and true or false
 end
 function NP.marker(f)
-  local i = NS.V(rawget(_G, "GetRaidTargetIndex"), f.unit)
   -- (1.69) a group member's name stands alone, with nothing beside it
-  if type(i) == "number" and i > 0 and i <= 8 and not (f.mate and f.nameOnly) then
-    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
-    f.mark:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
-    f.mark:Show()
-  else f.mark:Hide() end
+  if f.mate and f.nameOnly then f.mark:Hide() else NS.showMark(f.mark, f.unit) end
 end
 -- your own debuffs on it, in the game's order, up to four, in a row above the name
 -- Target and focus may receive combat updates before the plate token.

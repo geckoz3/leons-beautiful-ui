@@ -155,7 +155,7 @@ end
 -- through a secure click, so it works in combat, and everything else that shows or moves them waits for its end. The
 -- checks, the countdown and (in a raid) the markers need you to lead or assist: they grey out otherwise. It takes
 -- the place of the game's raid manager, which hides while the raid tools are on. The tab moves in move-frames mode.
-R.MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
+R.MARKS = NS.MARKS
 R.PULL = 10
 -- the floor marker with the same picture as each target marker (the game numbers the two differently)
 R.FLOOR = {5, 6, 3, 2, 7, 1, 4, 8}
