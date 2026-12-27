@@ -2423,12 +2423,12 @@ NS.set('raid', 'tools', false); local c = t.shown; local gm = CompactRaidFrameMa
 return a, m, m2, __ready, b, c, gm, NS.mover.byId.raidtools ~= nil""", ns50)
 check("(1.38) the raid tools show in any group: a marker click marks your target, right-click clears it; Ready check; off gives the game's raid manager back", r == (True, 8, 0, 1, True, False, True, True), r)
 r = lua(L50, """local R = NS.raid; local t = R.tools; local a = t.panel.shown
-t:GetScript('OnClick')(t); local b = t.panel.shown; local arrow = t.arrow:GetText()
+__click(t); local b = t.panel.shown; local arrow = t.arrow:GetText()
 __polls = 0; function InitiateRolePoll() __polls = __polls + 1 end; R.toolsState(); t.role:GetScript('OnClick')(t.role)
 __lead = false; __fire('GROUP_ROSTER_UPDATE'); local ra, en = t.ready:GetAlpha(), t.marks[1]:GetAlpha(); __lead = true; __fire('GROUP_ROSTER_UPDATE')
 __left = 0; C_PartyInfo = C_PartyInfo or {}; local old = C_PartyInfo.LeaveParty; C_PartyInfo.LeaveParty = function() __left = __left + 1 end
 t.leave:GetScript('OnClick')(t.leave); C_PartyInfo.LeaveParty = old
-t:GetScript('OnClick')(t)
+__click(t)
 return a, b, arrow, __polls, ra, en, __left, t.panel.shown""", ns50)
 check("(1.38) the Raid tools tab pops the panel out and back; Role check; checks grey out when you don't lead (markers stay in a party); Leave group", r == (False, True, "-", 1, 0.45, 1, 1, False), r)
 r = lua(L50, """local R = NS.raid; R.pull(); local a = __said[1]; for i = 1, 10 do NS.LK.ticks['bui pull'].fn() end
@@ -2444,9 +2444,28 @@ return hooked, string.format('%.2f', c[1]), d[1], b2.buiDot.rgba[1], S.done.Frie
 check("(1.36) the friends list gets its card; a friend's name in their class colour with a green dot, red when busy", r == (True, "0.25", 0.35, 0.95, True), r)
 r = lua(L50, """local t = NS.raid.tools; t:GetScript('OnDragStart')(t); t:ClearAllPoints(); t:SetPoint('CENTER', UIParent, 'CENTER', 200, -100)
 t:GetScript('OnDragStop')(t); local p = NS.profile().pos.raidtools; local open = t.panel.shown
-t:GetScript('OnClick')(t); local after = t.panel.shown; t:GetScript('OnClick')(t); local again = t.panel.shown; t:GetScript('OnClick')(t)
+__click(t); local after = t.panel.shown; __click(t); local again = t.panel.shown; __click(t)
 return p[1], p[3], p[4], open, after, again""", ns50)
 check("(1.38.3) drag the Raid tools tab to move it: its place is saved; the click that ends a drag doesn't open the panel", r == ("CENTER", 200, -100, False, False, True), r)
+r = lua(L50, """function PlaceRaidMarker() end
+local R = NS.raid; local t = R.tools; R.toolsState(); local out = {}
+for i, b in ipairs(t.floor) do out[i] = b:GetAttribute('marker') end
+local b, c = t.floor[8], t.clearFloor
+return table.concat(out, ' '), b._template, b:GetAttribute('*type*'), b:GetAttribute('*action1'), b:GetAttribute('*action2'), c:GetAttribute('*action1'), c:GetAttribute('marker'), b:IsEnabled(), c:IsEnabled()""", ns50)
+check("(1.72) floor markers: secure buttons in the target markers' order with the game's floor numbers; click places, right-click takes off; Clear floor clears all", r == ("5 6 3 2 7 1 4 8", "SecureActionButtonTemplate", "worldmarker", "set", "clear", "clear", None, True, True), r)
+r = lua(L50, """local R = NS.raid; local t = R.tools; local old = IsInRaid; IsInRaid = function() return true end
+__lead = false; R.toolsState(); local a, why = t.floor[1]:IsEnabled(), t.floor[1].why
+__lead = true; R.toolsState(); local b = t.floor[1]:IsEnabled(); IsInRaid = old
+local place = PlaceRaidMarker; PlaceRaidMarker = nil; R.toolsState(); local c = t.floor[1]:IsEnabled(); PlaceRaidMarker = place; R.toolsState()
+return a, why, b, c""", ns50)
+check("(1.72) floor markers grey out in a raid without lead or assist, and on a client without them", r == (False, "Needs raid lead or assist", True, False), r)
+r = lua(L50, """local R = NS.raid; local t = R.tools; local was = t.panel.shown
+t:GetScript('OnDragStart')(t); __fire('PLAYER_REGEN_DISABLED'); local moving = t._moving; __combat = true; __runTimers()
+__click(t); local open, arrow = t.panel.shown, t.arrow:GetText(); __lead = false; __fire('GROUP_ROSTER_UPDATE'); local kept = t.floor[1]:IsEnabled()
+NS.set('raid', 'tools', false); local still = t.shown
+__combat = false; __fire('PLAYER_REGEN_ENABLED'); local gone = t.shown; NS.set('raid', 'tools', true); __lead = true; __fire('GROUP_ROSTER_UPDATE')
+return was, moving, open, arrow, kept, still, gone, t.shown, t.panel.shown""", ns50)
+check("(1.72) a fight ends a drag; the panel still opens in combat; the tab and the floor buttons change only once it ends", r == (False, False, True, "-", True, True, False, True, False), r)
 check("no errors from the cursor ring, raid tools and friends list", ns50.lastError is None, ns50.lastError)
 
 # ---------------------------------------------------------------- 51. 1.36.1: critique fixes (bag sidebar, city plates, tooltip beside the bags)
