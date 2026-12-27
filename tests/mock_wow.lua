@@ -38,7 +38,15 @@ function Obj:Hide()
 end
 function __click(b, button)
   local body = b:GetAttribute("_onclick")
+  local n = button == "RightButton" and "2" or "1"
+  local function at(k) local v = b:GetAttribute("*" .. k .. n); if v == nil then v = b:GetAttribute("*" .. k .. "*") end; return v end
+  local kind = at("type")
   if body then assert(loadstring("local self, button = ...\n" .. body))(b, button or "LeftButton")
+  elseif kind == "raidtarget" then
+    local action = at("action")
+    if action == "clear-all" then RemoveRaidTargets() else SetRaidTarget("target", action == "set" and b:GetAttribute("marker") or 0) end
+  elseif kind == "click" then __click(at("clickbutton"), button)
+  elseif kind == "macro" then __macro = at("macrotext")
   else b:GetScript("OnClick")(b, button or "LeftButton") end
 end
 -- unit events: kept with their unit
