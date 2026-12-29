@@ -3,6 +3,17 @@
 Leon's Beautiful UI. Newest first. Version numbers: MAJOR for something new, MINOR for new or updated features, PATCH
 for fixes and restyles.
 
+## 1.74.0 (2026-12-29)
+Comment and Report issue buttons, and a one-time feedback window. Reload UI is enough.
+
+- **Comment** and **Report issue** (new) sit under the header of the settings window, at the right. Each opens a small
+  box with the address of Beautiful UI's CurseForge or GitHub page selected: press Ctrl+C, then paste it into your web
+  browser.
+- **Feedback window** (new): comes up once by itself, out of combat and outside instances, with the same two buttons and
+  a link to Leon's Academy and Leon's Loot Goblin if you don't have them. New installs see it after three days.
+  **Remind me later** brings it back in a week; closing it means it won't come up by itself again.
+- **/bui feedback** (new) opens that window any time.
+
 ## 1.73.0 (2026-12-26)
 You can see target markers on enemies again. Reload UI is enough.
 
