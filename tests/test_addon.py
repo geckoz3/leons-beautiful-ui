@@ -3198,6 +3198,39 @@ r = lua(L62, "NS.ui.open('skins'); local run = NS.selfCheck.run(); for _, c in i
 check("(1.60.5) the self-check lists the mailbox parts", r[0] == "pass" and "MailFrame parts" in r[1], r)
 check("no errors from 1.60.5", ns62.lastError is None, ns62.lastError)
 
+# ---------------------------------------------------------------- 1.74: Comment, Report issue and the feedback window
+CLICK = "local function click(b) b:GetScript('OnClick')(b) end\n"
+SHOWN = "local function up() local f = NS.feedback.frame; return f ~= nil and f:IsShown() == true end\n"
+ENTER = "local function enter() __fire('PLAYER_ENTERING_WORLD'); __runTimers() end\n"
+L63, ns63 = boot(saved="{schema = 2, setupDone = true}")
+r = lua(L63, CLICK + """NS.ui.open('quick'); local FB = NS.feedback
+click(NS.ui.comment); local a, at = FB.box.edit:GetText(), FB.box:IsShown()
+click(NS.ui.issue); local b = FB.box.edit:GetText()
+FB.box.edit.box:SetText('typed over'); FB.box.edit.box:GetScript('OnTextChanged')(FB.box.edit.box); local c = FB.box.edit:GetText()
+click(FB.box.done); return a, at, b, c == b, FB.box:IsShown()""", ns63)
+check("(1.74) Comment and Report issue each show their address in a box that can't be typed over",
+      r == ("https://www.curseforge.com/projects/" + re.search(r"X-Curse-Project-ID: (\d+)", TOC).group(1), True,
+            "https://github.com/geckoz3/leons-beautiful-ui/issues", True, False), r)
+r = lua(L63, SHOWN + ENTER + CLICK + """__combat = true; enter(); local fight = up(); __combat = false
+__instance = 'party'; enter(); local inst = up(); __instance = nil
+enter(); local first = up(); local f = NS.feedback.frame; local own, other = f.rows[1]:IsShown(), f.rows[2]:IsShown()
+click(f.rows[2].get); local url = NS.feedback.box.edit:GetText()
+__fire('PLAYER_REGEN_DISABLED'); local hid = up(); enter(); local back = up()
+click(f.done); enter(); return fight, inst, first, own, other, url, hid, back, up()""", ns63)
+check("(1.74) the feedback window waits out fights and instances, lists only the addon you don't have, and comes up once",
+      r == (False, False, True, False, True, "https://www.curseforge.com/projects/1886106", False, True, False), r)
+r = lua(L63, SHOWN + ENTER + CLICK + """NS.slash('feedback'); local cmd = up(); click(NS.feedback.frame.later); enter(); local soon = up()
+local now = NS.now(); NS.now = function() return now + 8 * 86400 end; enter(); return cmd, soon, up()""", ns63)
+check("(1.74) /bui feedback opens it; Remind me later brings it back after a week", r == (True, False, True), r)
+r = lua(L63, "NS.feedback.box:Hide(); for _, c in ipairs(NS.selfCheck.run().checks) do if c.id == 'feedback' then return c.status, c.detail end end", ns63)
+check("(1.74) the self-check reads the four addresses", r[0] == "pass", r)
+L64, ns64 = boot(before="__addons = {'BeautifulUI', 'Bulwark', 'LootGoblin'}")
+r = lua(L64, SHOWN + ENTER + """NS.DB().setupDone = nil; NS.DB().invite = nil; enter(); local new = up(); NS.DB().setupDone = true
+local now = NS.now(); NS.now = function() return now + 4 * 86400 end; enter()
+local f = NS.feedback.frame; return new, up(), f.rows[1]:IsShown(), f.rows[2]:IsShown()""", ns64)
+check("(1.74) a fresh install waits three days, and someone with every addon sees no downloads", r == (False, True, False, False), r)
+check("no errors from 1.74", ns63.lastError is None and ns64.lastError is None, (ns63.lastError, ns64.lastError))
+
 print()
 if FAILS:
     print("%d failed: %s" % (len(FAILS), ", ".join(FAILS)))

@@ -635,6 +635,26 @@ add("window", "The settings window and every page", function()
   if #bad > 0 then return "fail", table.concat(bad, "; ") end
   return "pass", #UI.order .. " pages build"
 end)
+-- (1.74) each link box shows its whole address, and the window goes back to how it was
+add("feedback", "Comment, Report issue and the feedback window", function()
+  local FB, UI = NS.feedback, NS.ui
+  need(FB and FB.link, "no feedback links in this build")
+  need(not (FB.box and FB.box:IsShown()), "the link box is open: close it and run the self-check again")
+  UI.build()
+  if not (UI.comment and UI.issue) then return "fail", "no Comment or Report issue button in the settings window" end
+  local bad = {}
+  for _, k in ipairs({"comment", "issue", "academy", "goblin"}) do
+    local f = FB.link(k)
+    local shown = f.edit:GetText()
+    f:Hide()
+    if shown ~= FB.LINKS[k].url then table.insert(bad, k .. " shows " .. tostring(shown)) end
+  end
+  if #bad > 0 then return "fail", table.concat(bad, "; ") end
+  local have = {}
+  for _, a in ipairs(FB.ADDONS) do table.insert(have, a[1] .. (FB.installed(a[1]) and " installed" or " not installed")) end
+  local inv = NS.DB().invite
+  return "pass", "4 addresses; " .. table.concat(have, ", ") .. "; invitation " .. (inv and (inv.done and "shown" or "waiting") or "not yet")
+end)
 add("api-v1", "The public API for Leon's other addons", function()
   local look = BeautifulUI.API.v1.GetLook("selfcheck")
   if type(look) ~= "table" or not look.theme then return "fail", "GetLook gave nothing" end

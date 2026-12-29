@@ -447,6 +447,7 @@ NS.HELP = {
   {"preset <centred|classic|compact>", "put every frame where a layout has it"},
   {"undo", "take back your last change (settings, a layout, a frame move)"},
   {"export", "a text string of this profile to share (on the Profiles page)"},
+  {"feedback", "comment, report an issue or see Leon's other addons"},
   {"selftest", "run the self-check, then Reload UI to save it"},
   {"reset", "put the settings window back in the middle"},
 }
@@ -476,6 +477,7 @@ function NS.slash(msg)
   elseif cmd == "export" then
     if NS.ui then NS.ui.open("profiles") end
     if NS.options and NS.options.export then NS.options.export() end
+  elseif cmd == "feedback" then if NS.feedback then NS.feedback.invite() end
   elseif cmd == "selftest" then if NS.selfCheck then NS.selfCheck.run() end
   elseif cmd == "reset" then
     NS.DB().win.pos = nil

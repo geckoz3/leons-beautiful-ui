@@ -49,7 +49,7 @@ work, and what's still a guess: `docs/research/forever-ui-api.md`. The shared sk
 - **Sharing a profile** (`NS.profiles.export` / `import`, Profiles.lua): our own writer and reader (never `loadstring`),
   and an import keeps only settings and places this version knows (`PR.clean`).
 - Saved data: `BeautifulUIDB` = `{schema, profiles = {[name] = {mods = {[module] = {[key] = value}}, pos = {[frame] =
-  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win, setupDone, inv, bagFold}`. Only changed settings are stored
+  {point, relPoint, x, y}}}}, chars = {[GUID] = {profile, name}}, newChars, win, setupDone, inv, bagFold, invite = {at, done}}`. Only changed settings are stored
   (`NS.set` drops a default), so new defaults reach everyone. A schema change adds `NS.MIGRATIONS[n]`.
 - **Undo** (`NS.undo`, end of Settings.lua): `NS.set` records each change; anything else that changes the profile
   (positions, the theme and picture menus, Reset this profile) pushes its own step. Several changes made by one click

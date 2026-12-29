@@ -776,3 +776,176 @@ UI.addPage("profiles", L["Profiles"], function(pf, K)
 end, function() if O.drawProfiles then O.drawProfiles() end; O.syncControls() end)
 
 NS.LK.guidePage(NS, "guide", L["Guide"])
+
+-- ---------------------------------------------------------------- feedback and Leon's other addons
+-- (1.74) Comment and Report issue under the header's right end, and a small invitation that comes up once by itself.
+-- The game can't open a web browser, so every link opens a box with the address selected, ready for Ctrl+C.
+local FB = {DAY = 86400, NEW = 3, LATER = 7}
+NS.feedback = FB
+-- the CurseForge addresses go by project id (each TOC's X-Curse-Project-ID)
+FB.LINKS = {
+  comment = {title = L["Comment on CurseForge"], url = "https://www.curseforge.com/projects/1886858",
+    help = L["Leave a comment or an idea on Beautiful UI's CurseForge page. The Comments tab is at the top of the page."]},
+  issue = {title = L["Report an issue on GitHub"], url = "https://github.com/geckoz3/leons-beautiful-ui/issues",
+    help = L["Found a bug, or want something added? Open a new issue on Beautiful UI's GitHub page. A screenshot helps."]},
+  academy = {title = L["Leon's Academy"], url = "https://www.curseforge.com/projects/1866211",
+    help = L["Leon's Academy's page on CurseForge, where you can download it."]},
+  goblin = {title = L["Leon's Loot Goblin"], url = "https://www.curseforge.com/projects/1886106",
+    help = L["Leon's Loot Goblin's page on CurseForge, where you can download it."]},
+}
+-- Leon's other addons: folder, link, what it does
+FB.ADDONS = {
+  {"Bulwark", "academy", L["Theorycrafting in game: a live stat sheet, talents, gear goals, item comparisons and dungeon loot."]},
+  {"LootGoblin", "goblin", L["Auction house prices, deals, selling and a ledger of your gold."]},
+}
+-- a small window of ours: a card with a title and a wrapped line under it; Escape closes it
+function FB.window(name, w, strata)
+  local K = NS.makeKit()
+  local C = K.C
+  local f = CreateFrame("Frame", name, UIParent)
+  f:SetSize(w, 100)
+  f:SetFrameStrata(strata)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:Hide()
+  K.dress(f, C.bg, 1, C.edge, 12)
+  NS.skin.lift(f, 12)
+  if UISpecialFrames then table.insert(UISpecialFrames, name) end
+  f.title = K.text(f, 16, C.line, K.BOLD); f.title:SetPoint("TOPLEFT", 18, -16)
+  f.help = K.text(f, 12, C.mute); f.help:SetPoint("TOPLEFT", 18, -42); f.help:SetWidth(w - 36); f.help:SetWordWrap(true)
+  return f, K
+end
+function FB.link(kind)
+  local d = FB.LINKS[kind]
+  if not d then return end
+  local f = FB.box
+  if not f then
+    local K
+    f, K = FB.window("BeautifulUILink", 460, "FULLSCREEN_DIALOG")
+    f:SetPoint("CENTER", 0, 120)
+    f.edit = K.edit(f, 424)
+    local e = f.edit.box
+    e:SetMaxLetters(200)
+    -- the address can't be typed over: any change puts it back, selected again
+    e:SetScript("OnTextChanged", function(self)
+      if f.url and self:GetText() ~= f.url then self:SetText(f.url); self:HighlightText() end
+    end)
+    e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    e:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+    e:SetScript("OnEscapePressed", function() f:Hide() end)
+    e:SetScript("OnEnterPressed", function() f:Hide() end)
+    f.hint = K.text(f, 11, K.C.mute)
+    f.hint:SetPoint("TOPLEFT", f.edit, "BOTTOMLEFT", 2, -8)
+    f.hint:SetText(L["Press Ctrl+C to copy it, then paste it into your web browser."])
+    f.done = K.button(f, L["Done"], 76, 24)
+    f.done:SetPoint("BOTTOMRIGHT", -14, 12)
+    f.done:SetScript("OnClick", function() f:Hide() end)
+    f:SetScript("OnHide", function() e:ClearFocus() end)
+    FB.box = f
+  end
+  f.kind, f.url = kind, d.url
+  f.title:SetText(d.title); f.help:SetText(d.help)
+  local y = -42 - NS.kit.textH(f.help) - 12
+  f.edit:ClearAllPoints(); f.edit:SetPoint("TOPLEFT", 18, y)
+  f:SetHeight(-y + 24 + 26 + 44)
+  f:Show()
+  f.edit:SetText(d.url)
+  f.edit.box:SetFocus(); f.edit.box:HighlightText()
+  return f
+end
+-- Comment and Report issue: used in the settings window and in the invitation
+function FB.buttons(parent, K, h)
+  local issue = K.button(parent, L["Report issue"], 96, h)
+  issue.tip = L["Shows the address of Beautiful UI's GitHub issues page, ready to copy. Report a bug or ask for a feature there."]
+  issue:SetScript("OnClick", function() FB.link("issue") end)
+  local comment = K.button(parent, L["Comment"], 80, h)
+  comment.tip = L["Shows the address of Beautiful UI's CurseForge page, ready to copy. Comments and ideas go there."]
+  comment:SetScript("OnClick", function() FB.link("comment") end)
+  return comment, issue
+end
+-- the settings window's pair, on the status line's right end
+local buildWindow = UI.build
+function UI.build()
+  local had = UI.frame
+  local f = buildWindow()
+  if not had and f then
+    UI.comment, UI.issue = FB.buttons(f, NS.kit, 20)
+    UI.issue:SetPoint("TOPRIGHT", -12, -UI.HEAD - 4)
+    UI.comment:SetPoint("RIGHT", UI.issue, "LEFT", -6, 0)
+  end
+  return f
+end
+-- is an addon in the AddOns folder, loaded or not
+function FB.installed(folder)
+  local n = NS.V(NS.api("AddOns", "GetNumAddOns")) or NS.V(rawget(_G, "GetNumAddOns")) or 0
+  local info = NS.api("AddOns", "GetAddOnInfo") or rawget(_G, "GetAddOnInfo")
+  for i = 1, n do if NS.V(info, i) == folder then return true end end
+  return false
+end
+-- the invitation: Leon's other addons you don't have, and the two feedback buttons
+function FB.invite()
+  local f = FB.frame
+  if not f then
+    local K
+    f, K = FB.window("BeautifulUIInvite", 480, "DIALOG")
+    f:SetPoint("TOP", 0, -140)
+    f.title:SetText(L["Enjoying Beautiful UI?"])
+    f.rows = {}
+    for i, a in ipairs(FB.ADDONS) do
+      local r = K.card(f, 444, 58)
+      r.name = K.text(r, 13, K.C.text, K.BOLD); r.name:SetPoint("TOPLEFT", 12, -9); r.name:SetText(FB.LINKS[a[2]].title)
+      r.what = K.text(r, 11, K.C.mute); r.what:SetPoint("TOPLEFT", 12, -26); r.what:SetWidth(330); r.what:SetWordWrap(true); r.what:SetText(a[3])
+      r.get = K.button(r, L["Get it"], 72, 24, true); r.get:SetPoint("RIGHT", -12, 0)
+      r.get:SetScript("OnClick", function() FB.link(a[2]) end)
+      f.rows[i] = r
+    end
+    f.comment, f.issue = FB.buttons(f, K, 24)
+    f.comment:SetPoint("BOTTOMLEFT", 18, 14)
+    f.issue:SetPoint("LEFT", f.comment, "RIGHT", 6, 0)
+    f.done = K.button(f, L["Done"], 72, 24); f.done:SetPoint("BOTTOMRIGHT", -18, 14)
+    f.done:SetScript("OnClick", function() f:Hide() end)
+    f.later = K.button(f, L["Remind me later"], 124, 24); f.later:SetPoint("RIGHT", f.done, "LEFT", -6, 0)
+    f.later.tip = L["Shows this again in a week."]
+    f.later:SetScript("OnClick", function()
+      NS.DB().invite = {at = NS.now() + FB.LATER * FB.DAY}
+      f:Hide()
+    end)
+    FB.frame = f
+  end
+  local missing = 0
+  for i, a in ipairs(FB.ADDONS) do
+    f.rows[i].want = not FB.installed(a[1])
+    if f.rows[i].want then missing = missing + 1 end
+  end
+  f.help:SetText(missing > 0 and L["Your comments and bug reports shape what comes next. Leon also makes these addons, in the same look:"]
+    or L["Your comments and bug reports shape what comes next. Thank you for using all of Leon's addons!"])
+  local y = -42 - NS.kit.textH(f.help) - 12
+  for _, r in ipairs(f.rows) do
+    r:SetShown(r.want)
+    if r.want then r:ClearAllPoints(); r:SetPoint("TOPLEFT", 18, y); y = y - 66 end
+  end
+  f:SetHeight(-y + 24 + 20)
+  f.auto = false
+  f:Show()
+  return f
+end
+-- By itself: once per account, never in a fight, an instance or move-frames mode (the next loading screen tries again).
+-- A fresh install gets NEW days first. Remind me later brings it back after LATER days; closing it any other way is final.
+function FB.offer()
+  local d = NS.DB()
+  if type(d.invite) ~= "table" then d.invite = {at = NS.now() + (d.setupDone and 0 or FB.NEW * FB.DAY)} end
+  if d.invite.done or NS.now() < (tonumber(d.invite.at) or 0) then return false end
+  if NS.LK.inCombat() or NS.V(rawget(_G, "IsInInstance")) or (NS.mover and NS.mover.on) then return false end
+  FB.invite().auto = true
+  d.invite.done = true
+  return true
+end
+NS.on("PLAYER_ENTERING_WORLD", function() NS.later(15, FB.offer) end)
+-- a fight starts while it's up by itself: out of the way, and it comes back after a later loading screen
+NS.on("PLAYER_REGEN_DISABLED", function()
+  local f = FB.frame
+  if f and f.auto and f:IsShown() then
+    f:Hide()
+    NS.DB().invite.done = nil
+  end
+end)
